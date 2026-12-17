@@ -1,0 +1,614 @@
+/*
+ * SWADE Core — Расы и наследия (ancestries.json)
+ * Формат: JSONC (поддерживаются строчные // и блочные комментарии).
+ *
+ * Поля объекта SwadeAncestry:
+ *   - id                    (string, обязат.) Уникальный ID (напр., "swade_core:race_human")
+ *   - nameRu / nameEn       (string, обязат.) Название расы (RU / EN)
+ *   - summaryRu / summaryEn (string, обязат.) Художественное описание расы
+ *   - attributeStarts       (object)          Стартовые кубы характеристик, напр. { "swade_core:attr_agility": 6 }
+ *   - attributeMaxOverrides (object)          Потолок кубов характеристик (12 = d12, 13 = d12+1, 14 = d12+2)
+ *   - skillStarts           (object)          Стартовые кубы навыков, напр. { "swade_core:skill_notice": 6 }
+ *   - skillMaxOverrides     (object)          Переопределение максимума навыков
+ *   - bonusEdges            (int)             Количество бесплатных черт на старте (обычно 0 или 1)
+ *   - racialEdgeIds         (string[])        ID автоматически выдаваемых расовых черт
+ *   - racialHindranceIds    (string[])        ID автоматически выдаваемых расовых изъянов
+ *   - paceModifier          (int)             Модификатор Шага (Pace), по умолч. 0
+ *   - toughnessModifier     (int)             Модификатор Стойкости (Toughness), по умолч. 0
+ *   - naturalArmor          (int)             Природная броня (+к Стойкости), по умолч. 0
+ *   - persuasionModifier    (int)             Модификатор Убеждения (напр. -2 для Чужака)
+ *   - hasHeritageChoice     (bool)            Флаг выбора наследия (как у Полуэльфа)
+ *   - abilities             (RacialAbility[]) Список отображаемых способностей расы:
+ *       * abilityId, nameRu/En, descriptionRu/En, polarity ("positive"|"negative"), targetId
+ *       * опц.: naturalWeaponDamageRu / naturalWeaponDamageEn (напр., "Сил+d6" / "Str+d6")
+ */
+[
+  {
+    "id": "swade_core:race_human",
+    "nameRu": "Человек",
+    "summaryRu": "В большинстве игровых миров люди получают традиционное преимущество — одну бесплатную черту на выбор. Эта особенность отражает их умение адаптироваться, отличающее их от представителей других разумных видов.",
+    "attributeStarts": {},
+    "attributeMaxOverrides": {},
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 1,
+    "racialEdgeIds": [],
+    "racialHindranceIds": [],
+    "paceModifier": 0,
+    "toughnessModifier": 0,
+    "naturalArmor": 0,
+    "persuasionModifier": 0,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_adaptable",
+        "nameRu": "Разностороннее развитие",
+        "descriptionRu": "Люди начинают игру с одной дополнительной чертой по своему выбору, доступной рангу новичок (и должны соответствовать её требованиям).",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Adaptable",
+        "descriptionEn": "Humans start play with one additional Novice Edge of their choice (must meet requirements)."
+      }
+    ],
+    "nameEn": "Human",
+    "summaryEn": "In most worlds humans gain a traditional edge — one free Edge of their choice, reflecting their remarkable adaptability among sentient species."
+  },
+  {
+    "id": "swade_core:race_avion",
+    "nameRu": "Авион",
+    "summaryRu": "Авионы — народ крылатых людей. Для них характерно хрупкое телосложение, ведь их кости полые, как и у всех птиц, способных летать. Крылья авионов бывают разными: у одних оперённые, у других кожистые или даже чешуйчатые.",
+    "attributeStarts": {},
+    "attributeMaxOverrides": {},
+    "skillStarts": {
+      "swade_core:skill_notice": 6
+    },
+    "skillMaxOverrides": {
+      "swade_core:skill_notice": 13
+    },
+    "bonusEdges": 0,
+    "racialEdgeIds": [],
+    "racialHindranceIds": [],
+    "paceModifier": -1,
+    "toughnessModifier": -1,
+    "naturalArmor": 0,
+    "persuasionModifier": 0,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_short_stride",
+        "nameRu": "Короткий шаг",
+        "descriptionRu": "Авионы привыкли к полёту, а громоздкие крылья затрудняют ходьбу. Их шаг на 1 меньше, а бег на 1 ступень ниже, чем у людей.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Reduced Pace",
+        "descriptionEn": "Accustomed to flight, awkward wings hamper walking: Pace is -1 and running die drops one step."
+      },
+      {
+        "abilityId": "swade_core:ability_cannot_swim",
+        "nameRu": "Неспособность плавать",
+        "descriptionRu": "В воде крылья только мешают. Авионы получают штраф −2 на любые проверки атлетики (плавание), а каждый дюйм перемещения в воде стоит им 3 пункта шага.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Can't Swim",
+        "descriptionEn": "Wings hinder them in water: -2 to Athletics (swimming) and each inch in water costs 3\" of Pace."
+      },
+      {
+        "abilityId": "swade_core:ability_skill_bonus",
+        "nameRu": "Обострённые чувства",
+        "descriptionRu": "Авионы отлично видят и слышат. Их внимание на старте равно d6, а максимальный уровень — d12+1.",
+        "polarity": "positive",
+        "targetId": "swade_core:skill_notice",
+        "nameEn": "Keen Senses",
+        "descriptionEn": "Sharp eyes and ears: Notice starts at d6 with a d12+1 maximum."
+      },
+      {
+        "abilityId": "swade_core:ability_flight",
+        "nameRu": "Полёт",
+        "descriptionRu": "Авионы летают с шагом 12, а для маневрирования используют атлетику.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Flight",
+        "descriptionEn": "Avions fly at Pace 12 using Athletics to maneuver."
+      },
+      {
+        "abilityId": "swade_core:ability_frail",
+        "nameRu": "Хрупкость",
+        "descriptionRu": "Из-за полых костей авионы получают −1 к стойкости.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Frail",
+        "descriptionEn": "Hollow bones inflict -1 Toughness."
+      }
+    ],
+    "nameEn": "Avion",
+    "summaryEn": "Avions are a winged folk with hollow, fragile bones like all flying birds. Their wings vary from feathered to leathery or scaled."
+  },
+  {
+    "id": "swade_core:race_android",
+    "nameRu": "Андроид",
+    "summaryRu": "Андроиды — полуорганические существа, созданные с помощью передовых технологий. Этот образец в большинстве случаев имитирует людей и обычно может сойти за них, если того пожелает (и его не осматривает врач). Их продвинутая нейросеть даёт им искусственный интеллект с индивидуальной личностью, причудами и эмоциями, как у любого другого разумного существа.",
+    "attributeStarts": {},
+    "attributeMaxOverrides": {},
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 0,
+    "racialEdgeIds": [],
+    "racialHindranceIds": [
+      "swade_core:hindrance_pacifist_major",
+      "swade_core:hindrance_outsider_major",
+      "swade_core:hindrance_vow_major"
+    ],
+    "paceModifier": 0,
+    "toughnessModifier": 0,
+    "naturalArmor": 0,
+    "persuasionModifier": -2,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_grant_hindrance",
+        "nameRu": "Пацифизм",
+        "descriptionRu": "Если андроид не создавался для участия в боевых действиях, в большинстве развитых обществ требуется установка «цепей Азимова» — концепции, основанной на «Первом законе робототехники» писателя-фантаста Айзека Азимова. Искусственное существо не может причинять вред разумному существу, а также действием или бездействием допускать, чтобы такое существо пострадало. Это даёт им изъян «Пацифизм (крупный)».",
+        "polarity": "negative",
+        "targetId": "swade_core:hindrance_pacifist_major",
+        "nameEn": "Pacifist",
+        "descriptionEn": "Unless built for combat, Asimov circuits forbid harming sentient life or allowing it through inaction (Pacifist — Major)."
+      },
+      {
+        "abilityId": "swade_core:ability_artificial",
+        "nameRu": "Искусственный",
+        "descriptionRu": "Андроиды получают +2 к выходу из состояния шока, не дышат, игнорируют один уровень штрафов за ранения и невосприимчивы к ядам и болезням. Конструкты не могут восстанавливаться естественным путём. Для починки требуется навык Ремонта: на попытку уходит один час за каждый текущий уровень ранений, и правило «золотого часа» на это не распространяется (см. стр. 96).",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Construct",
+        "descriptionEn": "+2 to recover from Shaken, doesn't breathe, ignores 1 wound penalty, immune to poison/disease. Repaired via Repair (1 hour per wound, no Golden Hour)."
+      },
+      {
+        "abilityId": "swade_core:ability_outsider",
+        "nameRu": "Чужак",
+        "descriptionRu": "Андроиды получают −2 к проверкам Убеждения при взаимодействии с кем-либо, кроме других андроидов, и в большинстве областей не имеют гражданских прав (обычно их считают собственностью).",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Outsider",
+        "descriptionEn": "-2 Persuasion with non-androids and generally lack legal rights (often treated as property)."
+      },
+      {
+        "abilityId": "swade_core:ability_grant_hindrance",
+        "nameRu": "Клятва",
+        "descriptionRu": "Конструкты создаются с определённой целью. У конструктов — персонажей игроков — директивы широкие, например служить конкретной корпорации или политической фракции. Это действует как крупная Клятва этой директиве. Если это когда-либо вызывает конфликт интересов, игрок и ведущий должны решить, что именно требует программа конструкта.",
+        "polarity": "negative",
+        "targetId": "swade_core:hindrance_vow_major",
+        "nameEn": "Vow",
+        "descriptionEn": "Created for a broad directive (e.g., serving a corporation or faction), functioning as a Major Vow."
+      }
+    ],
+    "nameEn": "Android",
+    "summaryEn": "Androids are semi-organic beings built with advanced technology, able to pass as humans unless examined medically. Neural nets grant true personalities and emotions."
+  },
+  {
+    "id": "swade_core:race_gnome",
+    "nameRu": "Гном",
+    "summaryRu": "Гномы — коренастый народ, обитающий в разветвлённых подземных шахтах или высоко в горах. Они славятся честолюбием и воинственностью, в том числе из-за постоянных стычек с неприятными соседями вроде орков и гоблинов. Гномы живут более 200 лет. В большинстве фэнтезийных миров у них красноватая кожа, а волосы бывают тех же оттенков, что у людей.",
+    "attributeStarts": {
+      "swade_core:attr_vigor": 6
+    },
+    "attributeMaxOverrides": {
+      "swade_core:attr_vigor": 13
+    },
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 0,
+    "racialEdgeIds": [],
+    "racialHindranceIds": [],
+    "paceModifier": -1,
+    "toughnessModifier": 0,
+    "naturalArmor": 0,
+    "persuasionModifier": 0,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_short_stride",
+        "nameRu": "Короткий шаг",
+        "descriptionRu": "У гномов довольно короткие ноги: их шаг на 1 меньше, а бег на 1 ступень ниже, чем у людей.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Reduced Pace",
+        "descriptionEn": "Short legs give Pace -1 and reduce the running die by one step."
+      },
+      {
+        "abilityId": "swade_core:ability_outstanding_attribute",
+        "nameRu": "Выносливый",
+        "descriptionRu": "Гномы отлично натренированы и крепко сложены. Представители этого народа начинают игру с выносливостью d6. Соответственно, их максимальная выносливость — d12+1.",
+        "polarity": "positive",
+        "targetId": "swade_core:attr_vigor",
+        "nameEn": "Tough",
+        "descriptionEn": "Well-conditioned and sturdy: Vigor starts at d6 with a d12+1 maximum."
+      },
+      {
+        "abilityId": "swade_core:ability_low_light_vision",
+        "nameRu": "Сумеречное зрение",
+        "descriptionRu": "Глаза гномов привыкли к полумраку подземных туннелей. Они не получают штрафов за темноту и сумрак.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Low Light Vision",
+        "descriptionEn": "Eyes adapted to subterranean tunnels ignore Dim and Dark lighting penalties."
+      }
+    ],
+    "nameEn": "Dwarf",
+    "summaryEn": "Dwarves are a stout folk of deep subterranean mines and mountain holds, proud and martial from constant clashes with neighbors. They live over 200 years."
+  },
+  {
+    "id": "swade_core:race_lizardfolk",
+    "nameRu": "Людоящер",
+    "summaryRu": "Людоящеры, как правило, обитают в душных джунглях или дальних пустынях. Другие народы практически ничего не знают об их уникальной цивилизации.",
+    "attributeStarts": {},
+    "attributeMaxOverrides": {},
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 0,
+    "racialEdgeIds": [
+      "swade_core:edge_alertness"
+    ],
+    "racialHindranceIds": [
+      "swade_core:hindrance_outsider_minor"
+    ],
+    "paceModifier": 0,
+    "toughnessModifier": 0,
+    "naturalArmor": 2,
+    "persuasionModifier": -2,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_grant_edge",
+        "nameRu": "Бдительный",
+        "descriptionRu": "Людоящеры наделены чутким слухом и прекрасным зрением: они получают черту бдительность бесплатно.",
+        "polarity": "positive",
+        "targetId": "swade_core:edge_alertness",
+        "nameEn": "Alertness",
+        "descriptionEn": "Keen senses grant the Alertness Edge for free."
+      },
+      {
+        "abilityId": "swade_core:ability_armor",
+        "nameRu": "Броня +2",
+        "descriptionRu": "У людоящеров чешуйчатая шкура, по прочности соответствующая кожаному доспеху.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Armor +2",
+        "descriptionEn": "Thick scaly hide provides +2 natural Armor."
+      },
+      {
+        "abilityId": "swade_core:ability_bite",
+        "nameRu": "Зубы",
+        "descriptionRu": "Зубы людоящера — это естественное оружие (см. стр. 139), которое наносит урон, равный силе+d4.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Bite",
+        "descriptionEn": "Jaws are a natural weapon dealing Str+d4 damage."
+      },
+      {
+        "abilityId": "swade_core:ability_vulnerability",
+        "nameRu": "Теплолюбивый",
+        "descriptionRu": "Хотя людоящеры и не относятся к холоднокровным видам, они всё ещё очень тяжело переносят низкие температуры. Они получают штраф −4 на все попытки сопротивляться эффектам холода. Если атака, направленная на людоящера, подразумевает воздействие холодом, к её урону добавляется +4.",
+        "polarity": "negative",
+        "targetId": "cold",
+        "nameEn": "Warm-Blooded Weakness (Cold)",
+        "descriptionEn": "Struggles in freezing temperatures: -4 to resist cold effects and +4 damage from cold attacks."
+      },
+      {
+        "abilityId": "swade_core:ability_outsider",
+        "nameRu": "Чужак",
+        "descriptionRu": "Другие народы не склонны доверять людоящерам. Дело может быть в их странных обычаях или шепелявой речи, а может и в подсознательном страхе перед прямоходящими рептилиями. Людоящеры получают штраф −2 на любые проверки убеждения представителей других народов.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Outsider",
+        "descriptionEn": "Other folk distrust Saurians due to strange customs or reptilian appearance (-2 Persuasion)."
+      }
+    ],
+    "nameEn": "Saurian",
+    "summaryEn": "Saurians inhabit steaming jungles or remote deserts, keeping a unique civilization largely unknown to other peoples."
+  },
+  {
+    "id": "swade_core:race_oceanid",
+    "nameRu": "Океанид",
+    "summaryRu": "Океаниды происходят из далёких водных глубин. Они отлично приспособлены к жизни в океане, но весьма чувствительны к сухому климату и высоким температурам.",
+    "attributeStarts": {},
+    "attributeMaxOverrides": {},
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 0,
+    "racialEdgeIds": [],
+    "racialHindranceIds": [],
+    "paceModifier": 0,
+    "toughnessModifier": 1,
+    "naturalArmor": 0,
+    "persuasionModifier": 0,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_aquatic",
+        "nameRu": "Водный",
+        "descriptionRu": "Благодаря физиологическим особенностям океаниды не могут утонуть или захлебнуться. В воде они передвигаются своим обычным шагом. Правила перемещения описаны на стр. 129.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Aquatic",
+        "descriptionEn": "Cannot drown and moves at full Pace underwater."
+      },
+      {
+        "abilityId": "swade_core:ability_dependency",
+        "nameRu": "Обезвоживание",
+        "descriptionRu": "Океаниды должны проводить в воде минимум 1 час в сутки, иначе они будут получать по 1 уровню усталости за каждый день, в который этого не делали, — до тех пор, пока не окажутся при смерти. Ещё через день океаниды погибают. Каждый час, проведённый в воде, восстанавливает океанидам 1 уровень усталости, полученный из-за обезвоживания.",
+        "polarity": "negative",
+        "targetId": "water",
+        "nameEn": "Dependency",
+        "descriptionEn": "Must immerse in water at least 1 hour every 24h or take 1 Fatigue level per day until Incapacitated and dead. Recover 1 level per hour soaked."
+      },
+      {
+        "abilityId": "swade_core:ability_tough",
+        "nameRu": "Стойкий",
+        "descriptionRu": "Жизнь в водных глубинах сделала тела океанидов крепкими и выносливыми. Их стойкость увеличивается на 1.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Toughness",
+        "descriptionEn": "Deep-water pressure hardened their bodies, granting +1 Toughness."
+      },
+      {
+        "abilityId": "swade_core:ability_low_light_vision",
+        "nameRu": "Сумеречное зрение",
+        "descriptionRu": "Глаза океанидов привыкли к полумраку глубин. Представители этого народа не получают штрафов за темноту и сумрак.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Low Light Vision",
+        "descriptionEn": "Deep-sea eyes ignore Dim and Dark lighting penalties."
+      }
+    ],
+    "nameEn": "Aquarian",
+    "summaryEn": "Aquarians hail from the ocean depths. Master swimmers adapted to deep water, they are vulnerable to arid climates and dehydration."
+  },
+  {
+    "id": "swade_core:race_halfling",
+    "nameRu": "Полурослик",
+    "summaryRu": "Полурослики — маленький ловкий народец с каштановыми или чёрными курчавыми волосами. Полурослики не могут похвастаться богатырской силой, но неиссякаемый оптимизм (или врождённая хитрость) и неизменный принцип «никогда не отчаивайся» частенько помогают им справляться с существами значительно крупнее их. Полурослики не любят, когда их лишний раз беспокоят, а потому селятся небольшими общинами вдали от многолюдных трактов.",
+    "attributeStarts": {
+      "swade_core:attr_spirit": 6
+    },
+    "attributeMaxOverrides": {
+      "swade_core:attr_spirit": 13
+    },
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 0,
+    "racialEdgeIds": [
+      "swade_core:edge_luck"
+    ],
+    "racialHindranceIds": [],
+    "paceModifier": -1,
+    "toughnessModifier": -1,
+    "naturalArmor": 0,
+    "persuasionModifier": 0,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_grant_edge",
+        "nameRu": "Удачливый",
+        "descriptionRu": "Полурослики получают дополнительную фишку в начале каждой игровой встречи.",
+        "polarity": "positive",
+        "targetId": "swade_core:edge_luck",
+        "nameEn": "Lucky",
+        "descriptionEn": "Half-Folk start every session with an extra Benny (Luck Edge)."
+      },
+      {
+        "abilityId": "swade_core:ability_short_stride",
+        "nameRu": "Короткий шаг",
+        "descriptionRu": "Из-за невысокого роста шаг полуросликов на 1 меньше, а бег на 1 ступень ниже, чем у людей.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Reduced Pace",
+        "descriptionEn": "Small stature lowers Pace by 1 and drops the running die one step."
+      },
+      {
+        "abilityId": "swade_core:ability_outstanding_attribute",
+        "nameRu": "Неунывающий",
+        "descriptionRu": "Полурослики — большие оптимисты. Начальный уровень их характера равен d6, а максимальный — d12+1.",
+        "polarity": "positive",
+        "targetId": "swade_core:attr_spirit",
+        "nameEn": "Spirited",
+        "descriptionEn": "Incurably optimistic: Spirit starts at d6 with a d12+1 maximum."
+      },
+      {
+        "abilityId": "swade_core:ability_size_reduction",
+        "nameRu": "Низкорослый",
+        "descriptionRu": "Средний рост полурослика не превышает 4 футов, а потому их размер равен −1 (что на 1 уменьшает стойкость).",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Short",
+        "descriptionEn": "Averaging around 4 ft tall, Size is -1 (reducing Toughness by 1)."
+      }
+    ],
+    "nameEn": "Half-Folk",
+    "summaryEn": "Half-Folk are small, nimble people known for relentless optimism and resourcefulness against larger foes, preferring quiet communities off main roads."
+  },
+  {
+    "id": "swade_core:race_half_elf",
+    "nameRu": "Полуэльф",
+    "summaryRu": "Полуэльфы унаследовали легендарную эльфийскую грацию, но не хрупкость. Большинство полуэльфов без проблем вливается в общество, но в то же время многих из них та или иная «родня» недолюбливает. Продолжительность жизни полуэльфов ближе к человеческой, чем к эльфийской, — около 100 лет.",
+    "attributeStarts": {},
+    "attributeMaxOverrides": {},
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 0,
+    "racialEdgeIds": [],
+    "racialHindranceIds": [
+      "swade_core:hindrance_outsider_minor"
+    ],
+    "paceModifier": 0,
+    "toughnessModifier": 0,
+    "naturalArmor": 0,
+    "persuasionModifier": -2,
+    "hasHeritageChoice": true,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_heritage_half_elf",
+        "nameRu": "Наследие",
+        "descriptionRu": "Некоторые полуэльфы наследуют грацию своих эльфийских родителей, другие умеют приспосабливаться к любым условиям, как и люди. Полуэльф может начать игру с бесплатной чертой из доступных рангу новичок (как человек) или с ловкостью d6 (как эльф). В последнем случае его максимальная ловкость будет равна d12+1.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Heritage",
+        "descriptionEn": "Choose either a free Novice Edge (Human heritage) or Agility d6 with max d12+1 (Elven heritage)."
+      },
+      {
+        "abilityId": "swade_core:ability_low_light_vision",
+        "nameRu": "Сумеречное зрение",
+        "descriptionRu": "Глаза полуэльфов, подобно кошачьим, отлично видят в темноте. Полуэльфы не получают штрафов за темноту и сумрак.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Low Light Vision",
+        "descriptionEn": "Catlike eyes ignore Dim and Dark illumination penalties."
+      },
+      {
+        "abilityId": "swade_core:ability_outsider",
+        "nameRu": "Чужак",
+        "descriptionRu": "Полуэльфов обычно не жалуют как в человеческом, так и в эльфийском обществе. На все проверки убеждения при взаимодействии с представителями этих народов налагается штраф −2.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Outsider",
+        "descriptionEn": "Often looked down upon by both humans and elves (-2 Persuasion with other ancestries)."
+      }
+    ],
+    "nameEn": "Half-Elf",
+    "summaryEn": "Half-Elves inherit elven grace without their frailty. Though versatile in society, they often face distrust from both parent cultures and live roughly 100 years."
+  },
+  {
+    "id": "swade_core:race_rakashan",
+    "nameRu": "Ракашан",
+    "summaryRu": "Ракашаны — человекоподобные кошки. Их окрас может напоминать тигриный, леопардовый или любой другой, в том числе экзотический, например как у сиамских кошек. У всех ракашанов имеются острые когти и зубы. Всякий раз, когда в поле зрения ракашана попадает потенциальная добыча, его хищная натура даёт о себе знать. Встретить ракашанов можно как в их далеких самобытных городах, так и на периферии любого другого общества. Благодаря неоспоримым уму и красоте ракашаны редко становятся изгоями, но легендарная хитрость не позволяет им рассчитывать на доверие окружающих.",
+    "attributeStarts": {
+      "swade_core:attr_agility": 6
+    },
+    "attributeMaxOverrides": {
+      "swade_core:attr_agility": 13
+    },
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 0,
+    "racialEdgeIds": [],
+    "racialHindranceIds": [
+      "swade_core:hindrance_bloodthirsty_major"
+    ],
+    "paceModifier": 0,
+    "toughnessModifier": 0,
+    "naturalArmor": 0,
+    "persuasionModifier": 0,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_grant_hindrance",
+        "nameRu": "Жажда крови",
+        "descriptionRu": "Ракашаны жестоки к врагам и склонны играть с ними ради забавы. Они редко берут пленных, но испытывают особое удовольствие, издеваясь над захваченным противником.",
+        "polarity": "negative",
+        "targetId": "swade_core:hindrance_bloodthirsty_major",
+        "nameEn": "Bloodthirsty",
+        "descriptionEn": "Cruel to foes and predatory; rarely takes prisoners without tormenting them."
+      },
+      {
+        "abilityId": "swade_core:ability_claws",
+        "nameRu": "Зубы и когти",
+        "descriptionRu": "Ракашаны обладают естественным оружием (стр. 139) — клыками и когтями, наносящими урон, равный их силе+d4.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Claws & Bite",
+        "descriptionEn": "Retractable claws and fangs are natural weapons dealing Str+d4 damage."
+      },
+      {
+        "abilityId": "swade_core:ability_outstanding_attribute",
+        "nameRu": "Ловкий",
+        "descriptionRu": "Ракашаны по-кошачьему грациозны. Начальный уровень их ловкости равен d6, а максимальный — d12+1.",
+        "polarity": "positive",
+        "targetId": "swade_core:attr_agility",
+        "nameEn": "Agile",
+        "descriptionEn": "Feline grace starts Agility at d6 with a d12+1 maximum."
+      },
+      {
+        "abilityId": "swade_core:ability_blood_feud",
+        "nameRu": "Межвидовая вражда",
+        "descriptionRu": "Общество ракашанов поднялось за счёт соседей. Выберите другой распространённый народ из своего мира: ракашаны и представители этой культуры получают взаимный штраф −2 на любые попытки убеждения друг друга, а могут и просто напасть при встрече.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Racial Enemy",
+        "descriptionEn": "Pick another common ancestry: mutual -2 Persuasion and likely hostility on sight."
+      },
+      {
+        "abilityId": "swade_core:ability_cannot_swim",
+        "nameRu": "Неспособность плавать",
+        "descriptionRu": "Теоретически плавать ракашаны могут, но не умеют и не любят. Они получают штраф −2 на любые проверки атлетики, связанные с плаванием, а каждый дюйм перемещения в воде стоит им 3 пунктов шага.",
+        "polarity": "negative",
+        "targetId": null,
+        "nameEn": "Can't Swim",
+        "descriptionEn": "Dislikes deep water: -2 Athletics (swimming), each inch costs 3\" of Pace."
+      },
+      {
+        "abilityId": "swade_core:ability_low_light_vision",
+        "nameRu": "Сумеречное зрение",
+        "descriptionRu": "Глаза ракашанов способны улавливать малейший свет. Ракашаны не получают штрафов за темноту и сумрак.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Low Light Vision",
+        "descriptionEn": "Cat's eyes ignore Dim and Dark illumination penalties."
+      }
+    ],
+    "nameEn": "Rakashan",
+    "summaryEn": "Rakashans are feline humanoids with patterned fur, sharp teeth, and retractable claws. Clever and predatory, they rarely settle far from wild prey."
+  },
+  {
+    "id": "swade_core:race_elf",
+    "nameRu": "Эльф",
+    "summaryRu": "Эльфы — высокий, стройный народ с острыми ушами и глубоко посаженными глазами, цвета которых могут быть какими угодно. Откуда бы эльфы ни были родом — из глубоких лесов или сокрытых долин, — они всегда грациознее людей, пусть и уступают им в силе. Эльфы живут более 300 лет. Они светлокожи, а волосы их бывают самых разных оттенков, в том числе серебристого, золотого и синего.",
+    "attributeStarts": {
+      "swade_core:attr_agility": 6
+    },
+    "attributeMaxOverrides": {
+      "swade_core:attr_agility": 13
+    },
+    "skillStarts": {},
+    "skillMaxOverrides": {},
+    "bonusEdges": 0,
+    "racialEdgeIds": [],
+    "racialHindranceIds": [
+      "swade_core:hindrance_all_thumbs_minor"
+    ],
+    "paceModifier": 0,
+    "toughnessModifier": 0,
+    "naturalArmor": 0,
+    "persuasionModifier": 0,
+    "hasHeritageChoice": false,
+    "abilities": [
+      {
+        "abilityId": "swade_core:ability_grant_hindrance",
+        "nameRu": "Кривые руки",
+        "descriptionRu": "Эльфы питают врождённую неприязнь к механизмам и получают соответствующий изъян. Они стараются держаться подальше от сложных устройств.",
+        "polarity": "negative",
+        "targetId": "swade_core:hindrance_all_thumbs_minor",
+        "nameEn": "All Thumbs",
+        "descriptionEn": "Elves distrust complex mechanisms and take the All Thumbs Hindrance."
+      },
+      {
+        "abilityId": "swade_core:ability_outstanding_attribute",
+        "nameRu": "Ловкий",
+        "descriptionRu": "Все эльфы отличаются ловкостью и грацией. Они начинают игру с ловкостью d6 вместо d4, а их максимальная ловкость — d12+1.",
+        "polarity": "positive",
+        "targetId": "swade_core:attr_agility",
+        "nameEn": "Agile",
+        "descriptionEn": "Graceful from birth: Agility starts at d6 with a d12+1 maximum."
+      },
+      {
+        "abilityId": "swade_core:ability_low_light_vision",
+        "nameRu": "Сумеречное зрение",
+        "descriptionRu": "Другие народы порой утверждают, что в глазах эльфов сияют звёзды. Эльфы не получают штрафов за темноту и сумрак.",
+        "polarity": "positive",
+        "targetId": null,
+        "nameEn": "Low Light Vision",
+        "descriptionEn": "Elves see clearly in starlight and ignore Dim and Dark lighting penalties."
+      }
+    ],
+    "nameEn": "Elf",
+    "summaryEn": "Elves are tall, slender, and long-lived (over 300 years), possessing natural grace and an aversion to clumsy machinery."
+  }
+]

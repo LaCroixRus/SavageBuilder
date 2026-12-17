@@ -1,0 +1,2728 @@
+/*
+ * SWADE Core — Сверхъестественные силы (powers.json)
+ * Формат: JSONC (поддерживаются строчные // и блочные комментарии).
+ *
+ * Поля объекта SwadePowerDef:
+ *   - id                    (string, обязат.) Уникальный ID (напр., "swade_core:power_bolt")
+ *   - nameRu / nameEn       (string, обязат.) Название силы (RU / EN)
+ *   - rank                  (string, обязат.) Минимальный ранг ("novice"|"seasoned"|"veteran"|"heroic"|"legendary")
+ *   - ppCost                (int, обязат.)    Базовая стоимость в Пунктах Силы (ПС / PP)
+ *   - ppCostLabel / En      (string)          Отображаемая стоимость (напр., "1", "Спец.")
+ *   - rangeRu / rangeEn     (string, обязат.) Дистанция (напр., "Смекалка", "Смекалка x2")
+ *   - durationRu / En       (string, обязат.) Длительность (напр., "Мгновенная", "5 (1/раунд)")
+ *   - requirementsRu / En   (string)          Текстовые требования
+ *   - isCombat              (bool)            true — боевая сила (отображается в боевом списке)
+ *   - damageRu / damageEn   (string | null)   Формула урона для броска кубиков (напр., "2d6")
+ *   - summaryRu / En        (string, обязат.) Краткое резюме эффекта
+ *   - descriptionRu / En    (string, обязат.) Полные правила силы
+ *   - modifiersRu / En      (string[])        Список модификаторов силы
+ *   - castOptions           (PowerCastOption[]) Варианты сотворения: { labelRu/En, ppCost, damageOverride, noteRu/En }
+ */
+[
+  {
+    "id": "swade_core:power_arcane_protection",
+    "nameRu": "Арканная защита",
+    "nameEn": "Arcane Protection",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Навык магии",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Штраф −2 (−4 при повышении) к враждебным силам и их урону по цели.",
+    "descriptionRu": "Окружает цель мистическим барьером. Враждебные сверхъестественные силы, направленные против цели, получают штраф −2 к проверкам сотворения (и −2 к прямому урону), а при повышении — штраф −4 к проверкам и −4 к урону.",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: воздействует на дополнительное существо в пределах дистанции."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовая защита (1 цель)",
+        "ppCost": 1,
+        "noteRu": "Штраф −2/−4 враждебной магии",
+        "labelEn": "Base ward (1 target)",
+        "noteEn": "-2/-4 to hostile magic"
+      },
+      {
+        "labelRu": "2 цели",
+        "ppCost": 2,
+        "noteRu": "+1 доп. цель",
+        "labelEn": "2 targets",
+        "noteEn": "+1 extra target"
+      },
+      {
+        "labelRu": "3 цели",
+        "ppCost": 3,
+        "noteRu": "+2 доп. цели",
+        "labelEn": "3 targets",
+        "noteEn": "+2 extra targets"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • Arcane skill",
+    "summaryEn": "-2 (-4 on a raise) to hostile arcane rolls and power damage targeting the recipient.",
+    "descriptionEn": "Surrounds the target in a protective arcane ward. Foes using hostile powers suffer a -2 penalty (-4 with a raise) to arcane skill rolls and power damage against the protected target.",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Affects one additional target within range."
+    ]
+  },
+  {
+    "id": "swade_core:power_banish",
+    "nameRu": "Изгнание",
+    "nameEn": "Banish",
+    "rank": "veteran",
+    "ppCost": 3,
+    "ppCostLabel": "3",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Ветеран • Встречная проверка Духа цели",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Отправляет духов, демонов и иномирных существ обратно в родной план.",
+    "descriptionRu": "Вынуждает сверхъестественное существо из другого мира (духа, демона, элементаля) покинуть материальный мир. Мистический навык заклинателя противостоит Духу цели. При успехе цель получает состояние «Ошеломлён», а при повышении изгоняется в родное измерение (малые сущности изгоняются сразу; крупные теряют 1 рану при каждом успехе).",
+    "modifiersRu": [
+      "Затрагивает только сущностей не из этого мира или бестелесных духов."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовое изгнание",
+        "ppCost": 3,
+        "noteRu": "Встречная проверка против Духа цели",
+        "labelEn": "Standard Banish",
+        "noteEn": "Opposed vs target Spirit"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Veteran • Opposed vs target's Spirit",
+    "summaryEn": "Sends spirits, demons, and extraplanar entities back to their native realm.",
+    "descriptionEn": "Forces an otherworldly being to return to its home plane. Opposed arcane skill vs target Spirit. Success renders the target Shaken; a raise banishes Extras outright or deals 1 Wound to Wild Cards.",
+    "modifiersEn": [
+      "Affects only extraplanar entities or incorporeal spirits."
+    ]
+  },
+  {
+    "id": "swade_core:power_barrier",
+    "nameRu": "Барьер",
+    "nameEn": "Barrier",
+    "rank": "seasoned",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Закалённый • Стена до 5×1 клеток, Стойкость 10",
+    "isCombat": false,
+    "damageRu": "2d4",
+    "summaryRu": "Создаёт прочную преграду (Стойкость 10, при повышении 12).",
+    "descriptionRu": "Создаёт физическую стену длиной до 5 клеток (10 м) и высотой 1 клетка (2 м) со Стойкостью 10 (12 при повышении). Заклинатель может придать стене форму круга или прямой линии. При модификаторе «Урон» барьер также наносит 2d4 урона каждому, кто касается его или пытается прорваться.",
+    "modifiersRu": [
+      "+1 ПС (Урон): барьер наносит 2d4 урона при контакте или прорыве.",
+      "+1 ПС (Прочный): Стойкость барьера увеличивается на +2 (до 12/14).",
+      "+1 ПС (Размер): удваивает длину или высоту барьера."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Обычный барьер",
+        "ppCost": 2,
+        "noteRu": "Стойкость 10 (12 при повыш.)",
+        "labelEn": "Standard Barrier",
+        "noteEn": "Hardness 10 (12 raise)"
+      },
+      {
+        "labelRu": "Барьер с уроном (2d4)",
+        "ppCost": 3,
+        "damageOverride": "2d4",
+        "noteRu": "Наносит 2d4 при контакте",
+        "labelEn": "Damaging Barrier (2d4)",
+        "noteEn": "Deals 2d4 on contact"
+      },
+      {
+        "labelRu": "Укреплённый барьер",
+        "ppCost": 3,
+        "noteRu": "Стойкость 12 (14 при повыш.)",
+        "labelEn": "Hardened Barrier",
+        "noteEn": "Hardness 12 (14 raise)"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Seasoned • 5×1\" wall, Hardness 10",
+    "damageEn": "2d4",
+    "summaryEn": "Creates a solid obstacle (Hardness 10, 12 on a raise).",
+    "descriptionEn": "Raises a wall up to 5\" long and 1\" high with Hardness 10 (12 with a raise), shaped in a line or circle. With the Damage modifier, it inflicts 2d4 damage to anyone contacting it.",
+    "modifiersEn": [
+      "+1 PP Damage: Barrier deals 2d4 damage on contact.",
+      "+1 PP Hardened: Hardness increases by +2 (12/14).",
+      "+1 PP Size: Doubles length or height."
+    ]
+  },
+  {
+    "id": "swade_core:power_beast_friend",
+    "nameRu": "Друг зверей",
+    "nameEn": "Beast Friend",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1+",
+    "rangeRu": "Смекалка",
+    "durationRu": "10 мин (1/10 мин)",
+    "requirementsRu": "Ранг: Новичок • Стоимость зависит от Размера зверя (мин. 1 ПС)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Подчиняет природного зверя; 1 ПС за существо Размера ≤ 0 (+1 за каждый +1 Размера).",
+    "descriptionRu": "Позволяет общаться с природными животными и направлять их. Существа с естественным интеллектом (ЖИ) выполняют команды заклинателя, пока действует сила. Стоимость равна 1 ПС за зверя Размера 0 или меньше и увеличивается на 1 ПС за каждый пункт положительного Размера существа.",
+    "modifiersRu": [
+      "+2 ПС (Ментальная связь): заклинатель чувствует ощущения зверя на расстоянии.",
+      "Сверхъестественные звери могут сопротивляться проверкой Духа."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Мелкий/средний зверь (Размер ≤0)",
+        "ppCost": 1,
+        "noteRu": "Базовая стоимость",
+        "labelEn": "Small/Medium beast (Size <=0)",
+        "noteEn": "Base cost"
+      },
+      {
+        "labelRu": "Крупный зверь (Размер +1)",
+        "ppCost": 2,
+        "noteRu": "Лошадь, лев и т.п.",
+        "labelEn": "Large beast (Size +1)",
+        "noteEn": "Horse, lion, etc."
+      },
+      {
+        "labelRu": "Огромный зверь (Размер +2)",
+        "ppCost": 3,
+        "noteRu": "Медведь, акула и т.п.",
+        "labelEn": "Huge beast (Size +2)",
+        "noteEn": "Bear, shark, etc."
+      },
+      {
+        "labelRu": "Рой / стая (Средний шаблон)",
+        "ppCost": 3,
+        "noteRu": "Массовый контроль",
+        "labelEn": "Swarm (Medium Blast)",
+        "noteEn": "Group control"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "10 min (1/10 min)",
+    "requirementsEn": "Rank: Novice • Cost scales with beast's Size (min 1 PP)",
+    "summaryEn": "Commands natural beasts; 1 PP for Size <= 0 (+1 PP per +1 Size).",
+    "descriptionEn": "Allows communication with and control over natural animals (Animal Intelligence). Costs 1 PP for Size 0 or smaller plus 1 PP per point of positive Size.",
+    "modifiersEn": [
+      "+2 PP Mind Rider: Sense through the beast's eyes and ears.",
+      "Supernatural beasts resist with Spirit."
+    ]
+  },
+  {
+    "id": "swade_core:power_blast",
+    "nameRu": "Взрыв",
+    "nameEn": "Blast",
+    "rank": "seasoned",
+    "ppCost": 3,
+    "ppCostLabel": "3+",
+    "rangeRu": "Смекалка × 2",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Закалённый • Средний шаблон взрыва (баз. 3 ПС, 2d6 урона)",
+    "isCombat": true,
+    "damageRu": "2d6",
+    "summaryRu": "Атака по площади (Средний шаблон взрыва), наносящая 2d6 урона.",
+    "descriptionRu": "Высвобождает взрыв энергии в точке в пределах дистанции (по умолчанию Средний шаблон взрыва). Все цели в области получают 2d6 урона (3d6 при повышении на броске активации, если не выбрано усиление урона — тогда 4d6 при повышении). При провале шаблон отклоняется как метательный снаряд.",
+    "modifiersRu": [
+      "+1 ПС (Большой шаблон): использует Большой шаблон взрыва вместо Среднего.",
+      "+2 ПС (Урон): базовый урон увеличивается до 3d6 (4d6 при повышении).",
+      "+2 ПС (Тяжёлое оружие): атака считается тяжёлым оружием (Тяж. ор.).",
+      "+1 ПС (Бронебойность): добавляет ББ 2 (или +2 ПС за ББ 4)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Средний шаблон (2d6)",
+        "ppCost": 3,
+        "damageOverride": "2d6",
+        "noteRu": "Базовый взрыв",
+        "labelEn": "Medium Blast (2d6)",
+        "noteEn": "Standard blast"
+      },
+      {
+        "labelRu": "Большой шаблон (2d6)",
+        "ppCost": 4,
+        "damageOverride": "2d6",
+        "noteRu": "Большой шаблон взрыва",
+        "labelEn": "Large Blast (2d6)",
+        "noteEn": "Large Blast Template"
+      },
+      {
+        "labelRu": "Усиленный урон (3d6)",
+        "ppCost": 5,
+        "damageOverride": "3d6",
+        "noteRu": "+2 ПС за 3d6 урона",
+        "labelEn": "Heavy Blast (3d6)",
+        "noteEn": "+2 PP for 3d6 damage"
+      },
+      {
+        "labelRu": "Большой шаблон + 3d6",
+        "ppCost": 6,
+        "damageOverride": "3d6",
+        "noteRu": "Максимум площади и урона",
+        "labelEn": "Large Blast + 3d6",
+        "noteEn": "Max area and damage"
+      }
+    ],
+    "rangeEn": "Smarts × 2",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Seasoned • Medium Blast Template (base 3 PP, 2d6 damage)",
+    "damageEn": "2d6",
+    "summaryEn": "Area attack (Medium Blast Template) dealing 2d6 damage.",
+    "descriptionEn": "Unleashes an explosion of energy at a point within range (Medium Blast Template by default), dealing 2d6 damage (3d6 on a raise). Failure scatters the template as a thrown weapon.",
+    "modifiersEn": [
+      "+1 PP Area of Effect: Uses Large Blast Template.",
+      "+2 PP Damage: Increases base damage to 3d6 (4d6 raise).",
+      "+2 PP Heavy Weapon: Counts as a Heavy Weapon.",
+      "+1/+2 PP Armor Piercing: Adds AP 2 (+1 PP) or AP 4 (+2 PP)."
+    ]
+  },
+  {
+    "id": "swade_core:power_blind",
+    "nameRu": "Ослепление",
+    "nameEn": "Blind",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Цель сопротивляется броском Выносливости",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Ослепляет цель вспышкой или тьмой (штраф −2/−4 при провале Выносливости).",
+    "descriptionRu": "Ослепляет цель яркой вспышкой, песком или завесой тьмы. Цель проходит проверку Выносливости (с −2, если заклинатель получил повышение). При провале цель получает штраф −2 ко всем проверкам, зависящим от зрения, до конца следующего хода; при критическом провале (или −4 при повышении в отдельных условиях) слепнет до выздоровления.",
+    "modifiersRu": [
+      "+2/+3 ПС (Область): действует на Средний (+2 ПС) или Большой (+3 ПС) шаблон взрыва.",
+      "+1 ПС (Сильный эффект): цель получает −4 вместо −2 (или −6 при повышении)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Одна цель",
+        "ppCost": 2,
+        "noteRu": "Сопротивление Выносливостью",
+        "labelEn": "Single target",
+        "noteEn": "Resisted by Vigor"
+      },
+      {
+        "labelRu": "Средний шаблон",
+        "ppCost": 4,
+        "noteRu": "Площадь +2 ПС",
+        "labelEn": "Medium Blast",
+        "noteEn": "Area +2 PP"
+      },
+      {
+        "labelRu": "Большой шаблон",
+        "ppCost": 5,
+        "noteRu": "Площадь +3 ПС",
+        "labelEn": "Large Blast",
+        "noteEn": "Area +3 PP"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Target resists with Vigor",
+    "summaryEn": "Blinds target with flash or darkness (-2/-4 on failed Vigor roll).",
+    "descriptionEn": "Blinds a target with intense light or shadow. Target rolls Vigor (-2 on a raise). Failure inflicts -2 to vision tasks until next turn end, or full blindness on Critical Failure.",
+    "modifiersEn": [
+      "+2/+3 PP Area: Medium (+2) or Large (+3) Blast Template.",
+      "+1 PP Strong: Penalty becomes -4 (-6 on a raise)."
+    ]
+  },
+  {
+    "id": "swade_core:power_bolt",
+    "nameRu": "Стрела",
+    "nameEn": "Bolt",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1+",
+    "rangeRu": "Смекалка × 2",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Дальняя магическая атака (баз. 1 ПС, 2d6 урона)",
+    "isCombat": true,
+    "damageRu": "2d6",
+    "summaryRu": "Выпускает магический снаряд с уроном 2d6 (или 3d6 за +2 ПС).",
+    "descriptionRu": "Выпускает огненный шар, ледяную стрелу или разряд молнии в цель. Успех на броске мистического навыка означает попадание с базовым уроном 2d6 (3d6 при повышении, если не усилено заранее). Снаряд игнорирует штрафы укрытия меньше полного при прямой видимости как обычная дальняя атака.",
+    "modifiersRu": [
+      "+2 ПС (Урон): базовый урон увеличивается до 3d6 (4d6 при повышении).",
+      "+1 ПС (Доп. стрела): выпускает 2 стрелы (или +2 ПС за 3 стрелы) по одной или разным целям.",
+      "+1 ПС (Бронебойность): ББ 2 (или +2 ПС за ББ 4).",
+      "+1 ПС (Дальность): удваивает дистанцию."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовая стрела (2d6)",
+        "ppCost": 1,
+        "damageOverride": "2d6",
+        "noteRu": "1 снаряд, 2d6 урона",
+        "labelEn": "Standard Bolt (2d6)",
+        "noteEn": "1 bolt, 2d6 damage"
+      },
+      {
+        "labelRu": "Усиленная стрела (3d6)",
+        "ppCost": 3,
+        "damageOverride": "3d6",
+        "noteRu": "+2 ПС за урон 3d6",
+        "labelEn": "Greater Bolt (3d6)",
+        "noteEn": "+2 PP for 3d6"
+      },
+      {
+        "labelRu": "2 стрелы (2d6)",
+        "ppCost": 2,
+        "damageOverride": "2d6",
+        "noteRu": "+1 ПС за 2-ю стрелу",
+        "labelEn": "2 Bolts (2d6)",
+        "noteEn": "+1 PP for 2nd bolt"
+      },
+      {
+        "labelRu": "3 стрелы (2d6)",
+        "ppCost": 3,
+        "damageOverride": "2d6",
+        "noteRu": "+2 ПС за 3 стрелы",
+        "labelEn": "3 Bolts (2d6)",
+        "noteEn": "+2 PP for 3 bolts"
+      },
+      {
+        "labelRu": "Бронебойная ББ 2 (2d6)",
+        "ppCost": 2,
+        "damageOverride": "2d6",
+        "noteRu": "+1 ПС за ББ 2",
+        "labelEn": "Piercing Bolt AP 2",
+        "noteEn": "+1 PP for AP 2"
+      }
+    ],
+    "rangeEn": "Smarts × 2",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Ranged arcane attack (base 1 PP, 2d6 damage)",
+    "damageEn": "2d6",
+    "summaryEn": "Fires an arcane missile dealing 2d6 damage (or 3d6 for +2 PP).",
+    "descriptionEn": "Hurls a bolt of fire, ice, or lightning. Success hits for 2d6 damage (3d6 on a raise). Uses standard ranged attack rules for Cover.",
+    "modifiersEn": [
+      "+2 PP Damage: Base damage increases to 3d6 (4d6 raise).",
+      "+1/+2 PP Additional Bolts: Fires 2 (+1) or 3 (+2) bolts.",
+      "+1/+2 PP Armor Piercing: AP 2 (+1) or AP 4 (+2).",
+      "+1 PP Range: Doubles range."
+    ]
+  },
+  {
+    "id": "swade_core:power_boost_lower_trait",
+    "nameRu": "Усиление / Ослабление параметра",
+    "nameEn": "Boost/Lower Trait",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд) / Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Ослабление: встречная проверка Духа цели",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Повышает (+1/+2 шага) или понижает (−1/−2 шага) выбранную характеристику или навык.",
+    "descriptionRu": "Повышает выбранный навык или характеристику союзника на одну ступень (на две при повышении) на 5 раундов. В варианте «Ослабление» снижает параметр врага на 1 или 2 ступени (минимум до d4), причём цель может сопротивляться проверкой Духа каждый раунд.",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: воздействует на дополнительных существ.",
+      "+2 ПС (Сильное действие): при усилении цель может превысить расовый предел / при ослаблении −2 к сопротивлению."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "1 цель (Усиление/Ослабление)",
+        "ppCost": 2,
+        "noteRu": "±1 ступень (±2 при повышении)",
+        "labelEn": "1 target (Boost/Lower)",
+        "noteEn": "+/-1 step (+/-2 raise)"
+      },
+      {
+        "labelRu": "2 цели",
+        "ppCost": 3,
+        "noteRu": "+1 доп. цель",
+        "labelEn": "2 targets",
+        "noteEn": "+1 extra target"
+      },
+      {
+        "labelRu": "3 цели",
+        "ppCost": 4,
+        "noteRu": "+2 доп. цели",
+        "labelEn": "3 targets",
+        "noteEn": "+2 extra targets"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление усиления",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round) / Instant",
+    "requirementsEn": "Rank: Novice • Lower: opposed vs Spirit",
+    "summaryEn": "Raises (+1/+2 steps) or lowers (-1/-2 steps) a chosen Attribute or Skill.",
+    "descriptionEn": "Increases an ally's Trait by 1 step (2 on a raise) for 5 rounds, or lowers a foe's Trait by 1-2 steps (min d4), resisted by Spirit each round.",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Affects additional targets.",
+      "+2 PP Strong: Boost can exceed racial max / Lower inflicts -2 to resist."
+    ]
+  },
+  {
+    "id": "swade_core:power_burrow",
+    "nameRu": "Рытьё",
+    "nameEn": "Burrow",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Передвижение сквозь почву и мягкую породу",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Позволяет двигаться под землёй со скоростью Шага (удвоение при повышении).",
+    "descriptionRu": "Позволяет цели погружаться в землю и перемещаться под поверхностью со своим обычным Шагом (или удвоенным Шагом при повышении). Существо под землёй не видно и может внезапно атаковать врагов сверху (Внимание цели против Скрытности зарывающегося).",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: наделяет способностью дополнительного союзника.",
+      "+1 ПС (Мощность): позволяет рыть твёрдый камень, лёд или бетон."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовое рытьё",
+        "ppCost": 2,
+        "noteRu": "Почва и песок",
+        "labelEn": "Standard Burrow",
+        "noteEn": "Soil and sand"
+      },
+      {
+        "labelRu": "Сквозь камень (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Твёрдые породы",
+        "labelEn": "Stone Burrow (+1 PP)",
+        "noteEn": "Through solid rock"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • Movement through soil and loose stone",
+    "summaryEn": "Allows subterranean movement at Pace (double on a raise).",
+    "descriptionEn": "Target sinks into earth and travels underground at Pace (2x on a raise). Cannot be seen underground and may ambush from below.",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Affects extra allies.",
+      "+1 PP Power: Can burrow through solid rock or concrete."
+    ]
+  },
+  {
+    "id": "swade_core:power_burst",
+    "nameRu": "Вспышка",
+    "nameEn": "Burst",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Шаблон конуса",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Шаблон конуса от заклинателя (баз. 2 ПС, 2d6 урона)",
+    "isCombat": true,
+    "damageRu": "2d6",
+    "summaryRu": "Конусная атака потоком огня, холода или кислоты, наносящая 2d6 урона.",
+    "descriptionRu": "Выпускает широкий поток энергии в шаблоне конуса, начинающемся от заклинателя. Все цели внутри конуса получают 2d6 урона (3d6 при повышении). Уклонение от конуса возможно, если у цели есть укрытие или черты вроде «Уклонения».",
+    "modifiersRu": [
+      "+2 ПС (Урон): базовый урон увеличивается до 3d6 (4d6 при повышении).",
+      "+1 ПС (Отталкивание): цели в конусе сдвигаются на 1–2 клетки при провале Силы."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовый конус (2d6)",
+        "ppCost": 2,
+        "damageOverride": "2d6",
+        "noteRu": "Шаблон конуса, 2d6 урона",
+        "labelEn": "Standard Cone (2d6)",
+        "noteEn": "Cone Template, 2d6 damage"
+      },
+      {
+        "labelRu": "Усиленный конус (3d6)",
+        "ppCost": 4,
+        "damageOverride": "3d6",
+        "noteRu": "+2 ПС за урон 3d6",
+        "labelEn": "Heavy Cone (3d6)",
+        "noteEn": "+2 PP for 3d6 damage"
+      }
+    ],
+    "rangeEn": "Cone Template",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Cone Template from caster (base 2 PP, 2d6 damage)",
+    "damageEn": "2d6",
+    "summaryEn": "Cone attack of fire, frost, or acid dealing 2d6 damage.",
+    "descriptionEn": "Sprays energy in a Cone Template from the caster. Targets inside take 2d6 damage (3d6 on a raise); Cover or Dodge applies.",
+    "modifiersEn": [
+      "+2 PP Damage: Increases damage to 3d6 (4d6 raise).",
+      "+1 PP Push: Targets failing Strength are pushed 1-2\"."
+    ]
+  },
+  {
+    "id": "swade_core:power_confusion",
+    "nameRu": "Смятение",
+    "nameEn": "Confusion",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1+",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Цель сопротивляется броском Смекалки",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Делает цель «Отвлечённой» или «Уязвимой» (при повышении — оба состояния).",
+    "descriptionRu": "Вызывает головокружение, галлюцинации или панику. Цель проходит проверку Смекалки (с −2 при повышении). При провале заклинатель выбирает для цели состояние «Отвлечён» или «Уязвим» до конца её следующего хода (при повышении на броске магии — оба состояния).",
+    "modifiersRu": [
+      "+1/+2 ПС (Область): Средний шаблон взрыва (+1 ПС) или Большой шаблон (+2 ПС)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Одна цель",
+        "ppCost": 1,
+        "noteRu": "Отвлечён или Уязвим",
+        "labelEn": "Single target",
+        "noteEn": "Distracted or Vulnerable"
+      },
+      {
+        "labelRu": "Средний шаблон",
+        "ppCost": 2,
+        "noteRu": "Массовое смятение",
+        "labelEn": "Medium Blast",
+        "noteEn": "Group confusion"
+      },
+      {
+        "labelRu": "Большой шаблон",
+        "ppCost": 3,
+        "noteRu": "Большая площадь",
+        "labelEn": "Large Blast",
+        "noteEn": "Wide area"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Target resists with Smarts",
+    "summaryEn": "Inflicts Distracted or Vulnerable (both on a raise).",
+    "descriptionEn": "Causes vertigo or panic. Target rolls Smarts (-2 on a raise) or becomes Distracted or Vulnerable until its next turn ends (both on a raise).",
+    "modifiersEn": [
+      "+1/+2 PP Area: Medium (+1) or Large (+2) Blast Template."
+    ]
+  },
+  {
+    "id": "swade_core:power_damage_field",
+    "nameRu": "Поле урона",
+    "nameEn": "Damage Field",
+    "rank": "seasoned",
+    "ppCost": 4,
+    "ppCostLabel": "4+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Закалённый • Аура наносит 2d4 (или 2d6 за +2 ПС) при контакте",
+    "isCombat": true,
+    "damageRu": "2d4",
+    "summaryRu": "Окружает цель опасной аурой, наносящей 2d4 урона атакующим в ближнем бою.",
+    "descriptionRu": "Создаёт вокруг цели завесу огня, молний или шипов. Любое существо в ближнем бою в конце хода цели (или успешно атакующее её вплотную) автоматически получает 2d4 урона (2d6 при повышении). Сам заклинатель или носитель поля невосприимчив к нему.",
+    "modifiersRu": [
+      "+2 ПС (Урон): повышает урон поля до 2d6 (3d6 при повышении).",
+      "+2 ПС (Избирательность): не ранит выбранных союзников рядом."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовое поле (2d4)",
+        "ppCost": 4,
+        "damageOverride": "2d4",
+        "noteRu": "Урон 2d4 при контакте",
+        "labelEn": "Standard Field (2d4)",
+        "noteEn": "2d4 contact damage"
+      },
+      {
+        "labelRu": "Усиленное поле (2d6)",
+        "ppCost": 6,
+        "damageOverride": "2d6",
+        "noteRu": "+2 ПС за 2d6 урона",
+        "labelEn": "Heavy Field (2d6)",
+        "noteEn": "+2 PP for 2d6"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Seasoned • Aura deals 2d4 (or 2d6 for +2 PP) on melee contact",
+    "damageEn": "2d4",
+    "summaryEn": "Surrounds recipient with an aura dealing 2d4 damage to adjacent foes.",
+    "descriptionEn": "Cloaks target in fire, lightning, or thorns. Adjacent foes take 2d4 damage (2d6 on a raise) at turn end or when striking in melee.",
+    "modifiersEn": [
+      "+2 PP Damage: Increases damage to 2d6 (3d6 raise).",
+      "+2 PP Selective: Avoids harming chosen allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_darksight",
+    "nameRu": "Ночное зрение",
+    "nameEn": "Darksight",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1",
+    "rangeRu": "Смекалка",
+    "durationRu": "1 час (1/час)",
+    "requirementsRu": "Ранг: Новичок • Игнорирует штрафы темноты и тусклого света",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Убирает штрафы освещённости (включая кромешную тьму при повышении).",
+    "descriptionRu": "Даёт цели способность видеть в полумраке и темноте: игнорируются штрафы за тусклое и тёмное освещение (до −4), а при повышении — и за абсолютную кромешную тьму (−6) на расстоянии до 10 клеток.",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: дарует ночное зрение дополнительным союзникам."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "1 цель",
+        "ppCost": 1,
+        "noteRu": "1 час действия",
+        "labelEn": "1 target",
+        "noteEn": "1 hour duration"
+      },
+      {
+        "labelRu": "2 цели",
+        "ppCost": 2,
+        "noteRu": "+1 союзник",
+        "labelEn": "2 targets",
+        "noteEn": "+1 ally"
+      },
+      {
+        "labelRu": "Поддержание (1 час)",
+        "ppCost": 1,
+        "noteRu": "Продление на час",
+        "labelEn": "Maintain (1 hour)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "1 hour (1/hour)",
+    "requirementsEn": "Rank: Novice • Ignores Dim and Dark penalties",
+    "summaryEn": "Negates lighting penalties (including Pitch Darkness on a raise).",
+    "descriptionEn": "Ignores Dim and Dark penalties (up to -4), and Pitch Darkness (-6) on a raise within 10\".",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Affects extra allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_deflection",
+    "nameRu": "Отклонение",
+    "nameEn": "Deflection",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • −2 (−4 при повыш.) к атакам по цели",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Накладывает штраф −2 (−4 при повышении) на все атаки ближнего или дальнего боя.",
+    "descriptionRu": "Отводит удары и снаряды от цели: атакующие получают −2 к проверкам Драки, Стрельбы и Атлетики (при повышении штраф равен −4). По умолчанию защищает либо от ближних, либо от дальних атак (обе категории сразу доступны за модификатор).",
+    "modifiersRu": [
+      "+1 ПС (Полное отклонение): защищает одновременно от ближнего и дальнего боя.",
+      "+1 ПС за доп. цель: защищает дополнительных союзников."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "От ближних или дальних атак",
+        "ppCost": 2,
+        "noteRu": "Штраф −2/−4 атакующим",
+        "labelEn": "Melee OR Ranged",
+        "noteEn": "-2/-4 to attackers"
+      },
+      {
+        "labelRu": "От всех атак (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Ближние и дальние сразу",
+        "labelEn": "All attacks (+1 PP)",
+        "noteEn": "Both melee and ranged"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • -2 (-4 raise) to attacks vs target",
+    "summaryEn": "Inflicts -2 (-4 on a raise) penalty on melee or ranged attacks against target.",
+    "descriptionEn": "Wards off blows or projectiles: attackers suffer -2 (-4 on a raise). Protects against either melee or ranged by default.",
+    "modifiersEn": [
+      "+1 PP Full Deflection: Protects against both melee and ranged.",
+      "+1 PP Additional Recipients: Protects extra allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_detect_conceal_arcana",
+    "nameRu": "Обнаружение / Скрытие магии",
+    "nameEn": "Detect/Conceal Arcana",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 / 1 час",
+    "requirementsRu": "Ранг: Новичок • Обнаружение (5 раундов) или Скрытие (1 час)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Выявляет магические ауры и скрытые чары либо маскирует их от обнаружения.",
+    "descriptionRu": "В режиме «Обнаружение» позволяет чувствовать любые активные силы, зачарованные предметы и сверхъестественных существ (5 раундов, 1/раунд). В режиме «Скрытие» прячет магическую ауру цели или предмета на 1 час (1/час), требуя встречной проверки для раскрытия.",
+    "modifiersRu": [
+      "+1 ПС (Область): при обнаружении охватывает Средний шаблон или при скрытии закрывает доп. объект."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Обнаружение / Скрытие",
+        "ppCost": 2,
+        "noteRu": "Базовый эффект",
+        "labelEn": "Detect / Conceal",
+        "noteEn": "Standard effect"
+      },
+      {
+        "labelRu": "Массовое скрытие/поиск",
+        "ppCost": 3,
+        "noteRu": "+1 ПС за область/цель",
+        "labelEn": "Area Conceal/Detect",
+        "noteEn": "+1 PP for area/target"
+      },
+      {
+        "labelRu": "Поддержание",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 / 1 hour",
+    "requirementsEn": "Rank: Novice • Detect (5 rounds) or Conceal (1 hour)",
+    "summaryEn": "Senses active powers and enchantments or hides arcane auras from detection.",
+    "descriptionEn": "Detect reveals active magic and supernatural beings for 5 rounds. Conceal masks an item or person's aura for 1 hour.",
+    "modifiersEn": [
+      "+1 PP Area/Item: Covers Medium Blast Template or extra target."
+    ]
+  },
+  {
+    "id": "swade_core:power_disguise",
+    "nameRu": "Маскировка",
+    "nameEn": "Disguise",
+    "rank": "seasoned",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "10 мин (1/10 мин)",
+    "requirementsRu": "Ранг: Закалённый • Изменение внешности (±2 к Размеру при +1 ПС)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Меняет внешность, голос и одежду цели на 10 минут.",
+    "descriptionRu": "Делает цель внешне похожей на другое существо того же Размера (при успехе Вниманию знакомых нужен бросок с −2, при повышении −4, чтобы заметить подлог). Одежда и голос также меняются иллюзией или трансформацией.",
+    "modifiersRu": [
+      "+1 ПС (Размер): позволяет выглядеть на 1–2 единицы Размера больше или меньше.",
+      "+1 ПС за доп. цель: маскирует дополнительное существо."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовая маскировка",
+        "ppCost": 2,
+        "noteRu": "Тот же Размер, 10 мин",
+        "labelEn": "Standard Disguise",
+        "noteEn": "Same Size, 10 min"
+      },
+      {
+        "labelRu": "С изменением Размера",
+        "ppCost": 3,
+        "noteRu": "Размер ±1..2",
+        "labelEn": "Alter Size (+1 PP)",
+        "noteEn": "Size +/-1..2"
+      },
+      {
+        "labelRu": "Поддержание (10 мин)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (10 min)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "10 min (1/10 min)",
+    "requirementsEn": "Rank: Seasoned • Alters appearance (+/-2 Size for +1 PP)",
+    "summaryEn": "Alters target's appearance, voice, and clothing for 10 minutes.",
+    "descriptionEn": "Makes target resemble someone of the same Size; observers roll Notice at -2 (-4 raise) to see through it.",
+    "modifiersEn": [
+      "+1 PP Size: Appear 1-2 Size larger or smaller.",
+      "+1 PP Additional Recipients: Disguises extra allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_dispel",
+    "nameRu": "Рассеивание",
+    "nameEn": "Dispel",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Встречная проверка против мистического навыка цели",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Прекращает действие чужой активной сверхъестественной силы или артефакта.",
+    "descriptionRu": "Отменяет действующее заклинание или временно подавляет магический предмет (на 1d4 раунда, при повышении 1d6). Заклинатель делает встречную проверку своего мистического навыка против навыка создателя чар (с −2, если у традиций разные источники магии).",
+    "modifiersRu": [
+      "+1 ПС (Разрыв чар): снимает штраф −2 за другую мистическую традицию.",
+      "+2/+3 ПС (Область): рассеивает эффекты в Среднем или Большом шаблоне."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Точечное рассеивание",
+        "ppCost": 1,
+        "noteRu": "1 активный эффект/предмет",
+        "labelEn": "Targeted Dispel",
+        "noteEn": "1 effect or item"
+      },
+      {
+        "labelRu": "Усиленное (без штрафа)",
+        "ppCost": 2,
+        "noteRu": "Игнорирует −2 за другую традицию",
+        "labelEn": "Greater Dispel (+1 PP)",
+        "noteEn": "Ignores -2 penalty"
+      },
+      {
+        "labelRu": "По области (Средний шаблон)",
+        "ppCost": 3,
+        "noteRu": "Снимает магию в зоне",
+        "labelEn": "Area Dispel (MBT)",
+        "noteEn": "Dispels in zone"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Opposed vs caster's arcane skill",
+    "summaryEn": "Ends another caster's active power or suppresses a magic item.",
+    "descriptionEn": "Negates an active spell or suppresses an arcane item for 1d4 rounds (1d6 raise). Opposed vs creator (-2 across different Arcane Backgrounds).",
+    "modifiersEn": [
+      "+1 PP Power: Ignores the -2 cross-background penalty.",
+      "+2/+3 PP Area: Medium or Large Blast Template."
+    ]
+  },
+  {
+    "id": "swade_core:power_divination",
+    "nameRu": "Прорицание",
+    "nameEn": "Divination",
+    "rank": "heroic",
+    "ppCost": 5,
+    "ppCostLabel": "5",
+    "rangeRu": "На себя",
+    "durationRu": "5 мин (1/мин)",
+    "requirementsRu": "Ранг: Герой • Ритуал занимает 1 минуту, вопрос высшим силам",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Позволяет получить ответы на 1–3 вопроса (Да/Нет/Краткое видение) от высших сил.",
+    "descriptionRu": "Заклинатель связывается с духами, божеством или потоком судьбы в течение 1 минуты и задаёт один вопрос (при повышении — до трёх). Ведущий даёт правдивый ответ формата «Да», «Нет» или туманное, но полезное пророческое видение.",
+    "modifiersRu": [
+      "Повторное прорицание по тому же вопросу обычно даёт штраф или требует новых обстоятельств."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Ритуал прорицания",
+        "ppCost": 5,
+        "noteRu": "1 вопрос (3 при повышении)",
+        "labelEn": "Divination Ritual",
+        "noteEn": "1 question (3 raise)"
+      }
+    ],
+    "rangeEn": "Self",
+    "durationEn": "5 min (1/min)",
+    "requirementsEn": "Rank: Heroic • 1-minute ritual querying higher powers",
+    "summaryEn": "Receives truthful answers (Yes/No/Brief vision) to 1-3 questions.",
+    "descriptionEn": "1-minute communion grants 1 question (3 on a raise), answered truthfully by the GM with Yes/No or a brief prophetic vision.",
+    "modifiersEn": [
+      "Repeating the same question incurs penalties or requires new conditions."
+    ]
+  },
+  {
+    "id": "swade_core:power_drain_power_points",
+    "nameRu": "Вытягивание силы",
+    "nameEn": "Drain Power Points",
+    "rank": "veteran",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Ветеран • Встречная проверка Духа цели с мистическим даром",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Лишает мистика 1d6 ПС (или 1d6+2 при повышении); с модификатором — передаёт себе.",
+    "descriptionRu": "Опустошает запас Очков Силы вражеского заклинателя при успехе встречной проверки мистического навыка против Духа цели. Цель теряет 1d6 ПС (1d6+2 при повышении). Накопленные в артефактах или устройствах очки также можно вытягивать.",
+    "modifiersRu": [
+      "+2 ПС (Поглощение): заклинатель добавляет вытянутые ПС к собственному запасу (вплоть до превышения максимума до конца сцены)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Истощение цели",
+        "ppCost": 2,
+        "noteRu": "Цель теряет 1d6 (1d6+2) ПС",
+        "labelEn": "Drain target",
+        "noteEn": "Target loses 1d6 (1d6+2) PP"
+      },
+      {
+        "labelRu": "С поглощением себе (+2 ПС)",
+        "ppCost": 4,
+        "noteRu": "Передаёт вытянутые ПС заклинателю",
+        "labelEn": "Siphon to self (+2 PP)",
+        "noteEn": "Absorb drained PP"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Veteran • Opposed vs target Spirit",
+    "summaryEn": "Drains 1d6 PP (1d6+2 raise) from an enemy caster; can absorb with modifier.",
+    "descriptionEn": "Siphons 1d6 Power Points (1d6+2 on a raise) from a foe or arcane device upon beating their Spirit.",
+    "modifiersEn": [
+      "+2 PP Siphon: Caster adds drained PP to their own pool until scene end."
+    ]
+  },
+  {
+    "id": "swade_core:power_elemental_manipulation",
+    "nameRu": "Управление стихиями",
+    "nameEn": "Elemental Manipulation",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Небольшие эффекты огня, воды, земли или воздуха",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Позволяет создавать, тушить и перемещать стихию (до 1 куб. м / 30 см пламени).",
+    "descriptionRu": "Даёт контроль над одной из четырёх классических стихий: разжечь или потушить факел, очистить литр воды, сдуть дым или выкопать ямку. Может использоваться как проверка-трюк (Испытание) против врагов с помощью стихии.",
+    "modifiersRu": [
+      "При использовании для атаки-испытания проверяется обычный мистический навык."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовое воздействие",
+        "ppCost": 1,
+        "noteRu": "Огонь, вода, воздух или земля",
+        "labelEn": "Basic Manipulation",
+        "noteEn": "Fire, water, air, or earth"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • Minor fire, water, earth, or air effects",
+    "summaryEn": "Creates, extinguishes, or shapes elements (1 cubic yard / 1 foot flame).",
+    "descriptionEn": "Grants minor control over Air, Earth, Fire, or Water (light/douse fires, part water, stir wind, dig small holes, or perform elemental Tests).",
+    "modifiersEn": [
+      "Used as an attack-Test via the standard arcane skill roll."
+    ]
+  },
+  {
+    "id": "swade_core:power_empathy",
+    "nameRu": "Эмпатия",
+    "nameEn": "Empathy",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Встречная проверка Духа цели",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Раскрывает истинные эмоции цели и даёт +1 (+2 при повыш.) к социальным броскам.",
+    "descriptionRu": "Позволяет чувствовать эмоциональное состояние цели (страх, ложь, симпатию, гнев) при победе во встречной проверке против Духа цели. Даёт +1 к Убеждению, Запугиванию и Провокации против этой цели (и +2 при повышении).",
+    "modifiersRu": [
+      "+1 ПС (Животные/чуждые): позволяет читать эмоции зверей и разумных нечеловеческих видов."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Чтение эмоций",
+        "ppCost": 1,
+        "noteRu": "+1/+2 к социальным проверкам",
+        "labelEn": "Read Emotions",
+        "noteEn": "+1/+2 to social rolls"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • Opposed vs target Spirit",
+    "summaryEn": "Reads target's current emotions and grants +1 (+2 raise) on social rolls.",
+    "descriptionEn": "Beats target Spirit to sense true feelings and gain +1 (+2 on a raise) to Persuasion, Intimidation, and Taunt against them.",
+    "modifiersEn": [
+      "+1 PP Animal/Alien: Read animals and non-human minds."
+    ]
+  },
+  {
+    "id": "swade_core:power_entangle",
+    "nameRu": "Опутывание",
+    "nameEn": "Entangle",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно (удержание)",
+    "requirementsRu": "Ранг: Новичок • Цель скована («Обездвижена» / «Связана»)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Опутывает цель лианами, сетями или силой («Обездвижен», при повыш. «Связан»).",
+    "descriptionRu": "Заклинатель оплетает цель прочными путами. При успехе цель становится «Обездвиженной» (Entangled), а при повышении — «Связанной» (Bound). Чтобы освободиться, цель должна превзойти 4 (или 6 при повышении) проверкой Атлетики или Силы либо разрубить путы (Стойкость 5/7).",
+    "modifiersRu": [
+      "+2/+3 ПС (Область): воздействует на Средний (+2 ПС) или Большой (+3 ПС) шаблон взрыва.",
+      "+2 ПС (Прочные путы): сложность освобождения увеличивается на +2."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Одна цель",
+        "ppCost": 2,
+        "noteRu": "Обездвижен / Связан",
+        "labelEn": "Single target",
+        "noteEn": "Entangled / Bound"
+      },
+      {
+        "labelRu": "Средний шаблон",
+        "ppCost": 4,
+        "noteRu": "Массовое опутывание",
+        "labelEn": "Medium Blast",
+        "noteEn": "Group entangle"
+      },
+      {
+        "labelRu": "Большой шаблон",
+        "ppCost": 5,
+        "noteRu": "Большая зона",
+        "labelEn": "Large Blast",
+        "noteEn": "Wide area"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant (held)",
+    "requirementsEn": "Rank: Novice • Target becomes Entangled / Bound",
+    "summaryEn": "Restrains target with vines, webs, or force (Entangled, Bound on a raise).",
+    "descriptionEn": "Binds a foe: success inflicts Entangled, a raise inflicts Bound. Breaking free requires Athletics or Strength 4 (6 raise), or Hardness 5/7.",
+    "modifiersEn": [
+      "+2/+3 PP Area: Medium (+2) or Large (+3) Blast Template.",
+      "+2 PP Strong: Escape TN increases by +2."
+    ]
+  },
+  {
+    "id": "swade_core:power_environmental_protection",
+    "nameRu": "Защита от стихии",
+    "nameEn": "Environmental Protection",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "1 час (1/час)",
+    "requirementsRu": "Ранг: Новичок • Защита от жары, холода, ядовитого воздуха и давления",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Позволяет дышать под водой/в вакууме и даёт +4 (+6 при повыш.) против урона стихией.",
+    "descriptionRu": "Защищает цель от суровых условий среды: экстремального жара или мороза, удушливого газа, давления глубин или вакуума. Снижает урон от стихийных атак соответствующей среды на 4 (на 6 при повышении).",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: защищает дополнительных союзников."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "1 цель (1 час)",
+        "ppCost": 2,
+        "noteRu": "Полная защита среды",
+        "labelEn": "1 target (1 hour)",
+        "noteEn": "Full hazard shield"
+      },
+      {
+        "labelRu": "2 цели",
+        "ppCost": 3,
+        "noteRu": "+1 союзник",
+        "labelEn": "2 targets",
+        "noteEn": "+1 ally"
+      },
+      {
+        "labelRu": "Поддержание (1 час)",
+        "ppCost": 1,
+        "noteRu": "Продление на час",
+        "labelEn": "Maintain (1 hour)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "1 hour (1/hour)",
+    "requirementsEn": "Rank: Novice • Shields from heat, cold, vacuum, and toxic air",
+    "summaryEn": "Lets target breathe underwater/vacuum and grants +4 (+6 raise) armor vs hazard damage.",
+    "descriptionEn": "Protects from extreme cold, heat, vacuum, pressure, or toxic gas, reducing matching damage by 4 (6 on a raise).",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Protects extra allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_farsight",
+    "nameRu": "Дальнозоркость",
+    "nameEn": "Farsight",
+    "rank": "seasoned",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Закалённый • Снижает штрафы дистанции на −2 (−4 при повышении)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Увеличивает дальность зрения и снижает штрафы дальней стрельбы и Внимания.",
+    "descriptionRu": "Обостряет зрение цели, убирая до 2 (или 4 при повышении) пунктов штрафов за дистанцию при стрельбе и проверках Внимания. С модификатором дистанция оружия удваивается.",
+    "modifiersRu": [
+      "+1 ПС (Удвоение дистанции): удваивает эффективную дистанцию оружия цели."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовая дальнозоркость",
+        "ppCost": 2,
+        "noteRu": "Игнорирует −2/−4 за дистанцию",
+        "labelEn": "Standard Farsight",
+        "noteEn": "Ignore -2/-4 range penalty"
+      },
+      {
+        "labelRu": "С удвоением дальности (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Дистанция оружия ×2",
+        "labelEn": "Double Range (+1 PP)",
+        "noteEn": "Weapon range ×2"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Seasoned • Reduces range penalties by -2 (-4 raise)",
+    "summaryEn": "Enhances vision distance and reduces Range penalties for Shooting and Notice.",
+    "descriptionEn": "Negates up to 2 points (4 on a raise) of Range penalties for ranged attacks and Notice rolls.",
+    "modifiersEn": [
+      "+1 PP Range Multiplier: Doubles weapon ranges for the target."
+    ]
+  },
+  {
+    "id": "swade_core:power_fear",
+    "nameRu": "Страх",
+    "nameEn": "Fear",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Цели проходят проверку Ужаса (Дух, −2 при повышении)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Насылает ужас на цель или область (Средний шаблон) со штрафом −2 при повышении.",
+    "descriptionRu": "Вызывает первобытный ужас у всех врагов в Среднем шаблоне взрыва (или Большом за модификатор). Все существа в зоне должны немедленно пройти проверку Ужаса (Дух, с −2 при повышении заклинателя); провал запускает бросок по Таблице страха SWADE.",
+    "modifiersRu": [
+      "+1 ПС (Большой шаблон): использует Большой шаблон взрыва."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Средний шаблон",
+        "ppCost": 2,
+        "noteRu": "Проверка Духа (Страх)",
+        "labelEn": "Medium Blast",
+        "noteEn": "Spirit (Fear) check"
+      },
+      {
+        "labelRu": "Большой шаблон (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Большой шаблон взрыва",
+        "labelEn": "Large Blast (+1 PP)",
+        "noteEn": "Large Blast Template"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Targets roll Fear (Spirit, -2 raise)",
+    "summaryEn": "Sends terror through a Medium Blast Template (-2 Spirit on a raise).",
+    "descriptionEn": "Forces all foes in a Medium Blast Template to make a Fear check (Spirit, -2 if caster got a raise) or roll on the Fear Table.",
+    "modifiersEn": [
+      "+1 PP Area: Uses Large Blast Template."
+    ]
+  },
+  {
+    "id": "swade_core:power_fly",
+    "nameRu": "Полёт",
+    "nameEn": "Fly",
+    "rank": "veteran",
+    "ppCost": 3,
+    "ppCostLabel": "3+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Ветеран • Базовая скорость полёта 12 (24 при повышении)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Дарует способность летать со скоростью Шага 12 (24 при повышении).",
+    "descriptionRu": "Позволяет цели свободно парить и летать в воздухе со скоростью полёта 12 (и с шагом 24 при повышении, либо в два раза быстрее за модификатор).",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: позволяет летать дополнительным союзникам.",
+      "+2 ПС (Ускоренный полёт): базовая скорость полёта удваивается до 24 (48 при повыш.)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовый полёт (Шаг 12)",
+        "ppCost": 3,
+        "noteRu": "Шаг 12 (24 при повыш.)",
+        "labelEn": "Standard Flight (Pace 12)",
+        "noteEn": "Pace 12 (24 raise)"
+      },
+      {
+        "labelRu": "Скоростной полёт (Шаг 24)",
+        "ppCost": 5,
+        "noteRu": "+2 ПС за удвоенную скорость",
+        "labelEn": "Fast Flight (Pace 24)",
+        "noteEn": "+2 PP double speed"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Veteran • Base flight Pace 12 (24 raise)",
+    "summaryEn": "Grants flight at Pace 12 (24 on a raise).",
+    "descriptionEn": "Target flies freely at Pace 12 (24 on a raise), or double speed with the Speed modifier.",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Grants flight to extra allies.",
+      "+2 PP Faster Flight: Base Pace doubles to 24 (48 raise)."
+    ]
+  },
+  {
+    "id": "swade_core:power_growth_shrink",
+    "nameRu": "Рост / Уменьшение",
+    "nameEn": "Growth/Shrink",
+    "rank": "seasoned",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Закалённый • 2 ПС за каждый шаг изменения Размера (встр. Дух для врагов)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Увеличивает или уменьшает Размер существа (±1 ступень Размера, Силы и Стойкости за 2 ПС).",
+    "descriptionRu": "Меняет физический Размер цели: каждый потраченный блок по 2 ПС сдвигает Размер на 1 ступень (и на ±1 ступень кость Силы и ±1 Стойкость при росте, либо аналогично снижает при уменьшении). Нежелающие цели сопротивляются встречной проверкой Духа.",
+    "modifiersRu": [
+      "+2 ПС за доп. ступень: позволяет изменить Размер на 2, 3 или более ступеней сразу."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "±1 ступень Размера",
+        "ppCost": 2,
+        "noteRu": "±1 Размер, Сила и Стойкость",
+        "labelEn": "+/-1 Size step",
+        "noteEn": "+/-1 Size, Str, Tough"
+      },
+      {
+        "labelRu": "±2 ступени Размера",
+        "ppCost": 4,
+        "noteRu": "±2 к Размеру",
+        "labelEn": "+/-2 Size steps",
+        "noteEn": "+/-2 Size"
+      },
+      {
+        "labelRu": "±3 ступени Размера",
+        "ppCost": 6,
+        "noteRu": "±3 к Размеру",
+        "labelEn": "+/-3 Size steps",
+        "noteEn": "+/-3 Size"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Seasoned • 2 PP per +/-1 Size step (opposed Spirit for foes)",
+    "summaryEn": "Grows or shrinks target (+/-1 Size, Strength, and Toughness per 2 PP).",
+    "descriptionEn": "Each 2 PP alters Size by 1 step (raising or lowering Strength die and Toughness by 1 per step). Unwilling targets resist with Spirit.",
+    "modifiersEn": [
+      "+2 PP per additional Size step."
+    ]
+  },
+  {
+    "id": "swade_core:power_havoc",
+    "nameRu": "Хаос",
+    "nameEn": "Havoc",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Средний шаблон взрыва, отбрасывает на 2d6\" (проверка Силы)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Отбрасывает цели в Среднем шаблоне на 2d6 клеток и сбивает с ног.",
+    "descriptionRu": "Создаёт мощный телекинетический импульс, порыв ветра или ударную волну в Среднем шаблоне. Все цели проходят проверку Силы (с −2 при повышении). При провале они отлетают на 2d6 клеток от центра, становятся «Отвлечёнными» и падают ничком (при столкновении со стеной получают 2d4/2d6 урона).",
+    "modifiersRu": [
+      "+1 ПС (Большой шаблон): использует Большой шаблон взрыва."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Средний шаблон",
+        "ppCost": 2,
+        "noteRu": "Отбрасывание 2d6",
+        "labelEn": "Medium Blast",
+        "noteEn": "Knockback 2d6\""
+      },
+      {
+        "labelRu": "Большой шаблон (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Большая зона удара",
+        "labelEn": "Large Blast (+1 PP)",
+        "noteEn": "Large area blast"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Medium Blast Template, knocks back 2d6\" (Strength roll)",
+    "summaryEn": "Hurls targets in a Medium Blast Template 2d6\" and knocks them Prone.",
+    "descriptionEn": "Telekinetic shockwave blasts all within a Medium Blast Template: targets failing Strength (-2 raise) are thrown 2d6\", Distracted, and knocked Prone.",
+    "modifiersEn": [
+      "+1 PP Area: Uses Large Blast Template."
+    ]
+  },
+  {
+    "id": "swade_core:power_healing",
+    "nameRu": "Исцеление",
+    "nameEn": "Healing",
+    "rank": "novice",
+    "ppCost": 3,
+    "ppCostLabel": "3+",
+    "rangeRu": "Касание",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Только раны, полученные в течение последнего часа",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Снимает 1 рану (2 при повышении), учитывая штрафы ран пациента; стабилизирует при смерти.",
+    "descriptionRu": "Залечивает свежие раны (полученные не более часа назад): успех снимает 1 рану, повышение — 2 раны. Проверка модифицируется текущими ранами цели (до −3). Также мгновенно стабилизирует персонажа при смерти или избавляет от яда/болезни с помощью модификаторов.",
+    "modifiersRu": [
+      "+10 ПС (Застарелые раны): позволяет лечить раны старше одного часа и увечья.",
+      "+1 ПС (Очищение): нейтрализует яды и болезни (+2/+3 при тяжёлых заражениях).",
+      "+2 ПС (По площади): исцеляет всех союзников в Среднем шаблоне (каждый бросок проверяется)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Лечение свежих ран",
+        "ppCost": 3,
+        "noteRu": "1 рана (2 при повыш.)",
+        "labelEn": "Heal fresh wounds",
+        "noteEn": "1 Wound (2 raise)"
+      },
+      {
+        "labelRu": "Снятие яда/болезни (+1 ПС)",
+        "ppCost": 4,
+        "noteRu": "Лечение + очищение",
+        "labelEn": "Neutralize poison/disease (+1 PP)",
+        "noteEn": "Heal + cure"
+      },
+      {
+        "labelRu": "Застарелые раны (+10 ПС)",
+        "ppCost": 13,
+        "noteRu": "Раны старше 1 часа",
+        "labelEn": "Greater Healing (+10 PP)",
+        "noteEn": "Wounds over 1h old"
+      }
+    ],
+    "rangeEn": "Touch",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Wounds suffered within the last hour",
+    "summaryEn": "Removes 1 Wound (2 on a raise), modified by patient's wounds; stabilizes Incapacitated allies.",
+    "descriptionEn": "Heals fresh Wounds (up to 1 hour old), removing 1 Wound (2 on a raise), penalized by patient's Wound penalties. Also stabilizes Dying targets.",
+    "modifiersEn": [
+      "+10 PP Greater Healing: Heals wounds older than an hour and crippling injuries.",
+      "+1/+2/+3 PP Cure: Cures poison or disease.",
+      "+2 PP Area: Heals all allies in Medium Blast Template."
+    ]
+  },
+  {
+    "id": "swade_core:power_illusion",
+    "nameRu": "Иллюзия",
+    "nameEn": "Illusion",
+    "rank": "novice",
+    "ppCost": 3,
+    "ppCostLabel": "3+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Средний шаблон, проверка Смекалки для распознавания",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Создаёт визуальный и звуковой образ в пределах Среднего шаблона (физ. вреда не наносит).",
+    "descriptionRu": "Формирует убедительную иллюзию со звуком в области Среднего шаблона (при повышении наблюдатели получают −2 к Смекалке, чтобы распознать обман). Не взаимодействует с предметами физически, но заставляет врагов тратить действия или падать в обманчивые ловушки.",
+    "modifiersRu": [
+      "+1/+2 ПС (Сильная иллюзия): добавляет запахи и осязание или увеличивает область до Большого шаблона.",
+      "+2 ПС (Подвижность): иллюзия может перемещаться в пределах дистанции."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовая иллюзия",
+        "ppCost": 3,
+        "noteRu": "Звук + образ в Среднем шаблоне",
+        "labelEn": "Standard Illusion",
+        "noteEn": "Sound + sight in MBT"
+      },
+      {
+        "labelRu": "Подвижная иллюзия (+2 ПС)",
+        "ppCost": 5,
+        "noteRu": "Перемещается по полю боя",
+        "labelEn": "Mobile Illusion (+2 PP)",
+        "noteEn": "Moves across field"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • Medium Blast Template, Smarts roll to disbelieve",
+    "summaryEn": "Creates visual and audio illusion inside a Medium Blast Template (no physical harm).",
+    "descriptionEn": "Conjures sight and sound inside a Medium Blast Template (observers roll Smarts at -2 on a raise to see through it).",
+    "modifiersEn": [
+      "+1/+2 PP Strong Illusion: Adds smell/touch or Large Blast Template.",
+      "+2 PP Mobile: Illusion moves within range."
+    ]
+  },
+  {
+    "id": "swade_core:power_intangibility",
+    "nameRu": "Неосязаемость",
+    "nameEn": "Intangibility",
+    "rank": "veteran",
+    "ppCost": 5,
+    "ppCostLabel": "5",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (2/раунд)",
+    "requirementsRu": "Ранг: Ветеран • Цель проходит сквозь стены и неуязвима для физ. атак",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Делает цель призрачной: проходит сквозь материю, не получает физический урон.",
+    "descriptionRu": "Переводит тело цели и её экипировку в эфирное состояние. Цель может проходить сквозь твёрдые стены и не получает урона от немагических атак (но сама также не может воздействовать на материальные объекты без снятия эффекта; уязвима для магии). Поддержание стоит 2 ПС за раунд.",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: переводит в призрачную форму союзника."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовая неосязаемость",
+        "ppCost": 5,
+        "noteRu": "Неуязвимость к физ. урону",
+        "labelEn": "Standard Intangibility",
+        "noteEn": "Immune to physical hits"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 2,
+        "noteRu": "Стоит 2 ПС за раунд",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Costs 2 PP per round"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (2/round)",
+    "requirementsEn": "Rank: Veteran • Passes through solid matter and immune to physical attacks",
+    "summaryEn": "Turns target incorporeal: walks through walls, ignores non-magical damage.",
+    "descriptionEn": "Target becomes ethereal along with worn gear, walking through walls and ignoring non-magical damage (affected by magic). 2 PP/round to maintain.",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Phases an extra ally."
+    ]
+  },
+  {
+    "id": "swade_core:power_invisibility",
+    "nameRu": "Невидимость",
+    "nameEn": "Invisibility",
+    "rank": "seasoned",
+    "ppCost": 5,
+    "ppCostLabel": "5",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Закалённый • −4 (−6 при повыш.) к атакам и Вниманию против цели",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Делает существо полностью невидимым (−4 к атакам и обнаружению, −6 при повышении).",
+    "descriptionRu": "Преломляет свет или скрывает разум цели от наблюдателей. Враги получают штраф −4 к атакам по невидимому существу и к проверкам Внимания (штраф −6 при повышении; для обнаружения в упор требуется успех Внимания с соответствующим штрафом).",
+    "modifiersRu": [
+      "+3 ПС за доп. цель: скрывает дополнительного союзника или крупный объект."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Невидимость (1 цель)",
+        "ppCost": 5,
+        "noteRu": "−4 / −6 к атакам по цели",
+        "labelEn": "Invisible (1 target)",
+        "noteEn": "-4 / -6 to hit target"
+      },
+      {
+        "labelRu": "2 цели (+3 ПС)",
+        "ppCost": 8,
+        "noteRu": "Доп. союзник",
+        "labelEn": "2 targets (+3 PP)",
+        "noteEn": "Extra ally"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Seasoned • -4 (-6 raise) to attacks and Notice vs target",
+    "summaryEn": "Turns target completely invisible (-4 to hit and detect, -6 on a raise).",
+    "descriptionEn": "Bends light around target; foes suffer -4 (-6 on a raise) to attacks and Notice rolls to spot them.",
+    "modifiersEn": [
+      "+3 PP Additional Recipients: Hides extra ally or large object."
+    ]
+  },
+  {
+    "id": "swade_core:power_light_darkness",
+    "nameRu": "Свет / Тьма",
+    "nameEn": "Light/Darkness",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "10 мин (1/10 мин)",
+    "requirementsRu": "Ранг: Новичок • Большой шаблон взрыва (освещение или мрак −4/−6)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Создаёт яркий свет или густую тьму (−4 к зрению, −6 при повышении) в Большом шаблоне.",
+    "descriptionRu": "Озаряет Большой шаблон взрыва ярким дневным светом (снимает штрафы темноты) либо погружает область в непроглядную мглу (штраф −4 ко всем зрительным действиям, или −6 «Кромешная тьма» при повышении). Можно привязать к объекту.",
+    "modifiersRu": [
+      "+1 ПС (Подвижный): область перемещается вместе с предметом или выбранной целью."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Свет или Тьма (стационар.)",
+        "ppCost": 2,
+        "noteRu": "Большой шаблон на 10 мин",
+        "labelEn": "Stationary Light/Darkness",
+        "noteEn": "Large Blast, 10 min"
+      },
+      {
+        "labelRu": "Привязать к объекту (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Перемещается с объектом",
+        "labelEn": "Mobile (+1 PP)",
+        "noteEn": "Moves with object"
+      },
+      {
+        "labelRu": "Поддержание (10 мин)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (10 min)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "10 min (1/10 min)",
+    "requirementsEn": "Rank: Novice • Large Blast Template (bright light or -4/-6 gloom)",
+    "summaryEn": "Creates bright daylight or deep darkness (-4 vision, -6 on a raise) in a Large Blast.",
+    "descriptionEn": "Illuminates a Large Blast Template or fills it with darkness (-4 penalty, Pitch Darkness -6 on a raise). Can be anchored to an object.",
+    "modifiersEn": [
+      "+1 PP Mobile: Area moves with a chosen item or target."
+    ]
+  },
+  {
+    "id": "swade_core:power_mind_link",
+    "nameRu": "Ментальная связь",
+    "nameEn": "Mind Link",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1+",
+    "rangeRu": "Смекалка",
+    "durationRu": "30 мин (1/30 мин)",
+    "requirementsRu": "Ранг: Новичок • Телепатическая связь до 1 мили (5 миль при повышении)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Устанавливает бесшумную телепатическую связь между заклинателем и союзником.",
+    "descriptionRu": "Создаёт двусторонний мысленный канал на расстоянии до 1 мили (5 миль при повышении). Если один из связанных получает рану или шок, другой ощущает это. При желании связь можно расширить на целый отряд за +1 ПС за каждого участника.",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: объединяет нескольких персонажей в общую телепатическую сеть."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Связь с 1 союзником",
+        "ppCost": 1,
+        "noteRu": "До 1/5 миль, 30 мин",
+        "labelEn": "Link with 1 ally",
+        "noteEn": "Up to 1/5 miles, 30 min"
+      },
+      {
+        "labelRu": "Группа (3 союзника)",
+        "ppCost": 3,
+        "noteRu": "Общий ментальный канал",
+        "labelEn": "Squad link (3 allies)",
+        "noteEn": "Shared mental link"
+      },
+      {
+        "labelRu": "Поддержание (30 мин)",
+        "ppCost": 1,
+        "noteRu": "Продление связи",
+        "labelEn": "Maintain (30 min)",
+        "noteEn": "Extend link"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "30 min (1/30 min)",
+    "requirementsEn": "Rank: Novice • Telepathic bond up to 1 mile (5 miles raise)",
+    "summaryEn": "Establishes silent telepathic communication between caster and ally.",
+    "descriptionEn": "Creates two-way telepathic link up to 1 mile (5 miles on a raise); linked minds feel each other's Wounds and Shaken status.",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Links multiple allies into a network."
+    ]
+  },
+  {
+    "id": "swade_core:power_mind_reading",
+    "nameRu": "Чтение мыслей",
+    "nameEn": "Mind Reading",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Встречная проверка Смекалки цели",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Позволяет прочесть один правдивый ответ из поверхностных мыслей или памяти цели.",
+    "descriptionRu": "При победе во встречной проверке мистического навыка против Смекалки цели заклинатель получает правдивый ответ на один вопрос из её памяти (при повышении — глубоко скрытую тайну, а цель даже не замечает вторжения).",
+    "modifiersRu": [
+      "+1 ПС (Глубокое чтение): цель получает −2 на сопротивление Смекалкой."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Чтение мыслей",
+        "ppCost": 2,
+        "noteRu": "Встречная против Смекалки",
+        "labelEn": "Mind Reading",
+        "noteEn": "Opposed vs Smarts"
+      },
+      {
+        "labelRu": "Усиленное вторжение (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Цель получает −2 к Смекалке",
+        "labelEn": "Deep Probe (+1 PP)",
+        "noteEn": "Target -2 Smarts"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Opposed vs target Smarts",
+    "summaryEn": "Extracts one truthful answer from target's surface thoughts or memory.",
+    "descriptionEn": "Opposed arcane roll vs target Smarts reveals one truthful answer (deep secret undetected on a raise).",
+    "modifiersEn": [
+      "+1 PP Mind Rider / Deep Probe: Target suffers -2 Smarts to resist."
+    ]
+  },
+  {
+    "id": "swade_core:power_mind_wipe",
+    "nameRu": "Стирание памяти",
+    "nameEn": "Mind Wipe",
+    "rank": "veteran",
+    "ppCost": 3,
+    "ppCostLabel": "3+",
+    "rangeRu": "Смекалка",
+    "durationRu": "1 час / Постоянно",
+    "requirementsRu": "Ранг: Ветеран • Встречная проверка Смекалки цели",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Удаляет или редактирует до 30 минут воспоминаний цели (постоянно за +2 ПС).",
+    "descriptionRu": "Стирает выбранный эпизод памяти (до 30 минут, либо до суток/больше при повышении и модификаторах) при победе над Смекалкой цели. По умолчанию эффект длится 1 час, после чего воспоминания постепенно возвращаются, если не применено постоянное стирание.",
+    "modifiersRu": [
+      "+2 ПС (Постоянно): воспоминание стирается навсегда (если не применено Рассеивание).",
+      "+1 ПС (Замена памяти): позволяет вложить ложное воспоминание на место стёртого."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Временное стирание (1 ч)",
+        "ppCost": 3,
+        "noteRu": "Удаление до 30 мин памяти",
+        "labelEn": "Temporary Wipe (1h)",
+        "noteEn": "Erases up to 30 min"
+      },
+      {
+        "labelRu": "Постоянное стирание (+2 ПС)",
+        "ppCost": 5,
+        "noteRu": "Необратимое удаление",
+        "labelEn": "Permanent Wipe (+2 PP)",
+        "noteEn": "Irreversible erasure"
+      },
+      {
+        "labelRu": "С заменой памяти (+3 ПС)",
+        "ppCost": 6,
+        "noteRu": "Постоянно + ложный след",
+        "labelEn": "Edit Memory (+3 PP)",
+        "noteEn": "Permanent + false trail"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "1 hour / Permanent",
+    "requirementsEn": "Rank: Veteran • Opposed vs target Smarts",
+    "summaryEn": "Erases or alters up to 30 minutes of memory (permanent for +2 PP).",
+    "descriptionEn": "Wipes up to 30 minutes of memory on beating target Smarts for 1 hour, or permanently with the Permanent modifier.",
+    "modifiersEn": [
+      "+2 PP Permanent: Memories are erased permanently.",
+      "+1 PP Edit: Implants a false memory in its place."
+    ]
+  },
+  {
+    "id": "swade_core:power_object_reading",
+    "nameRu": "Чтение предметов",
+    "nameEn": "Object Reading",
+    "rank": "seasoned",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Касание",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Закалённый • Касание объекта, считывание событий прошлого",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Показывает сильные эмоциональные события и последних владельцев предмета.",
+    "descriptionRu": "Через прикосновение заклинатель видит видения прошлого, связанные с предметом: кто им владел в последний раз, или самое яркое событие (убийство, клятва, битва), запечатлевшееся на нём. Повышение даёт полную ясность и детали лиц или мест.",
+    "modifiersRu": [
+      "+1 ПС (Поиск владельца): позволяет почувствовать направление, в котором находится последний владелец (до нескольких миль)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовое чтение",
+        "ppCost": 2,
+        "noteRu": "Видения прошлого объекта",
+        "labelEn": "Basic Reading",
+        "noteEn": "Visions of item's past"
+      },
+      {
+        "labelRu": "С поиском владельца (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Указывает направление",
+        "labelEn": "Locate Owner (+1 PP)",
+        "noteEn": "Senses owner direction"
+      }
+    ],
+    "rangeEn": "Touch",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Seasoned • Touch object to sense past events",
+    "summaryEn": "Reveals strong emotional history and recent owners of a touched object.",
+    "descriptionEn": "Touching an item yields visions of its previous owner or most dramatic event imprinted upon it (full clarity on a raise).",
+    "modifiersEn": [
+      "+1 PP Locate Owner: Senses direction of last owner within miles."
+    ]
+  },
+  {
+    "id": "swade_core:power_protection",
+    "nameRu": "Защита",
+    "nameEn": "Protection",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • +2 Брони (+4 при повышении) или Стойкость +2/+4 за +1 ПС",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Даёт цели +2 Брони (+4 при повышении); за +1 ПС повышает Стойкость напрямую.",
+    "descriptionRu": "Укрепляет кожу или создаёт магический щит, дающий +2 к Броне (и +4 к Броне при повышении), суммирующийся с обычными доспехами. При выборе модификатора «Стойкость» бонус прибавляется напрямую к Стойкости (не пробивается бронебойностью).",
+    "modifiersRu": [
+      "+1 ПС (Стойкость): бонус добавляется к Стойкости напрямую (игнорирует ББ оружия).",
+      "+1 ПС за доп. цель: защищает дополнительных союзников."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Броня +2 (+4 при повыш.)",
+        "ppCost": 1,
+        "noteRu": "Суммируется с доспехами",
+        "labelEn": "Armor +2 (+4 raise)",
+        "noteEn": "Stacks with worn armor"
+      },
+      {
+        "labelRu": "Стойкость +2 (+4 при повыш.)",
+        "ppCost": 2,
+        "noteRu": "Не пробивается ББ",
+        "labelEn": "Toughness +2 (+4 raise)",
+        "noteEn": "Ignores weapon AP"
+      },
+      {
+        "labelRu": "2 цели (Броня)",
+        "ppCost": 2,
+        "noteRu": "+1 союзник",
+        "labelEn": "2 targets (Armor)",
+        "noteEn": "+1 ally"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • +2 Armor (+4 raise) or +2/+4 Toughness for +1 PP",
+    "summaryEn": "Grants +2 Armor (+4 on a raise); for +1 PP adds directly to Toughness.",
+    "descriptionEn": "Creates mystic armor granting +2 Armor (+4 on a raise), stacking with worn armor. Toughness modifier grants direct Toughness (ignores AP).",
+    "modifiersEn": [
+      "+1 PP Toughness: Adds directly to Toughness (ignores AP).",
+      "+1 PP Additional Recipients: Protects extra allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_puppet",
+    "nameRu": "Кукловод",
+    "nameEn": "Puppet",
+    "rank": "veteran",
+    "ppCost": 3,
+    "ppCostLabel": "3",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Ветеран • Встречная проверка Духа цели (с бонусом при принуждении к вреду)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Подчиняет разум и действия цели (при повышении — полное управление без сопротивления).",
+    "descriptionRu": "Заставляет цель выполнять приказы заклинателя при успехе встречной проверки против её Духа. Приказ атаковать друзей или причинить себе вред даёт цели повторную проверку Духа с +2 (+4 за самоубийство). При повышении цель подчиняется безоговорочно.",
+    "modifiersRu": [
+      "+2 ПС за доп. цель: позволяет контролировать сразу нескольких марионеток."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Подчинение (1 цель)",
+        "ppCost": 3,
+        "noteRu": "Встречная против Духа",
+        "labelEn": "Dominate (1 target)",
+        "noteEn": "Opposed vs Spirit"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление контроля",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend control"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Veteran • Opposed vs Spirit (+bonus if forced to harm self)",
+    "summaryEn": "Controls target's mind and actions (total obedience on a raise).",
+    "descriptionEn": "Target obeys commands on failing opposed Spirit. Commands to attack friends or self grant another Spirit check at +2/+4 unless raised.",
+    "modifiersEn": [
+      "+2 PP Additional Recipients: Controls extra puppets."
+    ]
+  },
+  {
+    "id": "swade_core:power_relief",
+    "nameRu": "Облегчение",
+    "nameEn": "Relief",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Снимает Утомление, Ошеломление, Отвлечение или Уязвимость",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Мгновенно снимает 1 уровень Утомления (2 при повыш.) или негативные боевые состояния.",
+    "descriptionRu": "Восстанавливает силы союзника: снимает 1 уровень Утомления (2 уровня при повышении), либо немедленно устраняет состояния «Ошеломлён», «Отвлечён» или «Уязвим» (при повышении — все перечисленные состояния с одной цели).",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: помогает дополнительным союзникам.",
+      "+2 ПС (Паралич/Оглушение): снимает длительный паралич, ослепление или сон."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовое облегчение",
+        "ppCost": 1,
+        "noteRu": "−1 Утомление или статус",
+        "labelEn": "Basic Relief",
+        "noteEn": "-1 Fatigue or status"
+      },
+      {
+        "labelRu": "2 цели",
+        "ppCost": 2,
+        "noteRu": "+1 союзник",
+        "labelEn": "2 targets",
+        "noteEn": "+1 ally"
+      },
+      {
+        "labelRu": "Снятие паралича/сна (+2 ПС)",
+        "ppCost": 3,
+        "noteRu": "Мощное восстановление",
+        "labelEn": "Clear Paralysis/Stun (+2 PP)",
+        "noteEn": "Major restoration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Removes Fatigue, Shaken, Distracted, or Vulnerable",
+    "summaryEn": "Instantly clears 1 Fatigue level (2 on a raise) or negative combat states.",
+    "descriptionEn": "Removes 1 Fatigue level (2 on a raise), or clears Shaken, Distracted, or Vulnerable (all on a raise).",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Aids extra allies.",
+      "+2 PP Restoration: Clears paralysis, blindness, or stun."
+    ]
+  },
+  {
+    "id": "swade_core:power_resurrection",
+    "nameRu": "Воскрешение",
+    "nameEn": "Resurrection",
+    "rank": "heroic",
+    "ppCost": 30,
+    "ppCostLabel": "30",
+    "rangeRu": "Касание",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Герой • Смерть не позднее 1 года, тело в сохранности, ритуал 4 часа",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Возвращает мёртвого к жизни после 4-часового ритуала за 30 ПС.",
+    "descriptionRu": "Величайшее чудо или некромантия, возвращающее душу в целое тело, умершее не более года назад. Ритуал длится 4 часа и требует 30 Очков Силы (часто с помощью помощников или ритуального круга). Персонаж возвращается с 3 ранами (или полностью здоровым при повышении), но может получить постоянную травму или изъян.",
+    "modifiersRu": [
+      "При провале повторная попытка этим же заклинателем невозможна без новых условий."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Ритуал воскрешения",
+        "ppCost": 30,
+        "noteRu": "4 часа, −3 раны/здоров при повыш.",
+        "labelEn": "Resurrection Ritual",
+        "noteEn": "4 hours, 3 Wounds or healthy on raise"
+      }
+    ],
+    "rangeEn": "Touch",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Heroic • Dead <= 1 year, intact corpse, 4-hour ritual",
+    "summaryEn": "Returns a deceased body to life after a 4-hour ritual for 30 PP.",
+    "descriptionEn": "4-hour ritual restores life to a corpse dead no more than 1 year. Returns with 3 Wounds (or unharmed on a raise), possibly with a Hindrance.",
+    "modifiersEn": [
+      "On failure, the same caster cannot try again without changed circumstances."
+    ]
+  },
+  {
+    "id": "swade_core:power_shape_change",
+    "nameRu": "Смена облика",
+    "nameEn": "Shape Change",
+    "rank": "seasoned",
+    "ppCost": 3,
+    "ppCostLabel": "3+",
+    "rangeRu": "На себя",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Закалённый • Стоимость 3–10 ПС зависит от Размера животного",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Превращает заклинателя в природное животное (3 ПС за Размер −4..−1, до 10 ПС за Размер +6).",
+    "descriptionRu": "Трансформирует тело и экипировку заклинателя в выбранного зверя: физические характеристики, когти/укусы и природные способности заменяются параметрами животного (ментальные характеристики и Смекалка/Дух сохраняются). При повышении +1 кость к Силе или Выносливости облика.",
+    "modifiersRu": [
+      "3 ПС: Размер −4..−1 (кошка, сокол, змея).",
+      "4 ПС: Размер 0 (волк, человек, пума).",
+      "5 ПС: Размер +1..+2 (тигр, медведь, лошадь).",
+      "6–10 ПС: Размер +3..+6 (слон, кит, гигантский ящер)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Мелкий зверь (Размер −4..−1)",
+        "ppCost": 3,
+        "noteRu": "Сокол, волчонок, змея",
+        "labelEn": "Small beast (Size -4..-1)",
+        "noteEn": "Hawk, fox, snake"
+      },
+      {
+        "labelRu": "Средний зверь (Размер 0)",
+        "ppCost": 4,
+        "noteRu": "Волк, пантера",
+        "labelEn": "Medium beast (Size 0)",
+        "noteEn": "Wolf, panther"
+      },
+      {
+        "labelRu": "Крупный зверь (Размер +1..+2)",
+        "ppCost": 5,
+        "noteRu": "Медведь, тигр",
+        "labelEn": "Large beast (Size +1..+2)",
+        "noteEn": "Bear, tiger"
+      },
+      {
+        "labelRu": "Гигантский зверь (Размер +3..+6)",
+        "ppCost": 8,
+        "noteRu": "Слон, крупный хищник",
+        "labelEn": "Giant beast (Size +3..+6)",
+        "noteEn": "Elephant, apex predator"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление формы",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend form"
+      }
+    ],
+    "rangeEn": "Self",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Seasoned • 3-10 PP depending on animal Size",
+    "summaryEn": "Transforms caster into a natural animal (3 PP Size -4..-1, up to 10 PP Size +6).",
+    "descriptionEn": "Morphs caster and gear into chosen beast: physical Traits replace caster's while Smarts/Spirit remain. Raise increases Strength or Vigor by 1 die.",
+    "modifiersEn": [
+      "3 PP: Size -4..-1 (cat, hawk, snake).",
+      "4 PP: Size 0 (wolf, human, cougar).",
+      "5 PP: Size +1..+2 (tiger, bear, horse).",
+      "6-10 PP: Size +3..+6 (elephant, whale, giant lizard)."
+    ]
+  },
+  {
+    "id": "swade_core:power_sloth_speed",
+    "nameRu": "Замедление / Ускорение",
+    "nameEn": "Sloth/Speed",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно / 5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Замедление: встр. проверка Духа; Ускорение: 5 раундов",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Замедляет цель вдвое (−2 к физ. действиям) или удваивает Шаг и скорость бега союзника.",
+    "descriptionRu": "В варианте «Ускорение» удваивает Шаг и кость Бега цели (при повышении также убирает −2 за бег и даёт бонусы к инициативе/многодействию за модификатор). В варианте «Замедление» уменьшает Шаг цели вдвое и накладывает штраф (встречная проверка против Духа цели).",
+    "modifiersRu": [
+      "+2 ПС (Стремительность): ускоренный персонаж получает +1 действие без штрафа многодействия (или игнорирует −2).",
+      "+1 ПС за доп. цель: воздействует на дополнительных существ."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовое Ускорение / Замедление",
+        "ppCost": 2,
+        "noteRu": "Шаг ×2 или ÷2",
+        "labelEn": "Basic Speed / Sloth",
+        "noteEn": "Pace x2 or /2"
+      },
+      {
+        "labelRu": "Ускорение + Стремительность",
+        "ppCost": 4,
+        "noteRu": "Доп. действие без штрафа",
+        "labelEn": "Speed + Quickness",
+        "noteEn": "Extra action no penalty"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление Ускорения",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend Speed"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant / 5 (1/round)",
+    "requirementsEn": "Rank: Novice • Sloth: opposed Spirit; Speed: 5 rounds",
+    "summaryEn": "Halves target's Pace and physical actions or doubles ally's Pace and running speed.",
+    "descriptionEn": "Speed doubles Pace and running die (and removes running penalty on a raise). Sloth halves Pace and penalizes foes on opposed Spirit.",
+    "modifiersEn": [
+      "+2 PP Quickness: Speed grants +1 extra action with no Multi-Action penalty.",
+      "+1 PP Additional Recipients: Affects extra targets."
+    ]
+  },
+  {
+    "id": "swade_core:power_slumber",
+    "nameRu": "Сон",
+    "nameEn": "Slumber",
+    "rank": "seasoned",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "1 час (1/час)",
+    "requirementsRu": "Ранг: Закалённый • Цель сопротивляется Духом (−2 при повышении)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Усыпляет цели в Среднем шаблоне взрыва на 1 час при провале проверки Духа.",
+    "descriptionRu": "Погружает всех существ в Среднем шаблоне взрыва в глубокий сон при провале их проверки Духа (с −2 при повышении заклинателя). Громкий шум или тряска дают спящему шанс проснуться (Дух с −2 или без штрафа при прямой атаке).",
+    "modifiersRu": [
+      "+1 ПС (Большой шаблон): использует Большой шаблон взрыва."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Средний шаблон",
+        "ppCost": 2,
+        "noteRu": "Сон на 1 час",
+        "labelEn": "Medium Blast",
+        "noteEn": "Sleep for 1 hour"
+      },
+      {
+        "labelRu": "Большой шаблон (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Большая зона сна",
+        "labelEn": "Large Blast (+1 PP)",
+        "noteEn": "Large sleep zone"
+      },
+      {
+        "labelRu": "Поддержание (1 час)",
+        "ppCost": 1,
+        "noteRu": "Продление сна",
+        "labelEn": "Maintain (1 hour)",
+        "noteEn": "Extend sleep"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "1 hour (1/hour)",
+    "requirementsEn": "Rank: Seasoned • Targets resist with Spirit (-2 raise)",
+    "summaryEn": "Puts all targets in a Medium Blast Template to sleep for 1 hour.",
+    "descriptionEn": "Targets in Medium Blast roll Spirit (-2 on a raise) or fall asleep for 1 hour. Loud noise or rough shaking grants a waking Spirit roll.",
+    "modifiersEn": [
+      "+1 PP Area: Uses Large Blast Template."
+    ]
+  },
+  {
+    "id": "swade_core:power_smite",
+    "nameRu": "Кара",
+    "nameEn": "Smite",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Зачаровывает 1 оружие (+2 урона, +4 при повышении)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Наделяет оружие магической силой: +2 к урону (+4 при повышении).",
+    "descriptionRu": "Заряжает клинок, стрелы или пули мистической энергией: урон выбранного оружия увеличивается на +2 (и на +4 при повышении), а сами атаки считаются магическими для преодоления сопротивлений.",
+    "modifiersRu": [
+      "+1 ПС за доп. оружие: зачаровывает дополнительные единицы оружия в пределах дистанции."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "1 оружие (+2/+4 урона)",
+        "ppCost": 2,
+        "noteRu": "5 раундов",
+        "labelEn": "1 weapon (+2/+4 dmg)",
+        "noteEn": "5 rounds"
+      },
+      {
+        "labelRu": "2 оружия",
+        "ppCost": 3,
+        "noteRu": "+1 доп. оружие",
+        "labelEn": "2 weapons",
+        "noteEn": "+1 extra weapon"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • Enchants 1 weapon (+2 damage, +4 raise)",
+    "summaryEn": "Empowers a weapon with arcane energy for +2 damage (+4 on a raise).",
+    "descriptionEn": "Increases chosen weapon's damage by +2 (+4 on a raise) and makes attacks count as magical.",
+    "modifiersEn": [
+      "+1 PP Additional Weapons: Empowers extra weapons in range."
+    ]
+  },
+  {
+    "id": "swade_core:power_sound_silence",
+    "nameRu": "Звук / Тишина",
+    "nameEn": "Sound/Silence",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1",
+    "rangeRu": "Смекалка × 5",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Большой шаблон взрыва (слуховой обман или полная тишина)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Создаёт отвлекающий звук на большой дистанции или сферу абсолютной тишины.",
+    "descriptionRu": "В режиме «Звук» воспроизводит любой голос, рёв или грохот в пределах Смекалка × 5 клеток (может использоваться как Испытание для отвлечения). В режиме «Тишина» заглушает все звуки в Большом шаблоне (цели в зоне проходят Смекалку при повышении, не слышат и не могут кричать).",
+    "modifiersRu": [
+      "+1 ПС (Подвижная зона): привязывает тишину к существу или предмету."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Звук или Тишина",
+        "ppCost": 1,
+        "noteRu": "Дистанция Смекалка × 5",
+        "labelEn": "Sound or Silence",
+        "noteEn": "Range Smarts x 5"
+      },
+      {
+        "labelRu": "Привязанная тишина (+1 ПС)",
+        "ppCost": 2,
+        "noteRu": "Движется за целью",
+        "labelEn": "Anchored Silence (+1 PP)",
+        "noteEn": "Moves with target"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts × 5",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • Large Blast Template (phantom noise or total silence)",
+    "summaryEn": "Creates distracting sounds at long range or a sphere of complete silence.",
+    "descriptionEn": "Sound projects any voice or noise within Smarts x 5. Silence mutes all sound in a Large Blast Template (Smarts vs raise).",
+    "modifiersEn": [
+      "+1 PP Mobile: Anchors silence to a creature or object."
+    ]
+  },
+  {
+    "id": "swade_core:power_speak_language",
+    "nameRu": "Языки",
+    "nameEn": "Speak Language",
+    "rank": "novice",
+    "ppCost": 1,
+    "ppCostLabel": "1",
+    "rangeRu": "Смекалка",
+    "durationRu": "10 мин (1/10 мин)",
+    "requirementsRu": "Ранг: Новичок • Понимание и речь на одном языке (любом при повышении)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Позволяет говорить, читать и понимать выбранный язык (и писать без акцента при повыш.).",
+    "descriptionRu": "Дарует беглое владение одним выбранным разумным языком (устная речь и чтение). При повышении заклинатель звучит как носитель без акцента и понимает сленг, шифры или редкие диалекты.",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: переводит язык сразу для дополнительных союзников."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "1 цель (10 мин)",
+        "ppCost": 1,
+        "noteRu": "Говорить, слышать и читать",
+        "labelEn": "1 target (10 min)",
+        "noteEn": "Speak, hear, and read"
+      },
+      {
+        "labelRu": "2 цели",
+        "ppCost": 2,
+        "noteRu": "+1 союзник",
+        "labelEn": "2 targets",
+        "noteEn": "+1 ally"
+      },
+      {
+        "labelRu": "Поддержание (10 мин)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (10 min)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "10 min (1/10 min)",
+    "requirementsEn": "Rank: Novice • Speak, read, and understand one language (flawless on raise)",
+    "summaryEn": "Grants fluency in any chosen language (no accent and slang on a raise).",
+    "descriptionEn": "Lets target speak, read, and understand any sentient language; a raise removes accents and covers slang or ciphers.",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Grants fluency to extra allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_stun",
+    "nameRu": "Оглушение",
+    "nameEn": "Stun",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Новичок • Средний шаблон взрыва, сопротивление Выносливостью",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Выводит врагов в Среднем шаблоне из строя состоянием «Оглушён» (Stunned).",
+    "descriptionRu": "Поражает всех существ в Среднем шаблоне взрыва шоковым разрядом или ментальной волной. Цели проходят проверку Выносливости (с −2 при повышении заклинателя). При провале цель становится «Оглушённой» (падает ничком, не может действовать и «Уязвима» до восстановления Выносливостью).",
+    "modifiersRu": [
+      "+1 ПС (Большой шаблон): использует Большой шаблон взрыва вместо Среднего."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Средний шаблон",
+        "ppCost": 2,
+        "noteRu": "Статус «Оглушён»",
+        "labelEn": "Medium Blast",
+        "noteEn": "Inflicts Stunned"
+      },
+      {
+        "labelRu": "Большой шаблон (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Большой шаблон взрыва",
+        "labelEn": "Large Blast (+1 PP)",
+        "noteEn": "Large Blast Template"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Novice • Medium Blast Template, resisted with Vigor",
+    "summaryEn": "Incapacitates foes in a Medium Blast Template with the Stunned status.",
+    "descriptionEn": "Shockwave hits all in a Medium Blast Template; targets failing Vigor (-2 raise) become Stunned (Prone, no actions, Vulnerable).",
+    "modifiersEn": [
+      "+1 PP Area: Uses Large Blast Template."
+    ]
+  },
+  {
+    "id": "swade_core:power_summon_ally",
+    "nameRu": "Призыв союзника",
+    "nameEn": "Summon Ally",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Стоимость 2–10 ПС (в зависимости от силы призываемого слуги)",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Призывает верного духа, элементаля, зверя или конструкта на 5 раундов.",
+    "descriptionRu": "Создаёт или призывает верного союзника-статиста (при повышении — «Выносливого» или со способностью/чертой). Стоимость определяется типом существа (2 ПС за рядового слугу вроде скелета или волка, 4 ПС за телохранителя, 6–10 ПС за мощного элементаля или чудовище).",
+    "modifiersRu": [
+      "+1 ПС (Способности): призываемое существо получает 1 дополнительную способность (полёт, броня и т.п.).",
+      "2 ПС (Рядовой слуга), 4 ПС (Сильный боец), 6–10 ПС (Могучее создание)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовый слуга",
+        "ppCost": 2,
+        "noteRu": "Волк, скелет, бес",
+        "labelEn": "Basic Servant",
+        "noteEn": "Wolf, skeleton, imp"
+      },
+      {
+        "labelRu": "Боевой союзник",
+        "ppCost": 4,
+        "noteRu": "Страж, крупный зверь",
+        "labelEn": "Combat Ally",
+        "noteEn": "Guard, large beast"
+      },
+      {
+        "labelRu": "Мощный элементаль",
+        "ppCost": 6,
+        "noteRu": "Огненный/каменный страж",
+        "labelEn": "Mighty Elemental",
+        "noteEn": "Fire/stone guardian"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление призыва",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend summon"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • 2-10 PP depending on summoned ally's power",
+    "summaryEn": "Summons a loyal spirit, elemental, beast, or construct for 5 rounds.",
+    "descriptionEn": "Conjures a loyal Extra ally (Hardy or extra ability/Edge on a raise). Cost scales from 2 PP (minion/wolf) to 4 PP (bodyguard) to 6-10 PP (powerful elemental).",
+    "modifiersEn": [
+      "+1 PP Extra Ability: Grants 1 special ability (flight, armor, etc.).",
+      "2 PP (Minion), 4 PP (Fighter), 6-10 PP (Mighty Creature)."
+    ]
+  },
+  {
+    "id": "swade_core:power_telekinesis",
+    "nameRu": "Телекинез",
+    "nameEn": "Telekinesis",
+    "rank": "seasoned",
+    "ppCost": 5,
+    "ppCostLabel": "5",
+    "rangeRu": "Смекалка × 2",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Закалённый • Сила d10 (d12 при повышении) для бросков и ударов",
+    "isCombat": true,
+    "damageRu": "d10",
+    "summaryRu": "Перемещает предметы и врагов силой мысли (Сила d10, при повышении d12).",
+    "descriptionRu": "Поднимает и швыряет предметы или существ с показателем Силы d10 (d12 при повышении) со скоростью Смекалки за раунд. Может применяться для метания оружия, захвата врагов или нанесения удара тяжёлым объектом (урон по кости телекинетической Силы d10/d12 или 2d6 в зависимости от предмета).",
+    "modifiersRu": [
+      "+2 ПС (Тяжёлый вес): увеличивает телекинетическую Силу на +1 ступень (до d12 / d12+1)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Базовый телекинез (d10)",
+        "ppCost": 5,
+        "damageOverride": "d10",
+        "noteRu": "Сила d10 (d12 при повыш.)",
+        "labelEn": "Standard TK (d10)",
+        "noteEn": "Strength d10 (d12 raise)"
+      },
+      {
+        "labelRu": "Усиленный телекинез (d12)",
+        "ppCost": 7,
+        "damageOverride": "d12",
+        "noteRu": "+2 ПС за Силу d12",
+        "labelEn": "Heavy TK (d12)",
+        "noteEn": "+2 PP for Str d12"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts × 2",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Seasoned • Strength d10 (d12 raise) to lift and strike",
+    "damageEn": "d10",
+    "summaryEn": "Moves objects and foes with the mind (Strength d10, d12 on a raise).",
+    "descriptionEn": "Lifts and hurls objects or foes with Strength d10 (d12 on a raise) at Smarts Pace per round. Weaponized strikes deal d10/d12 or 2d6.",
+    "modifiersEn": [
+      "+2 PP Heavy Weight: Steps up telekinetic Strength by +1 (d12 / d12+1)."
+    ]
+  },
+  {
+    "id": "swade_core:power_teleport",
+    "nameRu": "Телепортация",
+    "nameEn": "Teleport",
+    "rank": "seasoned",
+    "ppCost": 2,
+    "ppCostLabel": "2+",
+    "rangeRu": "Смекалка",
+    "durationRu": "Мгновенно",
+    "requirementsRu": "Ранг: Закалённый • До 12 клеток (24 при повышении); −2 в невидимую точку",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Мгновенный перенос на 12 клеток (24 при повышении) в пределах видимости.",
+    "descriptionRu": "Переносит заклинателя в выбранную точку в пределах 12 клеток (24 клетки при повышении). Перенос в точку вне прямой видимости даёт штраф −2 (при критическом провале герой получает утомление или смещается). Врагов можно перенести вплотную при касании и встречной проверке.",
+    "modifiersRu": [
+      "+1 ПС за союзника: переносит дополнительных существ вместе с заклинателем.",
+      "+2 ПС (Дальний перенос): удваивает дальность (24 / 48 клеток)."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "Перенос себя (12/24 кл.)",
+        "ppCost": 2,
+        "noteRu": "Базовая телепортация",
+        "labelEn": "Teleport self (12\"/24\")",
+        "noteEn": "Standard teleport"
+      },
+      {
+        "labelRu": "С 1 союзником (+1 ПС)",
+        "ppCost": 3,
+        "noteRu": "Захват союзника",
+        "labelEn": "With 1 ally (+1 PP)",
+        "noteEn": "Carry ally"
+      },
+      {
+        "labelRu": "Дальний перенос (24/48 кл.)",
+        "ppCost": 4,
+        "noteRu": "Удвоенная дистанция",
+        "labelEn": "Long Teleport (24\"/48\")",
+        "noteEn": "Doubled distance"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "Instant",
+    "requirementsEn": "Rank: Seasoned • Up to 12\" (24\" raise); -2 to unseen spot",
+    "summaryEn": "Instantly teleports 12\" (24\" on a raise) within line of sight.",
+    "descriptionEn": "Blinks caster to a chosen spot within 12\" (24\" on a raise). Blind destinations incur -2. Foes may be teleported on touch and opposed roll.",
+    "modifiersEn": [
+      "+1 PP per ally: Brings extra allies along.",
+      "+2 PP Greater Range: Doubles range (24\" / 48\")."
+    ]
+  },
+  {
+    "id": "swade_core:power_wall_walker",
+    "nameRu": "Хождение по стенам",
+    "nameEn": "Wall Walker",
+    "rank": "novice",
+    "ppCost": 2,
+    "ppCostLabel": "2",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Новичок • Движение по вертикальным стенам и потолкам",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Позволяет ходить и бегать по стенам и потолкам с полным Шагом (при повыш. без проверок).",
+    "descriptionRu": "Цель уверенно передвигается по стенам и потолкам со скоростью половины Шага (или с полным Шагом и правом бега при повышении), не требуя проверок Атлетики.",
+    "modifiersRu": [
+      "+1 ПС за доп. цель: дарует способность дополнительным союзникам."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "1 цель",
+        "ppCost": 2,
+        "noteRu": "5 раундов",
+        "labelEn": "1 target",
+        "noteEn": "5 rounds"
+      },
+      {
+        "labelRu": "2 цели",
+        "ppCost": 3,
+        "noteRu": "+1 союзник",
+        "labelEn": "2 targets",
+        "noteEn": "+1 ally"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Novice • Walks on vertical walls and ceilings",
+    "summaryEn": "Allows walking and running along walls and ceilings cleanly.",
+    "descriptionEn": "Target moves along walls and ceilings at half Pace (full Pace + running on a raise) without Athletics rolls.",
+    "modifiersEn": [
+      "+1 PP Additional Recipients: Affects extra allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_warriors_gift",
+    "nameRu": "Дар воина",
+    "nameEn": "Warrior's Gift",
+    "rank": "seasoned",
+    "ppCost": 4,
+    "ppCostLabel": "4",
+    "rangeRu": "Смекалка",
+    "durationRu": "5 (1/раунд)",
+    "requirementsRu": "Ранг: Закалённый • Цель должна отвечать требованиям боевой черты",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Временно дарует цели выбранную боевую черту (или улучшенную черту при повыш.).",
+    "descriptionRu": "Наделяет союзника преимуществами одной выбранной Боевой черты SWADE, если он удовлетворяет её требованиям по характеристикам, навыкам и рангу (исключая требование другой черты). При повышении черта может игнорировать требование предшествующей черты или сразу дать улучшенный вариант.",
+    "modifiersRu": [
+      "+2 ПС за доп. цель: наделяет боевой чертой дополнительных союзников."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "1 цель (Боевая черта)",
+        "ppCost": 4,
+        "noteRu": "5 раундов",
+        "labelEn": "1 target (Combat Edge)",
+        "noteEn": "5 rounds"
+      },
+      {
+        "labelRu": "2 цели (+2 ПС)",
+        "ppCost": 6,
+        "noteRu": "+1 союзник",
+        "labelEn": "2 targets (+2 PP)",
+        "noteEn": "+1 ally"
+      },
+      {
+        "labelRu": "Поддержание (1 раунд)",
+        "ppCost": 1,
+        "noteRu": "Продление действия",
+        "labelEn": "Maintain (1 round)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "5 (1/round)",
+    "requirementsEn": "Rank: Seasoned • Target must meet Combat Edge requirements",
+    "summaryEn": "Temporarily grants a chosen Combat Edge (or Improved Edge on a raise).",
+    "descriptionEn": "Bestows one Combat Edge if target meets attribute, skill, and rank requirements (raise may ignore prerequisite Edge).",
+    "modifiersEn": [
+      "+2 PP Additional Recipients: Empowers extra allies."
+    ]
+  },
+  {
+    "id": "swade_core:power_zombie",
+    "nameRu": "Зомби",
+    "nameEn": "Zombie",
+    "rank": "veteran",
+    "ppCost": 3,
+    "ppCostLabel": "3+",
+    "rangeRu": "Смекалка",
+    "durationRu": "1 час (1/час)",
+    "requirementsRu": "Ранг: Ветеран • 3 ПС за каждый поднимаемый труп",
+    "isCombat": false,
+    "damageRu": null,
+    "summaryRu": "Поднимает мертвеца как послушного зомби-статиста на 1 час (постоянно за доп. ПС).",
+    "descriptionRu": "Оживляет недавнее или сохранившееся тело (3 ПС за каждый труп) в качестве нежити-статиста, выполняющего команды некроманта. При повышении мертвецы получают усиленную характеристику или черту. За модификаторы зомби можно вооружить или сделать постоянными.",
+    "modifiersRu": [
+      "+1 ПС за доп. тело: за каждые +3 ПС поднимает ещё одного зомби.",
+      "+2 ПС (Постоянный слуга): если поддерживать в течение суток или при постоянной привязке.",
+      "+1 ПС (Вооружённый): зомби сохраняет умение владеть простым оружием."
+    ],
+    "castOptions": [
+      {
+        "labelRu": "1 зомби (1 час)",
+        "ppCost": 3,
+        "noteRu": "Базовая нежить",
+        "labelEn": "1 Zombie (1 hour)",
+        "noteEn": "Standard undead"
+      },
+      {
+        "labelRu": "2 зомби",
+        "ppCost": 6,
+        "noteRu": "Два мертвеца",
+        "labelEn": "2 Zombies",
+        "noteEn": "Two corpses"
+      },
+      {
+        "labelRu": "3 зомби",
+        "ppCost": 9,
+        "noteRu": "Три мертвеца",
+        "labelEn": "3 Zombies",
+        "noteEn": "Three corpses"
+      },
+      {
+        "labelRu": "Поддержание (1 час)",
+        "ppCost": 1,
+        "noteRu": "Продление на час",
+        "labelEn": "Maintain (1 hour)",
+        "noteEn": "Extend duration"
+      }
+    ],
+    "rangeEn": "Smarts",
+    "durationEn": "1 hour (1/hour)",
+    "requirementsEn": "Rank: Veteran • 3 PP per corpse raised",
+    "summaryEn": "Raises a corpse as an obedient zombie Extra for 1 hour (permanent for +PP).",
+    "descriptionEn": "Animates corpses (3 PP each) as loyal undead Extras (raise grants extra attribute or Edge). Modifiers can arm zombies or make them permanent.",
+    "modifiersEn": [
+      "+1 PP per extra corpse (alongside +3 PP base per body).",
+      "+2 PP Permanent: Maintained daily or bound permanently.",
+      "+1 PP Armed: Retains ability to use simple weapons."
+    ]
+  }
+]

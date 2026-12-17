@@ -1,0 +1,286 @@
+package com.example.model
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.example.R
+import com.example.data.AppLanguage
+import com.example.data.AppLanguageHolder
+import com.example.data.AppSettingsRepository
+import com.example.data.CustomModuleRepository
+import com.example.data.LocalizationCatalog
+import com.example.data.LocalizationCatalogState
+import com.example.data.ModelStrings
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.nio.file.Files
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class LocalizationModuleTest {
+
+    private lateinit var context: Context
+    private lateinit var tempDir: File
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        SwadeCatalog.init(context)
+        ModelStrings.ensureRegistered()
+        AppSettingsRepository.getInstance(context).resetToDefaults()
+        tempDir = Files.createTempDirectory("localization_module_test").toFile()
+    }
+
+    @After
+    fun tearDown() {
+        LocalizationCatalog.loadBuiltinRuPackage(context)?.let { ru ->
+            LocalizationCatalog.syncEnabledPackages(
+                packages = listOf(ru),
+                requestedLanguageCode = LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
+            )
+        }
+        AppSettingsRepository.getInstance(context).resetToDefaults()
+        tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun `first launch defaults to English with builtin Russian enabled and protected from deletion`() = runBlocking {
+        val repo = CustomModuleRepository(tempDir, appContext = context, eagerLoadSync = true)
+        val settingsRepo = AppSettingsRepository.getInstance(context)
+
+        assertEquals(LocalizationCatalogState.DEFAULT_LANGUAGE_CODE, settingsRepo.settings.value.languageCode)
+        assertEquals(AppLanguage.EN, settingsRepo.settings.value.language)
+        assertEquals(LocalizationCatalogState.DEFAULT_LANGUAGE_CODE, LocalizationCatalog.activeLanguageCode)
+
+        val builtinRu = repo.modules.value.firstOrNull {
+            it.id == LocalizationCatalogState.BUILTIN_RU_MODULE_ID
+        }
+        assertNotNull("Expected builtin Russian localization module to be seeded", builtinRu)
+        assertTrue(builtinRu!!.enabled)
+        assertTrue(builtinRu.isBuiltinLocalization)
+        assertTrue(builtinRu.isLocalizationModule)
+        assertEquals("ru", builtinRu.languageCode)
+
+        val availableCodes = LocalizationCatalog.availableLanguages().map { it.code }
+        assertEquals(listOf("en", "ru"), availableCodes)
+
+        val deleteResult = repo.deleteModule(LocalizationCatalogState.BUILTIN_RU_MODULE_ID)
+        assertTrue("Built-in Russian localization must not be deletable", deleteResult.isFailure)
+        assertTrue(repo.modules.value.any { it.id == LocalizationCatalogState.BUILTIN_RU_MODULE_ID })
+    }
+
+    @Test
+    fun `builtin Russian localization covers all UI keys, ModelStrings, and SWADE core catalog items`() {
+        val ruPack = LocalizationCatalog.loadBuiltinRuPackage(context)
+        assertNotNull("Expected assets/swade/localization_ru.json to load", ruPack)
+        ruPack!!
+
+        val enUi = LocalizationParser.collectEnglishReferenceStrings(context)
+        val missingUi = enUi.keys.filter { it !in ruPack.uiStrings }
+        assertTrue("Missing UI keys in localization_ru.json: $missingUi", missingUi.isEmpty())
+
+        val coreIds = SwadeCatalog.coreItemIds()
+        val missingCatalog = coreIds.filter { it !in ruPack.catalog }
+        assertTrue("Missing core catalog entries in localization_ru.json: $missingCatalog", missingCatalog.isEmpty())
+
+        val emptyUi = ruPack.uiStrings.filterValues { it.isBlank() }.keys
+        assertTrue("Blank UI strings in localization_ru.json: $emptyUi", emptyUi.isEmpty())
+
+        val ruAssetJson = context.assets.open("swade/${LocalizationCatalogState.BUILTIN_RU_ASSET_NAME}")
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+        val ruPreview = CustomModuleParser.parsePreview(
+            rawSource = ruAssetJson,
+            fileNameHint = LocalizationCatalogState.BUILTIN_RU_ASSET_NAME,
+            englishReferenceStrings = enUi
+        )
+        assertTrue("Expected zero placeholder warnings in localization_ru.json, got: ${ruPreview.warnings}", ruPreview.warnings.isEmpty())
+
+        // Cold-loading standalone Russian package while RU is already active must never recurse
+        AppLanguageHolder.current = AppLanguage.RU
+        AppLanguageHolder.currentCode = LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
+        val coldParsed = LocalizationParser.parseStandaloneLocalizationPackage(ruAssetJson)
+        assertNotNull(coldParsed)
+        AppLanguageHolder.current = AppLanguage.EN
+        AppLanguageHolder.currentCode = LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
+
+        // Verify live switching EN -> RU -> EN across R.string, ModelStrings, and SwadeCatalog
+        val settingsRepo = AppSettingsRepository.getInstance(context)
+        assertEquals("Create First Hero", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
+        assertEquals("Veteran", SwadeRank.VETERAN.title())
+        assertEquals("Human", SwadeCatalog.ancestryById("swade_core:race_human").name())
+        assertEquals("Bolt", SwadeCatalog.powerById("swade_core:power_bolt")!!.name())
+
+        settingsRepo.setLanguageCode("ru")
+        assertEquals("ru", LocalizationCatalog.activeLanguageCode)
+        assertEquals("Создать первого героя", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
+        assertEquals("Ветеран", SwadeRank.VETERAN.title())
+        assertEquals("Человек", SwadeCatalog.ancestryById("swade_core:race_human").name())
+        assertEquals("Стрела", SwadeCatalog.powerById("swade_core:power_bolt")!!.name())
+
+        settingsRepo.setLanguageCode("en")
+        assertEquals("en", LocalizationCatalog.activeLanguageCode)
+        assertEquals("Create First Hero", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
+        assertEquals("Human", SwadeCatalog.ancestryById("swade_core:race_human").name())
+    }
+
+    @Test
+    fun `custom localization module translates partial UI and catalog with English fallback and falls back when disabled`() = runBlocking {
+        val repo = CustomModuleRepository(tempDir, appContext = context, eagerLoadSync = true)
+        val settingsRepo = AppSettingsRepository.getInstance(context)
+        val enRef = LocalizationParser.collectEnglishReferenceStrings(context)
+
+        // Reject overriding reserved 'en' base
+        val reservedEnPreview = CustomModuleParser.parsePreview(
+            rawSource = """
+                {
+                  "format": "localization",
+                  "module": { "languageCode": "en", "languageName": "English", "shortCode": "EN" },
+                  "uiStrings": { "roster_empty_create_cta": "Modified" }
+                }
+            """.trimIndent(),
+            englishReferenceStrings = enRef
+        )
+        assertFalse(reservedEnPreview.isValid)
+
+        // Import partial German ('de') localization with one intentionally mismatched placeholder to test warning
+        val germanJson = """
+            {
+              "schemaVersion": 1,
+              "format": "localization",
+              "module": {
+                "id": "loc_de",
+                "name": "Deutsch (SWADE)",
+                "languageCode": "de",
+                "languageName": "Deutsch",
+                "shortCode": "DE",
+                "badgeText": "DE",
+                "badgeColorHex": "#1E88E5",
+                "origin": "localization"
+              },
+              "uiStrings": {
+                "roster_empty_create_cta": "Ersten Helden erstellen",
+                "model_rank_veteran": "Veteran (DE)",
+                "roster_file_saved": "Gespeichert ohne Platzhalter"
+              },
+              "catalog": {
+                "swade_core:race_human": {
+                  "name": "Mensch",
+                  "summary": "Vielseitiger Mensch"
+                },
+                "swade_core:power_bolt": {
+                  "name": "Geschoss",
+                  "castOptions": [
+                    { "label": "Einzelner Strahl (DE)" }
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val preview = CustomModuleParser.parsePreview(
+            rawSource = germanJson,
+            fileNameHint = "de_swade.json",
+            englishReferenceStrings = enRef
+        )
+        assertTrue("Expected valid German preview: ${preview.errorMessage}", preview.isValid)
+        assertEquals(CustomModuleImportFormat.LOCALIZATION_PACKAGE, preview.format)
+        assertTrue("Expected placeholder mismatch warning for roster_file_saved", preview.warnings.isNotEmpty())
+
+        val imported = repo.importLocalizationModule(
+            parsedLocalization = preview.localizationPreview!!.localizationPackage,
+            name = preview.suggestedName,
+            badgeText = preview.suggestedBadgeText,
+            badgeColorHex = preview.suggestedBadgeColorHex
+        ).getOrThrow()
+
+        assertTrue("de" in LocalizationCatalog.availableLanguages().map { it.code })
+
+        // Activate German ('de')
+        settingsRepo.setLanguageCode("de")
+        assertEquals("de", LocalizationCatalog.activeLanguageCode)
+        assertEquals("de", AppLanguageHolder.currentCode)
+
+        // Translated keys return German
+        assertEquals("Ersten Helden erstellen", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
+        assertEquals("Veteran (DE)", SwadeRank.VETERAN.title())
+        val human = SwadeCatalog.ancestryById("swade_core:race_human")
+        assertEquals("Mensch", human.name())
+        assertEquals("Vielseitiger Mensch", human.summary())
+        val bolt = SwadeCatalog.powerById("swade_core:power_bolt")!!
+        assertEquals("Geschoss", bolt.name())
+        assertEquals("Einzelner Strahl (DE)", bolt.castOptions.first().label(bolt.id, 0))
+
+        // Untranslated keys/fields cleanly fall back to English (NOT Russian!)
+        assertEquals("Settings", LocalizationCatalog.getString(context, R.string.settings_title))
+        assertEquals("Novice", SwadeRank.NOVICE.title())
+        assertEquals("Elf", SwadeCatalog.ancestryById("swade_core:race_elf").name())
+        assertFalse(bolt.description().isBlank())
+        assertEquals(bolt.descriptionEn, bolt.description())
+
+        // Disabling active 'de' module removes 'de' from switcher and auto-falls back to 'en'
+        repo.setModuleEnabled(imported.id, enabled = false).getOrThrow()
+        assertFalse("de" in LocalizationCatalog.availableLanguages().map { it.code })
+        assertEquals("en", LocalizationCatalog.activeLanguageCode)
+        assertEquals("en", settingsRepo.settings.value.languageCode)
+        assertEquals("Create First Hero", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
+
+        // Re-enable 'de', activate, then delete -> auto-falls back to 'en'
+        repo.setModuleEnabled(imported.id, enabled = true).getOrThrow()
+        settingsRepo.setLanguageCode("de")
+        assertEquals("de", LocalizationCatalog.activeLanguageCode)
+        repo.deleteModule(imported.id).getOrThrow()
+        assertFalse("de" in LocalizationCatalog.availableLanguages().map { it.code })
+        assertEquals("en", LocalizationCatalog.activeLanguageCode)
+        assertEquals("en", settingsRepo.settings.value.languageCode)
+
+        // Disabling builtin Russian module removes 'ru' from switcher and falls back to 'en' if active
+        settingsRepo.setLanguageCode("ru")
+        assertEquals("ru", LocalizationCatalog.activeLanguageCode)
+        repo.setModuleEnabled(LocalizationCatalogState.BUILTIN_RU_MODULE_ID, enabled = false).getOrThrow()
+        assertEquals(listOf("en"), LocalizationCatalog.availableLanguages().map { it.code })
+        assertEquals("en", LocalizationCatalog.activeLanguageCode)
+        assertEquals("en", settingsRepo.settings.value.languageCode)
+    }
+
+    @Test
+    fun `English template export covers UI, ModelStrings, and SWADE catalog and re-imports cleanly for another language`() {
+        val extraUi = LocalizationCatalog.loadBuiltinRuPackage(context)?.uiStrings
+            ?.mapValues { (k, _) -> LocalizationParser.collectEnglishReferenceStrings(context)[k] ?: "" }
+            ?.filterValues { it.isNotBlank() }
+            .orEmpty()
+        val templateJson = LocalizationParser.exportEnglishTemplateJson(context, extraUiStrings = extraUi)
+        assertTrue(templateJson.contains("\"format\": \"localization\""))
+        assertTrue(templateJson.contains("\"languageCode\": \"xx\""))
+        assertTrue(templateJson.contains("\"swade_core:race_human\""))
+        assertTrue(templateJson.contains("\"swade_core:power_bolt\""))
+
+        // Template as-is with languageCode = "es" parses cleanly with 0 errors and 0 placeholder warnings
+        val spanishDraft = templateJson
+            .replace("\"id\": \"loc_template_xx\"", "\"id\": \"loc_es\"")
+            .replace("\"languageCode\": \"xx\"", "\"languageCode\": \"es\"")
+            .replace("\"languageName\": \"Language Name\"", "\"languageName\": \"Español\"")
+            .replace("\"shortCode\": \"XX\"", "\"shortCode\": \"ES\"")
+            .replace("\"badgeText\": \"XX\"", "\"badgeText\": \"ES\"")
+
+        val preview = CustomModuleParser.parsePreview(
+            rawSource = spanishDraft,
+            fileNameHint = "es_template.json",
+            englishReferenceStrings = LocalizationParser.collectEnglishReferenceStrings(context)
+        )
+        assertTrue("Expected Spanish draft template to parse cleanly: ${preview.errorMessage}", preview.isValid)
+        assertEquals(CustomModuleImportFormat.LOCALIZATION_PACKAGE, preview.format)
+        assertTrue("Expected zero placeholder warnings in unmodified template, got: ${preview.warnings}", preview.warnings.isEmpty())
+        assertTrue(preview.localizationPreview!!.uiStringCount >= 1400)
+        assertEquals(SwadeCatalog.coreItemIds().size, preview.localizationPreview!!.catalogEntryCount)
+    }
+}

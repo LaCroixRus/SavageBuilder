@@ -1,0 +1,706 @@
+/*
+ * SWADE Core — Расовые способности и конструктор рас (abilities.json)
+ * Формат: JSONC (поддерживаются строчные // и блочные комментарии).
+ *
+ * Поля объекта SwadeAbilityDef:
+ *   - id                (string, обязат.)  Уникальный ID (например, "swade_core:ability_armor")
+ *   - nameRu / nameEn   (string, обязат.)  Название на русском и английском
+ *   - descriptionRu/En  (string, обязат.)  Механическое описание способности
+ *   - origin            (string)           "constructor" (для конструктора рас) | "racial"
+ *   - polarity          (string)           "positive" (положительная) | "negative" (отрицательная)
+ *   - maxRepeats        (int | null)       Максимум повторений (null = не ограничено)
+ *   - costPointsLabel   (string)           Стоимость в пунктах (RU), напр. "1 п.", "−2 п."
+ *   - costPointsLabelEn (string)           Стоимость в пунктах (EN), напр. "1 pt.", "-2 pts."
+ *   - effects           (StatEffect[])     Модификаторы характеристик: { key, operator: "add", value }
+ *                                          Ключи: "derived:armor", "derived:pace", "derived:toughness", "derived:parry"
+ */
+[
+  {
+    "id": "swade_core:ability_no_vitals",
+    "nameRu": "Без уязвимых мест",
+    "descriptionRu": "Жизненно важные органы надёжно защищены, необычайно прочны или многократно продублированы. Прицельные атаки по ним не наносят дополнительного урона.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "No Vitals",
+    "descriptionEn": "Vital organs are heavily armored, resilient, or duplicated. Called shots to vitals deal no extra damage.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_armor",
+    "nameRu": "Броня",
+    "descriptionRu": "Толстая шкура, чешуя или каменная кожа. +2 брони за взятие, либо +4 за более высокий тариф.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 3,
+    "costPointsLabel": "1/2 п.",
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      },
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "nameEn": "Armor",
+    "descriptionEn": "Thick hide, scales, or stone skin. +2 Armor per pick, or +4 for the higher tier.",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_aquatic",
+    "nameRu": "Водный / полуводный",
+    "descriptionRu": "Полуводный: задерживает дыхание на 15 минут. Полностью водный: не тонет и плавает со своим шагом.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1/2 п.",
+    "effects": [],
+    "nameEn": "Aquatic / Semi-Aquatic",
+    "descriptionEn": "Semi-aquatic: holds breath for 15 minutes. Aquatic: cannot drown and moves at full Pace in water.",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_outstanding_attribute",
+    "nameRu": "Выдающаяся характеристика",
+    "descriptionRu": "Одна характеристика всех представителей народа стартует на ступень выше; её максимум тоже растёт на ступень.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": null,
+    "costPointsLabel": "2 п.",
+    "effects": [],
+    "nameEn": "Attribute Increase",
+    "descriptionEn": "One attribute starts one die type higher for all members; its maximum increases by one step as well.",
+    "costPointsLabelEn": "2 pts."
+  },
+  {
+    "id": "swade_core:ability_reach",
+    "nameRu": "Дальность",
+    "descriptionRu": "Удлинённые конечности, щупальца или цепкий хвост дают дальность +1 в ближнем бою (суммируется).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 3,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Reach",
+    "descriptionEn": "Long limbs, tentacles, or prehensile tail grant +1 melee Reach (stacks).",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_parry_bonus",
+    "nameRu": "Защита",
+    "descriptionRu": "+1 к Защите благодаря гибкому хвосту, лишней паре рук или латентным псионическим способностям.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 3,
+    "costPointsLabel": "1 п.",
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "nameEn": "Parry",
+    "descriptionEn": "+1 Parry from a supple tail, extra arms, or latent psionic awareness.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_bite",
+    "nameRu": "Зубы",
+    "descriptionRu": "Естественное оружие: урон равен силе+d4.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Bite",
+    "descriptionEn": "Natural weapon dealing Str+d4 damage.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_claws",
+    "nameRu": "Когти",
+    "descriptionRu": "Естественное оружие: урон силы+d4. Высшие тарифы повышают урон или дают ББ.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "2/3/4 п.",
+    "effects": [],
+    "nameEn": "Claws",
+    "descriptionEn": "Natural weapon dealing Str+d4 damage. Higher tiers increase damage or add AP.",
+    "costPointsLabelEn": "2/3/4 pts."
+  },
+  {
+    "id": "swade_core:ability_short_sleep",
+    "nameRu": "Короткий сон",
+    "descriptionRu": "Спит вдвое меньше обычного. Взятая дважды — вообще не нуждается в сне.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 2,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Reduced Core Sleep",
+    "descriptionEn": "Needs half the normal sleep. Taken twice, requires no sleep at all.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_hardy",
+    "nameRu": "Крепкий",
+    "descriptionRu": "Находясь в шоке, не получает ранений от ударов, повторно вводящих его в шок.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "2 п.",
+    "effects": [],
+    "nameEn": "Hardy",
+    "descriptionEn": "While Shaken, does not suffer a Wound from a second Shaken result.",
+    "costPointsLabelEn": "2 pts."
+  },
+  {
+    "id": "swade_core:ability_artificial",
+    "nameRu": "Искусственный",
+    "descriptionRu": "+2 к выходу из шока; невосприимчив к ядам и болезням; не дышит; игнорирует 1 пункт штрафов за ранения. Ранения чинят Ремонтом, а не лечат естественно.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "8 п.",
+    "effects": [],
+    "nameEn": "Construct",
+    "descriptionEn": "+2 to recover from Shaken; immune to poison and disease; does not breathe; ignores 1 point of Wound penalties. Heals via Repair rather than naturally.",
+    "costPointsLabelEn": "8 pts."
+  },
+  {
+    "id": "swade_core:ability_multi_tasking",
+    "nameRu": "Многозадачный",
+    "descriptionRu": "Дополнительные конечности или исключительная координация; игнорирует до 2 пунктов штрафа за несколько действий.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "3 п.",
+    "effects": [],
+    "nameEn": "Additional Action",
+    "descriptionEn": "Extra limbs or exceptional coordination; ignores up to 2 points of Multi-Action penalties.",
+    "costPointsLabelEn": "3 pts."
+  },
+  {
+    "id": "swade_core:ability_skill_bonus",
+    "nameRu": "Навык",
+    "descriptionRu": "1 пункт: расовый навык d4 (d6, если базовый). 2 пункта: небазовый навык d6. Максимум навыка — d12+1.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": null,
+    "costPointsLabel": "1/2 п.",
+    "effects": [],
+    "nameEn": "Skill",
+    "descriptionEn": "1 pt: ancestry skill starts at d4 (d6 if core). 2 pts: non-core skill starts at d6. Maximum is d12+1.",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_immunity",
+    "nameRu": "Невосприимчивость к ядам и/или болезням",
+    "descriptionRu": "Каждое взятие даёт невосприимчивость либо к ядам, либо к болезням. Дважды взятая — к обоим.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 2,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Poison / Disease Immunity",
+    "descriptionEn": "Each pick grants immunity to either poison or disease. Taken twice grants both.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_no_breath",
+    "nameRu": "Не дышит",
+    "descriptionRu": "Не нуждается в дыхании; не может захлебнуться, невосприимчив к газообразным токсинам, не задыхается в вакууме (но всё ещё может замёрзнуть).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "2 п.",
+    "effects": [],
+    "nameEn": "Doesn't Breathe",
+    "descriptionEn": "Does not need to breathe; cannot drown, immune to airborne toxins, does not suffocate in vacuum (still suffers cold).",
+    "costPointsLabelEn": "2 pts."
+  },
+  {
+    "id": "swade_core:ability_burrowing",
+    "nameRu": "Перемещение под землёй",
+    "descriptionRu": "Перемещается сквозь рыхлую почву со скоростью в половину шага (без бега). Может напасть из-под земли: +2 к атаке и урону (+4 при подъёме).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Burrowing",
+    "descriptionEn": "Moves through loose earth at half Pace (cannot run). May ambush from below for +2 attack and damage (+4 on a raise).",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_flight",
+    "nameRu": "Полёт",
+    "descriptionRu": "Полёт с шагом 6, 12 или 24 в зависимости от тарифа.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "2/4/6 п.",
+    "effects": [],
+    "nameEn": "Flight",
+    "descriptionEn": "Flies with a Pace of 6, 12, or 24 depending on points spent.",
+    "costPointsLabelEn": "2/4/6 pts."
+  },
+  {
+    "id": "swade_core:ability_skill_advantage",
+    "nameRu": "Преимущество в навыке",
+    "descriptionRu": "+1 или +2 на проверки определённого навыка благодаря физиологии (например, феромоны дают +1 к Убеждению).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": null,
+    "costPointsLabel": "1/2 п.",
+    "effects": [],
+    "nameEn": "Skill Bonus",
+    "descriptionEn": "+1 or +2 to rolls of a specific skill due to physiology (e.g., pheromones grant +1 Persuasion).",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_leaper",
+    "nameRu": "Прыгун",
+    "descriptionRu": "Прыгает вдвое дальше — с места и с разбега. Яростный удар в прыжке даёт +4 к урону (вместо +2).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "2 п.",
+    "effects": [],
+    "nameEn": "Leaper",
+    "descriptionEn": "Jumps twice as far from standing or running. Wild Attack while leaping adds +4 damage instead of +2.",
+    "costPointsLabelEn": "2 pts."
+  },
+  {
+    "id": "swade_core:ability_size_increase",
+    "nameRu": "Размер +1",
+    "descriptionRu": "+1 к размеру (и +1 к стойкости), плюс +1 к максимуму Силы за каждое взятие.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 3,
+    "costPointsLabel": "3 п.",
+    "effects": [
+      {
+        "key": "derived:size",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "nameEn": "Size +1",
+    "descriptionEn": "+1 Size (and +1 Toughness), plus +1 maximum Strength step per pick.",
+    "costPointsLabelEn": "3 pts."
+  },
+  {
+    "id": "swade_core:ability_adaptable",
+    "nameRu": "Разностороннее развитие",
+    "descriptionRu": "Персонаж получает дополнительную черту ранга новичок и должен соответствовать её требованиям.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "2 п.",
+    "effects": [],
+    "nameEn": "Adaptable",
+    "descriptionEn": "Begins play with an extra Novice Edge and must meet its requirements.",
+    "costPointsLabelEn": "2 pts."
+  },
+  {
+    "id": "swade_core:ability_regeneration",
+    "nameRu": "Регенерация",
+    "descriptionRu": "Проверка естественного выздоровления раз в день (вместо 5 дней). 3 пункта: постоянные увечья исцеляются как обычные ранения.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "2/3 п.",
+    "effects": [],
+    "nameEn": "Regeneration",
+    "descriptionEn": "Makes natural healing rolls once per day instead of every 5 days. 3 pts: heals permanent injuries like normal wounds.",
+    "costPointsLabelEn": "2/3 pts."
+  },
+  {
+    "id": "swade_core:ability_horns",
+    "nameRu": "Рога",
+    "descriptionRu": "Естественное оружие: урон силы+d4 (сила+d6 за 2 пункта).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1/2 п.",
+    "effects": [],
+    "nameEn": "Horns",
+    "descriptionEn": "Natural weapon dealing Str+d4 damage (Str+d6 for 2 pts).",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_supernatural_power",
+    "nameRu": "Сверхъестественная сила",
+    "descriptionRu": "2 пункта: черта «Мистический дар (феномен)» и одна характерная для народа сила. Каждый следующий пункт — ещё одна сила.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": null,
+    "costPointsLabel": "1/2 п.",
+    "effects": [],
+    "nameEn": "Gifted",
+    "descriptionEn": "2 pts: Arcane Background (Gifted) and one signature power. Each additional point grants another power.",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_tough",
+    "nameRu": "Стойкий",
+    "descriptionRu": "+1 к стойкости благодаря прочной шкуре, крепкой чешуе или слою жира.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 3,
+    "costPointsLabel": "1 п.",
+    "effects": [
+      {
+        "key": "derived:toughness",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "nameEn": "Toughness",
+    "descriptionEn": "+1 Toughness from thick hide, sturdy scales, or fat layer.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_low_light_vision",
+    "nameRu": "Сумеречное зрение",
+    "descriptionRu": "Не получают штрафов за темноту и сумрак (но не за кромешный мрак).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Low Light Vision",
+    "descriptionEn": "Ignores penalties for Dim and Dark illumination (but not Pitch Darkness).",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_thermal_vision",
+    "nameRu": "Тепловидение",
+    "descriptionRu": "Половина штрафа за плохое освещение против существ, выделяющих тепло (в том числе невидимых).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Infravision",
+    "descriptionEn": "Halves illumination penalties when attacking heat-emitting targets (including invisible ones).",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_resistance",
+    "nameRu": "Устойчивость",
+    "descriptionRu": "+4 к сопротивлению одному негативному воздействию среды (жаре, холоду, радиации и т. д.); урон этого типа снижается на 4.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": null,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Environmental Resistance",
+    "descriptionEn": "+4 to resist one environmental hazard (heat, cold, radiation, etc.); damage from that source is reduced by 4.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_wall_crawling",
+    "nameRu": "Хождение по стенам",
+    "descriptionRu": "Перемещается по вертикальным поверхностям со своим шагом; вверх ногами — с половиной шага.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Wall Walker",
+    "descriptionEn": "Walks on vertical surfaces at normal Pace; upside-down at half Pace.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_grant_edge",
+    "nameRu": "Черта",
+    "descriptionRu": "Все представители народа обладают общей чертой. Требования можно игнорировать. Каждый ранг выше новичка стоит +1 пункт (максимум — герой, 5 пунктов).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": null,
+    "costPointsLabel": "2/3/4/5 п.",
+    "effects": [],
+    "nameEn": "Edge",
+    "descriptionEn": "All members of the ancestry share an Edge; requirements may be ignored. Each Rank above Novice costs +1 pt (max Heroic, 5 pts).",
+    "costPointsLabelEn": "2/3/4/5 pts."
+  },
+  {
+    "id": "swade_core:ability_speed",
+    "nameRu": "Шаг",
+    "descriptionRu": "+2 к шагу и +1 ступень к кости бега.",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 2,
+    "costPointsLabel": "2 п.",
+    "effects": [
+      {
+        "key": "derived:pace",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "nameEn": "Pace",
+    "descriptionEn": "+2 Pace and +1 running die step.",
+    "costPointsLabelEn": "2 pts."
+  },
+  {
+    "id": "swade_core:ability_poison_touch",
+    "nameRu": "Ядовитое касание",
+    "descriptionRu": "Успешная атака касанием вынуждает цель пройти проверку Выносливости или отравиться. 3 пункта: яд может быть усыпляющим, парализующим или смертельным (стоит усталость за применение).",
+    "origin": "constructor",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "1/3 п.",
+    "effects": [],
+    "nameEn": "Poisonous Touch",
+    "descriptionEn": "Successful Touch Attack forces Vigor roll or victim suffers Poison. 3 pts: knockout, paralytic, or lethal poison (costs Fatigue per use).",
+    "costPointsLabelEn": "1/3 pts."
+  },
+  {
+    "id": "swade_core:ability_mute",
+    "nameRu": "Бессловесный",
+    "descriptionRu": "Не может издавать звуки, используемые для речи. Другие народы не могут говорить на этом языке, но могут научиться понимать его.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Mute / Non-Vocal",
+    "descriptionEn": "Cannot produce vocal speech sounds. Other species cannot speak its language, though they can learn to understand it.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_dependency",
+    "nameRu": "Зависимость",
+    "descriptionRu": "Должен проводить хотя бы 1 час в сутки определённым образом. Каждые 24 часа без этого: +1 уровень усталости — до «при смерти», затем гибель на следующий день.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 1,
+    "costPointsLabel": "2 п.",
+    "effects": [],
+    "nameEn": "Dependency",
+    "descriptionEn": "Must spend at least 1 hour per day in a specific condition. Every 24h without adds 1 Fatigue until Incapacitated, then death the next day.",
+    "costPointsLabelEn": "2 pts."
+  },
+  {
+    "id": "swade_core:ability_grant_hindrance",
+    "nameRu": "Изъян",
+    "descriptionRu": "Все представители народа получают общий изъян (мелкий — 1 пункт, крупный — 2 пункта). Не влияет на лимит изъянов персонажа.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": null,
+    "costPointsLabel": "1/2 п.",
+    "effects": [],
+    "nameEn": "Hindrance",
+    "descriptionEn": "All members share a Hindrance (Minor = 1 pt, Major = 2 pts). Does not count against personal Hindrance limits.",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_outsider",
+    "nameRu": "Чужак",
+    "descriptionRu": "Мелкий: -2 на Убеждение с чужаками. Крупный: нет гражданских прав, второсортный статус.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 1,
+    "costPointsLabel": "1/2 п.",
+    "effects": [],
+    "nameEn": "Outsider",
+    "descriptionEn": "Minor: -2 Persuasion with outsiders. Major: no legal rights, second-class status.",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_cannot_swim",
+    "nameRu": "Неспособность плавать",
+    "descriptionRu": "-2 на Атлетику при плавании; каждый дюйм перемещения в воде стоит 3 пункта шага.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Can't Swim",
+    "descriptionEn": "-2 Athletics (swimming); each inch moved in water costs 3\" of Pace.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_short_stride",
+    "nameRu": "Короткий шаг",
+    "descriptionRu": "1 пункт: шаг -1, бег на ступень ниже. 2 пункта: ещё -2 к шагу и -2 к Атлетике при перемещении.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 2,
+    "costPointsLabel": "1/2 п.",
+    "effects": [
+      {
+        "key": "derived:pace",
+        "operator": "add",
+        "value": -1.0
+      },
+      {
+        "key": "derived:pace",
+        "operator": "add",
+        "value": -2.0
+      }
+    ],
+    "nameEn": "Reduced Pace",
+    "descriptionEn": "1 pt: Pace -1, running die down one step. 2 pts: additional -2 Pace and -2 Athletics to move.",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_bulky",
+    "nameRu": "Крупный",
+    "descriptionRu": "-2 к проверкам параметров с чужим снаряжением; одежда и броня других народов не подходят. Снаряжение, еда и одежда стоят вдвое дороже.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 1,
+    "costPointsLabel": "2 п.",
+    "effects": [],
+    "nameEn": "Big",
+    "descriptionEn": "-2 Trait rolls with gear built for others; standard clothing and armor don't fit. Gear, food, and clothing cost double.",
+    "costPointsLabelEn": "2 pts."
+  },
+  {
+    "id": "swade_core:ability_blood_feud",
+    "nameRu": "Межвидовая вражда",
+    "descriptionRu": "Выберите другой распространённый народ. Обе стороны получают -2 к Убеждению и могут напасть при встрече.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": null,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Racial Enemy",
+    "descriptionEn": "Pick another common ancestry. Both suffer -2 Persuasion with each other and may attack on sight.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_fewer_core_skills",
+    "nameRu": "Меньше базовых навыков",
+    "descriptionRu": "Народ не владеет одним базовым навыком; его можно освоить по обычным правилам, но без стартового d4.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 5,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Fewer Core Skills",
+    "descriptionEn": "Lacks one core skill; may still purchase it normally without starting at d4.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_size_reduction",
+    "nameRu": "Размер -1",
+    "descriptionRu": "Народ мельче соседей. Размер и стойкость уменьшены на 1.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 1,
+    "costPointsLabel": "1 п.",
+    "effects": [
+      {
+        "key": "derived:size",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
+    "nameEn": "Size -1",
+    "descriptionEn": "Smaller than average neighbors. Size and Toughness are reduced by 1.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_weak_parry",
+    "nameRu": "Слабая защита",
+    "descriptionRu": "-1 к Защите в ближнем бою.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 3,
+    "costPointsLabel": "1 п.",
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
+    "nameEn": "Reduced Parry",
+    "descriptionEn": "-1 to Parry in close combat.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_vulnerability",
+    "nameRu": "Уязвимость",
+    "descriptionRu": "-4 к сопротивлению одному воздействию среды; атаки этого типа наносят +4 урона.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": null,
+    "costPointsLabel": "1 п.",
+    "effects": [],
+    "nameEn": "Environmental Weakness",
+    "descriptionEn": "-4 to resist one environmental source; attacks of that type deal +4 damage.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_frail",
+    "nameRu": "Хрупкий",
+    "descriptionRu": "-1 к стойкости.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": 2,
+    "costPointsLabel": "1 п.",
+    "effects": [
+      {
+        "key": "derived:toughness",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
+    "nameEn": "Frail",
+    "descriptionEn": "-1 to Toughness.",
+    "costPointsLabelEn": "1 pt."
+  },
+  {
+    "id": "swade_core:ability_skill_penalty",
+    "nameRu": "Штраф к навыку",
+    "descriptionRu": "-1 к распространённому навыку (или -2 к редкому). Версия за 2 пункта: -2/-4.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": null,
+    "costPointsLabel": "1/2 п.",
+    "effects": [],
+    "nameEn": "Skill Penalty",
+    "descriptionEn": "-1 to a common skill (or -2 to an uncommon one). 2 pt version: -2/-4.",
+    "costPointsLabelEn": "1/2 pts."
+  },
+  {
+    "id": "swade_core:ability_attribute_penalty",
+    "nameRu": "Штраф к характеристике",
+    "descriptionRu": "-1 к проверкам одной характеристики (не связанных навыков). Версия за 3 пункта: -2.",
+    "origin": "constructor",
+    "polarity": "negative",
+    "maxRepeats": null,
+    "costPointsLabel": "2/3 п.",
+    "effects": [],
+    "nameEn": "Attribute Penalty",
+    "descriptionEn": "-1 to Trait rolls of one attribute (not linked skills). 3 pt version: -2.",
+    "costPointsLabelEn": "2/3 pts."
+  },
+  {
+    "id": "swade_core:ability_heritage_half_elf",
+    "nameRu": "Наследие",
+    "descriptionRu": "Выбор: бесплатная черта ранга новичок (человеческая сторона) или Ловкость d6 (эльфийская сторона, с максимальной ловкостью d12+1).",
+    "origin": "race_specific",
+    "polarity": "positive",
+    "maxRepeats": 1,
+    "costPointsLabel": "2 п.",
+    "effects": [],
+    "nameEn": "Heritage",
+    "descriptionEn": "Choice: free Novice Edge (Human side) or Agility d6 with max d12+1 (Elven side).",
+    "costPointsLabelEn": "2 pts."
+  }
+]

@@ -1,0 +1,422 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Backpack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.model.CombatRangeBand
+import com.example.model.DerivedStats
+import com.example.model.EquippedHandState
+import com.example.model.InventoryContainers
+import com.example.model.InventoryEntry
+import com.example.model.SwadeAmmoRules
+import com.example.model.SwadeCatalog
+import com.example.model.SwadeCharacter
+import com.example.model.SwadeDiceRoller
+import com.example.model.SwadeDie
+import com.example.model.SwadeHandRules
+import com.example.ui.theme.LocalAppLanguage
+import com.example.ui.theme.LocalAppLanguageCode
+import com.example.ui.theme.LocalLocalizationRevision
+import com.example.ui.theme.stringResource
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun EquippedWeaponCombatCard(
+    entry: InventoryEntry,
+    character: SwadeCharacter,
+    derived: DerivedStats,
+    containerNameMap: Map<String, String>,
+    oneArm: Boolean,
+    ambidextrous: Boolean,
+    onEquipToHand: (InventoryEntry, EquippedHandState?) -> Unit,
+    onStowToBelt: (InventoryEntry) -> Unit,
+    onRollAttack: (InventoryEntry, CombatRangeBand) -> Unit,
+    onRollDamage: (InventoryEntry, Boolean) -> Unit,
+    onReloadWeapon: (InventoryEntry) -> Unit,
+    onModifyWeapon: ((InventoryEntry) -> Unit)?
+) {
+    val lang = LocalAppLanguage.current
+    val langCode = LocalAppLanguageCode.current
+    val locRev = LocalLocalizationRevision.current
+    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
+
+    val profile = remember(entry, lang, langCode, locRev, catalogState.revision) {
+        entry.resolvedProfile(lang)
+    }
+    val handedness = remember(entry, catalogState.revision) {
+        SwadeHandRules.effectiveHandedness(entry)
+    }
+    val containerName = containerNameMap[entry.containerId]
+        ?: containerNameMap[InventoryContainers.WORN_ID]
+        ?: InventoryContainers.WORN_NAME
+    val weaponBadge = entry.catalogGearId?.let { catalogState.itemBadges[it] }
+    val isWeaponMissing = entry.catalogGearId != null && entry.catalogGearId !in catalogState.gearMap
+    val handBadgeLabel = when (entry.handState) {
+        EquippedHandState.OFF_HAND -> {
+            val penLabel = if (ambidextrous) {
+                stringResource(R.string.combat_hand_ambidextrous_badge)
+            } else {
+                stringResource(R.string.combat_hand_off_penalty_badge)
+            }
+            "${entry.handState.shortLabel(lang)} ($penLabel)"
+        }
+        else -> entry.handState.shortLabel(lang)
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("weapon_row_${entry.uid}")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp)
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = if (entry.quantity > 1) "${entry.displayName(lang)} ×${entry.quantity}" else entry.displayName(lang),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (profile.isModified) {
+                            ModifiedGearBadge()
+                        }
+                        when {
+                            weaponBadge != null -> ModuleSourceBadge(badge = weaponBadge)
+                            isWeaponMissing -> DisabledModuleBadge()
+                        }
+                    }
+                    if (onModifyWeapon != null) {
+                        IconButton(
+                            onClick = { onModifyWeapon(entry) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("weapon_modify_${entry.uid}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoFixHigh,
+                                contentDescription = stringResource(
+                                    R.string.combat_weapon_modify_cd,
+                                    entry.displayName(lang)
+                                ),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    color = if (entry.handState == EquippedHandState.OFF_HAND && !ambidextrous) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    shape = CutCornerShape(4.dp)
+                ) {
+                    Text(
+                        text = handBadgeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (entry.handState == EquippedHandState.OFF_HAND && !ambidextrous) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+
+                if (entry.isShield()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.combat_shield_held_stats, profile.parryBonus) +
+                                    if (profile.armorBonus > 0) {
+                                        stringResource(R.string.combat_shield_armor_stats, profile.armorBonus)
+                                    } else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        handedness?.let { hand ->
+                            Text(
+                                text = hand.shortLabel(lang),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = containerName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    val skillId = profile.attackSkillId
+                    val skillDef = remember(skillId, catalogState.revision) {
+                        SwadeCatalog.skillById(skillId)
+                    }
+                    val skillName = skillDef?.name(lang) ?: stringResource(R.string.combat_skill_default_name)
+                    val skillDie = remember(character.skills, skillId) { character.skillDie(skillId) }
+                    val offPenalty = SwadeHandRules.offHandAttackPenalty(character, entry)
+                    val skillMod = (derived.skillModifiers[skillId] ?: 0) + profile.attackBonus + offPenalty
+                    val skillText = if (skillDie < 4) {
+                        val modStr = when {
+                            skillMod > 0 -> " +$skillMod"
+                            skillMod < 0 -> " $skillMod"
+                            else -> ""
+                        }
+                        stringResource(R.string.combat_skill_untrained_label, skillName) + modStr
+                    } else {
+                        val modStr = when {
+                            skillMod > 0 -> " +$skillMod"
+                            skillMod < 0 -> " $skillMod"
+                            else -> ""
+                        }
+                        "$skillName: ${SwadeDie.formatSides(skillDie)}$modStr"
+                    }
+                    val damageSpec = profile.fullDamageText
+                    val canRollDmg = remember(profile.baseDamage, profile.extraDamageDice) {
+                        SwadeDiceRoller.canRollDamage(profile.baseDamage) ||
+                            profile.extraDamageDice.isNotEmpty()
+                    }
+
+                    val ammoReq = remember(entry.catalogGearId, lang, langCode, locRev, catalogState.revision) {
+                        SwadeAmmoRules.requirementForWeapon(entry.catalogGearId, lang)
+                    }
+                    val ammoCount = remember(ammoReq, character.inventoryItems, entry.catalogGearId, catalogState.revision) {
+                        if (ammoReq != null) {
+                            SwadeAmmoRules.availableCountForWeapon(character.inventoryItems, entry.catalogGearId)
+                        } else null
+                    }
+                    val maxShots = remember(entry, catalogState.revision) { entry.magazineCapacity() }
+                    val currentMag = if (maxShots != null) {
+                        entry.effectiveLoadedAmmo()
+                    } else null
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = skillText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (offPenalty < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
+                        if (!damageSpec.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(R.string.combat_inline_damage, damageSpec),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        val gearRange = profile.range
+                        if (!gearRange.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(R.string.combat_inline_range, gearRange),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (profile.ap != null && profile.ap > 0) {
+                            Text(
+                                text = stringResource(R.string.combat_inline_ap, profile.ap),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        handedness?.let { hand ->
+                            Text(
+                                text = hand.shortLabel(lang),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (ammoReq != null && ammoCount != null) {
+                            Text(
+                                text = stringResource(R.string.combat_inline_ammo_pcs, ammoReq.caliberLabel, ammoCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (ammoCount > 0) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                                modifier = Modifier.testTag("weapon_ammo_${entry.uid}")
+                            )
+                        }
+                        if (maxShots != null && currentMag != null) {
+                            Text(
+                                text = "• ${stringResource(R.string.combat_weapon_mag_ratio, currentMag, maxShots)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = when {
+                                    currentMag == 0 -> MaterialTheme.colorScheme.error
+                                    currentMag == 1 && maxShots >= 2 -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.testTag("weapon_mag_${entry.uid}")
+                            )
+                        }
+                    }
+
+                    if (profile.activeUpgrades.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            profile.activeUpgrades.forEach { up ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                                    shape = CutCornerShape(4.dp)
+                                ) {
+                                    Text(
+                                        text = up.summaryText(lang),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    WeaponAttackDamageControls(
+                        entry = entry,
+                        profile = profile,
+                        canRollDmg = canRollDmg,
+                        damageSpec = damageSpec,
+                        onRollAttack = onRollAttack,
+                        onRollDamage = onRollDamage
+                    )
+
+                    if (maxShots != null && currentMag != null) {
+                        val hasReserve = ammoCount == null || ammoCount > 0
+                        val canReload = currentMag < maxShots && hasReserve
+                        OutlinedButton(
+                            onClick = { onReloadWeapon(entry) },
+                            enabled = canReload,
+                            shape = CutCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("weapon_reload_${entry.uid}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.combat_weapon_reload_cd, entry.displayName(lang)),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (canReload || currentMag == 0) {
+                                    stringResource(R.string.combat_weapon_reload_btn)
+                                } else {
+                                    stringResource(R.string.combat_weapon_mag_full, currentMag, maxShots)
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.width(96.dp)
+            ) {
+                if (entry.handState == EquippedHandState.MAIN_HAND && !oneArm) {
+                    CompactSideHandButton(
+                        text = stringResource(R.string.combat_equip_off_btn),
+                        onClick = { onEquipToHand(entry, EquippedHandState.OFF_HAND) },
+                        modifier = Modifier.testTag("hand_switch_off_${entry.uid}")
+                    )
+                } else if (entry.handState == EquippedHandState.OFF_HAND) {
+                    CompactSideHandButton(
+                        text = stringResource(R.string.combat_equip_main_btn),
+                        accentPrimary = true,
+                        onClick = { onEquipToHand(entry, EquippedHandState.MAIN_HAND) },
+                        modifier = Modifier.testTag("hand_switch_main_${entry.uid}")
+                    )
+                }
+                CompactSideHandButton(
+                    text = stringResource(R.string.combat_stow_to_belt_btn),
+                    icon = Icons.Default.Backpack,
+                    onClick = { onStowToBelt(entry) },
+                    modifier = Modifier.testTag("hand_stow_card_${entry.uid}")
+                )
+            }
+        }
+    }
+}

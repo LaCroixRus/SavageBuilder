@@ -1,0 +1,918 @@
+/*
+ * SWADE Core — Изъяны (hindrances.json)
+ * Формат: JSONC (поддерживаются строчные // и блочные комментарии).
+ *
+ * Поля объекта SwadeHindranceDef:
+ *   - id                    (string, обязат.) Уникальный ID (обычно с суффиксом _minor или _major)
+ *   - groupId               (string, обязат.) Общий ID группы (для объединения Мелкой/Крупной версии)
+ *   - nameRu / nameEn       (string, обязат.) Название изъяна (RU / EN)
+ *   - level                 (string, обязат.) "minor" (Мелкий, 1 очко) | "major" (Крупный, 2 очка)
+ *   - descriptionRu / En    (string, обязат.) Эффект и отыгрыш изъяна
+ *   - creationBudget        (object | null)   Опциональные модификаторы бюджета создания персонажа:
+ *       { attributePoints, skillPoints, skillPointBonus, skillPointBonusAttribute }
+ *   - effects               (StatEffect[])    Модификаторы: { key, operator: "add", value }
+ *   - conflictsWithIds      (string[])        (опц.) ID конфликтующих изъянов или черт
+ */
+[
+  {
+    "id": "swade_core:hindrance_all_thumbs_minor",
+    "groupId": "swade_core:hindrance_all_thumbs",
+    "nameRu": "Кривые руки",
+    "level": "minor",
+    "descriptionRu": "−2 на использование механических или электронных устройств.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "All Thumbs",
+    "descriptionEn": "-2 to use mechanical or electrical devices."
+  },
+  {
+    "id": "swade_core:hindrance_anemic_minor",
+    "groupId": "swade_core:hindrance_anemic",
+    "nameRu": "Болезненность",
+    "level": "minor",
+    "descriptionRu": "−2 к проверкам Выносливости при сопротивлении усталости.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Anemic",
+    "descriptionEn": "-2 Vigor when resisting Fatigue."
+  },
+  {
+    "id": "swade_core:hindrance_arrogant_major",
+    "groupId": "swade_core:hindrance_arrogant",
+    "nameRu": "Заносчивость",
+    "level": "major",
+    "descriptionRu": "Стремится доминировать над противником и в бою бросает вызов самому сильному врагу.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Arrogant",
+    "descriptionEn": "Likes to dominate opponents and challenges the toughest foe in combat."
+  },
+  {
+    "id": "swade_core:hindrance_bad_eyes_minor",
+    "groupId": "swade_core:hindrance_bad_eyes",
+    "nameRu": "Плохое зрение",
+    "level": "minor",
+    "descriptionRu": "−1 на все проверки Параметров, связанные со зрением. Очки отменяют штраф, но с шансом 50% ломаются, если персонаж терпит травму.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Bad Eyes",
+    "descriptionEn": "-1 to all sight-based Trait rolls. Glasses negate the penalty (50% chance to break on trauma)."
+  },
+  {
+    "id": "swade_core:hindrance_bad_eyes_major",
+    "groupId": "swade_core:hindrance_bad_eyes",
+    "nameRu": "Плохое зрение",
+    "level": "major",
+    "descriptionRu": "−2 на все проверки Параметров, связанные со зрением. Очки отменяют штраф, но с шансом 50% ломаются, если персонаж терпит травму.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Bad Eyes",
+    "descriptionEn": "-2 to all sight-based Trait rolls. Glasses negate the penalty (50% chance to break on trauma)."
+  },
+  {
+    "id": "swade_core:hindrance_bad_luck_major",
+    "groupId": "swade_core:hindrance_bad_luck",
+    "nameRu": "Невезение",
+    "level": "major",
+    "descriptionRu": "Персонаж начинает каждую игровую встречу с одной фишкой меньше.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Bad Luck",
+    "descriptionEn": "Starts every game session with one fewer Benny."
+  },
+  {
+    "id": "swade_core:hindrance_big_mouth_minor",
+    "groupId": "swade_core:hindrance_big_mouth",
+    "nameRu": "Длинный язык",
+    "level": "minor",
+    "descriptionRu": "Не умеет хранить секреты и постоянно выдаёт личную информацию.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Big Mouth",
+    "descriptionEn": "Unable to keep secrets and constantly blurts out private details."
+  },
+  {
+    "id": "swade_core:hindrance_blind_major",
+    "groupId": "swade_core:hindrance_blind",
+    "nameRu": "Слепота",
+    "level": "major",
+    "descriptionRu": "−6 на все задачи, требующие зрения (взамен персонаж получает черту на выбор).",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Blind",
+    "descriptionEn": "-6 to all tasks requiring vision (gains one extra Edge of choice at creation)."
+  },
+  {
+    "id": "swade_core:hindrance_bloodthirsty_major",
+    "groupId": "swade_core:hindrance_bloodthirsty",
+    "nameRu": "Жажда крови",
+    "level": "major",
+    "descriptionRu": "Никогда не берёт пленных.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Bloodthirsty",
+    "descriptionEn": "Never takes prisoners."
+  },
+  {
+    "id": "swade_core:hindrance_cant_swim_minor",
+    "groupId": "swade_core:hindrance_cant_swim",
+    "nameRu": "Неумение плавать",
+    "level": "minor",
+    "descriptionRu": "−2 к Атлетике при плавании; каждый дюйм перемещения в воде стоит 3 пункта Шага.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Can't Swim",
+    "descriptionEn": "-2 Athletics when swimming; each inch moved in water costs 3\" of Pace."
+  },
+  {
+    "id": "swade_core:hindrance_cautious_minor",
+    "groupId": "swade_core:hindrance_cautious",
+    "nameRu": "Перестраховщик",
+    "level": "minor",
+    "descriptionRu": "Персонаж тщательно всё планирует и/или проявляет чрезмерную осторожность.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Cautious",
+    "descriptionEn": "Over-plans and exercises excessive caution before acting."
+  },
+  {
+    "id": "swade_core:hindrance_clueless_major",
+    "groupId": "swade_core:hindrance_clueless",
+    "nameRu": "Рассеянность",
+    "level": "major",
+    "descriptionRu": "−2 на проверки Осведомлённости и Внимания.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Clueless",
+    "descriptionEn": "-2 to Common Knowledge and Notice rolls."
+  },
+  {
+    "id": "swade_core:hindrance_clumsy_major",
+    "groupId": "swade_core:hindrance_clumsy",
+    "nameRu": "Неуклюжесть",
+    "level": "major",
+    "descriptionRu": "−2 на проверки Атлетики и Скрытности.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Clumsy",
+    "descriptionEn": "-2 to Athletics and Stealth rolls."
+  },
+  {
+    "id": "swade_core:hindrance_code_of_honor_major",
+    "groupId": "swade_core:hindrance_code_of_honor",
+    "nameRu": "Кодекс чести",
+    "level": "major",
+    "descriptionRu": "Персонаж держит слово и ведёт себя достойно.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Code of Honor",
+    "descriptionEn": "Keeps word and acts honorably at all times."
+  },
+  {
+    "id": "swade_core:hindrance_curious_major",
+    "groupId": "swade_core:hindrance_curious",
+    "nameRu": "Любопытство",
+    "level": "major",
+    "descriptionRu": "Персонаж хочет знать всё обо всём.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Curious",
+    "descriptionEn": "Wants to know everything about every mystery."
+  },
+  {
+    "id": "swade_core:hindrance_death_wish_minor",
+    "groupId": "swade_core:hindrance_death_wish",
+    "nameRu": "Самопожертвование",
+    "level": "minor",
+    "descriptionRu": "Герой хочет умереть после или во время выполнения некой эпической задачи.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Death Wish",
+    "descriptionEn": "Wants to die after or during completing an epic task."
+  },
+  {
+    "id": "swade_core:hindrance_delusional_minor",
+    "groupId": "swade_core:hindrance_delusional",
+    "nameRu": "Заблуждение",
+    "level": "minor",
+    "descriptionRu": "Персонаж верит во что-то странное, что время от времени создаёт ему проблемы.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Delusional",
+    "descriptionEn": "Believes something strange that occasionally causes trouble."
+  },
+  {
+    "id": "swade_core:hindrance_delusional_major",
+    "groupId": "swade_core:hindrance_delusional",
+    "nameRu": "Заблуждение",
+    "level": "major",
+    "descriptionRu": "Персонаж верит во что-то странное, что часто создаёт ему проблемы.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Delusional",
+    "descriptionEn": "Believes something strange that frequently causes trouble."
+  },
+  {
+    "id": "swade_core:hindrance_doubting_thomas_minor",
+    "groupId": "swade_core:hindrance_doubting_thomas",
+    "nameRu": "Фома неверующий",
+    "level": "minor",
+    "descriptionRu": "Персонаж не верит в сверхъестественное и часто подвергает себя из-за этого ненужному риску.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Doubting Thomas",
+    "descriptionEn": "Disbelieves the supernatural and often takes foolish risks because of it."
+  },
+  {
+    "id": "swade_core:hindrance_driven_minor",
+    "groupId": "swade_core:hindrance_driven",
+    "nameRu": "Одержимость идеей",
+    "level": "minor",
+    "descriptionRu": "Поступками героя движет важная цель или убеждение.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Driven",
+    "descriptionEn": "Actions are guided by an overriding personal goal or conviction."
+  },
+  {
+    "id": "swade_core:hindrance_driven_major",
+    "groupId": "swade_core:hindrance_driven",
+    "nameRu": "Одержимость идеей",
+    "level": "major",
+    "descriptionRu": "Поступками героя движет важная цель или убеждение.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Driven",
+    "descriptionEn": "Actions are guided by an overriding personal goal or conviction."
+  },
+  {
+    "id": "swade_core:hindrance_elderly_major",
+    "groupId": "swade_core:hindrance_elderly",
+    "nameRu": "Старость",
+    "level": "major",
+    "descriptionRu": "Шаг уменьшается на 1, а кость бега — на одну ступень. Герой получает −1 к проверкам Ловкости, Силы и Выносливости (но не связанных навыков), а также 5 дополнительных пунктов навыков, которые можно потратить только на навыки, связанные со Смекалкой.",
+    "creationBudget": {
+      "attributePoints": null,
+      "skillPoints": null,
+      "skillPointBonus": 5,
+      "skillPointBonusAttribute": "swade_core:attr_smarts"
+    },
+    "effects": [],
+    "nameEn": "Elderly",
+    "descriptionEn": "Pace -1, running die down one step, -1 to Agility, Strength, and Vigor rolls (not linked skills). Gains 5 extra skill points for Smarts-linked skills only."
+  },
+  {
+    "id": "swade_core:hindrance_enemy_minor",
+    "groupId": "swade_core:hindrance_enemy",
+    "nameRu": "Враг",
+    "level": "minor",
+    "descriptionRu": "У персонажа есть постоянный недруг.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Enemy",
+    "descriptionEn": "Has a recurring minor nemesis."
+  },
+  {
+    "id": "swade_core:hindrance_enemy_major",
+    "groupId": "swade_core:hindrance_enemy",
+    "nameRu": "Враг",
+    "level": "major",
+    "descriptionRu": "У персонажа есть постоянный недруг.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Enemy",
+    "descriptionEn": "Has a dangerous recurring nemesis."
+  },
+  {
+    "id": "swade_core:hindrance_greedy_minor",
+    "groupId": "swade_core:hindrance_greedy",
+    "nameRu": "Жадность",
+    "level": "minor",
+    "descriptionRu": "Персонаж одержим богатством и материальными благами.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Greedy",
+    "descriptionEn": "Obsessed with wealth and material possessions."
+  },
+  {
+    "id": "swade_core:hindrance_greedy_major",
+    "groupId": "swade_core:hindrance_greedy",
+    "nameRu": "Жадность",
+    "level": "major",
+    "descriptionRu": "Персонаж одержим богатством и материальными благами.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Greedy",
+    "descriptionEn": "Obsessed with wealth and material possessions."
+  },
+  {
+    "id": "swade_core:hindrance_habit_minor",
+    "groupId": "swade_core:hindrance_habit",
+    "nameRu": "Дурная привычка",
+    "level": "minor",
+    "descriptionRu": "Безвредная, но раздражающая привычка.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Habit",
+    "descriptionEn": "Harmless but annoying habit."
+  },
+  {
+    "id": "swade_core:hindrance_habit_major",
+    "groupId": "swade_core:hindrance_habit",
+    "nameRu": "Дурная привычка",
+    "level": "major",
+    "descriptionRu": "Зависимость: без дозы персонаж каждые 24 часа проходит проверку Выносливости или получает уровень усталости.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Habit",
+    "descriptionEn": "Addiction: must make a Vigor roll every 24h without a fix or suffer Fatigue."
+  },
+  {
+    "id": "swade_core:hindrance_hard_of_hearing_minor",
+    "groupId": "swade_core:hindrance_hard_of_hearing",
+    "nameRu": "Тугоухость",
+    "level": "minor",
+    "descriptionRu": "−4 на проверки Внимания, связанные со слухом.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Hard of Hearing",
+    "descriptionEn": "-4 to Notice rolls based on hearing."
+  },
+  {
+    "id": "swade_core:hindrance_hard_of_hearing_major",
+    "groupId": "swade_core:hindrance_hard_of_hearing",
+    "nameRu": "Тугоухость",
+    "level": "major",
+    "descriptionRu": "Персонаж автоматически проваливает проверки Внимания, связанные со слухом.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Hard of Hearing",
+    "descriptionEn": "Automatically fails hearing-based Notice rolls."
+  },
+  {
+    "id": "swade_core:hindrance_heroic_major",
+    "groupId": "swade_core:hindrance_heroic",
+    "nameRu": "Героизм",
+    "level": "major",
+    "descriptionRu": "Персонаж всегда помогает нуждающимся.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Heroic",
+    "descriptionEn": "Always helps those in need."
+  },
+  {
+    "id": "swade_core:hindrance_hesitant_minor",
+    "groupId": "swade_core:hindrance_hesitant",
+    "nameRu": "Медлительность",
+    "level": "minor",
+    "descriptionRu": "Тянет две карты действия и выбирает меньшую (кроме джокеров, которые можно сохранить).",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Hesitant",
+    "descriptionEn": "Draws two Action Cards and keeps the lowest (Jokers may be kept)."
+  },
+  {
+    "id": "swade_core:hindrance_illiterate_minor",
+    "groupId": "swade_core:hindrance_illiterate",
+    "nameRu": "Неграмотность",
+    "level": "minor",
+    "descriptionRu": "Персонаж не умеет читать и писать.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Illiterate",
+    "descriptionEn": "Cannot read or write."
+  },
+  {
+    "id": "swade_core:hindrance_impulsive_major",
+    "groupId": "swade_core:hindrance_impulsive",
+    "nameRu": "Импульсивность",
+    "level": "major",
+    "descriptionRu": "Герой сначала делает, а потом думает.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Impulsive",
+    "descriptionEn": "Leaps before looking."
+  },
+  {
+    "id": "swade_core:hindrance_jealous_minor",
+    "groupId": "swade_core:hindrance_jealous",
+    "nameRu": "Зависть",
+    "level": "minor",
+    "descriptionRu": "Персонаж желает заполучить то, что есть у других.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Jealous",
+    "descriptionEn": "Covets what others possess."
+  },
+  {
+    "id": "swade_core:hindrance_jealous_major",
+    "groupId": "swade_core:hindrance_jealous",
+    "nameRu": "Зависть",
+    "level": "major",
+    "descriptionRu": "Персонаж желает заполучить то, что есть у других.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Jealous",
+    "descriptionEn": "Covets what others possess."
+  },
+  {
+    "id": "swade_core:hindrance_loyal_minor",
+    "groupId": "swade_core:hindrance_loyal",
+    "nameRu": "Верный друг",
+    "level": "minor",
+    "descriptionRu": "Герой верен своим друзьям и союзникам.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Loyal",
+    "descriptionEn": "Fiercely devoted to friends and allies."
+  },
+  {
+    "id": "swade_core:hindrance_mean_minor",
+    "groupId": "swade_core:hindrance_mean",
+    "nameRu": "Дурной характер",
+    "level": "minor",
+    "descriptionRu": "−1 на проверки Убеждения.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Mean",
+    "descriptionEn": "-1 to Persuasion rolls."
+  },
+  {
+    "id": "swade_core:hindrance_mild_mannered_minor",
+    "groupId": "swade_core:hindrance_mild_mannered",
+    "nameRu": "Мягкость",
+    "level": "minor",
+    "descriptionRu": "−2 на проверки Запугивания.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Mild Mannered",
+    "descriptionEn": "-2 to Intimidation rolls."
+  },
+  {
+    "id": "swade_core:hindrance_mute_major",
+    "groupId": "swade_core:hindrance_mute",
+    "nameRu": "Немота",
+    "level": "major",
+    "descriptionRu": "Герой не способен говорить.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Mute",
+    "descriptionEn": "Unable to speak."
+  },
+  {
+    "id": "swade_core:hindrance_obese_minor",
+    "groupId": "swade_core:hindrance_obese",
+    "nameRu": "Полнота",
+    "level": "minor",
+    "descriptionRu": "Размер +1, Шаг −1, кость бега d4. Сила считается на одну ступень ниже при определении минимальной силы.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Obese",
+    "descriptionEn": "Size +1, Pace -1, running die d4. Strength is treated as one die type lower for Min Str."
+  },
+  {
+    "id": "swade_core:hindrance_obligation_minor",
+    "groupId": "swade_core:hindrance_obligation",
+    "nameRu": "Обязательства",
+    "level": "minor",
+    "descriptionRu": "Персонаж тратит 20 часов в неделю на свои обязанности.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Obligation",
+    "descriptionEn": "Spends 20 hours per week on duties or responsibilities."
+  },
+  {
+    "id": "swade_core:hindrance_obligation_major",
+    "groupId": "swade_core:hindrance_obligation",
+    "nameRu": "Обязательства",
+    "level": "major",
+    "descriptionRu": "Персонаж тратит 40 часов в неделю на свои обязанности.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Obligation",
+    "descriptionEn": "Spends 40 hours per week on duties or responsibilities."
+  },
+  {
+    "id": "swade_core:hindrance_one_arm_major",
+    "groupId": "swade_core:hindrance_one_arm",
+    "nameRu": "Отсутствие руки",
+    "level": "major",
+    "descriptionRu": "−4 на задачи (например, Атлетику), для которых нужны обе руки.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "One Arm",
+    "descriptionEn": "-4 to tasks (such as Athletics) requiring two hands."
+  },
+  {
+    "id": "swade_core:hindrance_one_eye_major",
+    "groupId": "swade_core:hindrance_one_eye",
+    "nameRu": "Отсутствие глаза",
+    "level": "major",
+    "descriptionRu": "−2 на действия на дистанции 5 дюймов (10 ярдов) и более.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "One Eye",
+    "descriptionEn": "-2 to actions at a range of 5\" (10 yards) or more."
+  },
+  {
+    "id": "swade_core:hindrance_outsider_minor",
+    "groupId": "swade_core:hindrance_outsider",
+    "nameRu": "Чужак",
+    "level": "minor",
+    "descriptionRu": "Персонаж не вписывается в местное окружение и получает −2 к проверкам Убеждения.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Outsider",
+    "descriptionEn": "Does not fit in locally and suffers -2 to Persuasion rolls."
+  },
+  {
+    "id": "swade_core:hindrance_outsider_major",
+    "groupId": "swade_core:hindrance_outsider",
+    "nameRu": "Чужак",
+    "level": "major",
+    "descriptionRu": "Персонаж не вписывается в местное окружение, получает −2 к проверкам Убеждения и не имеет гражданских прав или сталкивается с другими серьёзными последствиями.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Outsider",
+    "descriptionEn": "Does not fit in locally, -2 Persuasion, and lacks legal rights or faces harsh discrimination."
+  },
+  {
+    "id": "swade_core:hindrance_overconfident_major",
+    "groupId": "swade_core:hindrance_overconfident",
+    "nameRu": "Самоуверенность",
+    "level": "major",
+    "descriptionRu": "Герой верит, что способен на всё.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Overconfident",
+    "descriptionEn": "Believes they can handle anything."
+  },
+  {
+    "id": "swade_core:hindrance_pacifist_minor",
+    "groupId": "swade_core:hindrance_pacifist",
+    "nameRu": "Пацифизм",
+    "level": "minor",
+    "descriptionRu": "Дерётся только для самозащиты.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Pacifist",
+    "descriptionEn": "Fights only in self-defense."
+  },
+  {
+    "id": "swade_core:hindrance_pacifist_major",
+    "groupId": "swade_core:hindrance_pacifist",
+    "nameRu": "Пацифизм",
+    "level": "major",
+    "descriptionRu": "Не дерётся совсем, кроме самозащиты, и может причинять вред бесспорно злым существам, нежити, демонам и им подобным.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Pacifist",
+    "descriptionEn": "Will not harm living beings except in strict defense or against indisputable evil such as undead and demons."
+  },
+  {
+    "id": "swade_core:hindrance_phobia_minor",
+    "groupId": "swade_core:hindrance_phobia",
+    "nameRu": "Фобия",
+    "level": "minor",
+    "descriptionRu": "−1 на все проверки Параметров в присутствии объекта фобии.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Phobia",
+    "descriptionEn": "-1 to all Trait rolls in the presence of the phobic trigger."
+  },
+  {
+    "id": "swade_core:hindrance_phobia_major",
+    "groupId": "swade_core:hindrance_phobia",
+    "nameRu": "Фобия",
+    "level": "major",
+    "descriptionRu": "−2 на все проверки Параметров в присутствии объекта фобии.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Phobia",
+    "descriptionEn": "-2 to all Trait rolls in the presence of the phobic trigger."
+  },
+  {
+    "id": "swade_core:hindrance_poverty_minor",
+    "groupId": "swade_core:hindrance_poverty",
+    "nameRu": "Пустой кошелёк",
+    "level": "minor",
+    "descriptionRu": "Получает вдвое меньше стартовых средств и постоянно нуждается в деньгах.",
+    "creationBudget": null,
+    "effects": [
+      {
+        "key": "derived:money",
+        "operator": "multiply",
+        "value": 0.5
+      }
+    ],
+    "nameEn": "Poverty",
+    "descriptionEn": "Half starting funds and constantly strapped for cash."
+  },
+  {
+    "id": "swade_core:hindrance_quirk_minor",
+    "groupId": "swade_core:hindrance_quirk",
+    "nameRu": "Причуда",
+    "level": "minor",
+    "descriptionRu": "У персонажа есть мелкая, но стойкая странность, которая часто раздражает окружающих.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Quirk",
+    "descriptionEn": "Has a minor but persistent behavioral quirk that irritates others."
+  },
+  {
+    "id": "swade_core:hindrance_ruthless_minor",
+    "groupId": "swade_core:hindrance_ruthless",
+    "nameRu": "Жестокость",
+    "level": "minor",
+    "descriptionRu": "Персонаж делает всё, чтобы добиться своего.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Ruthless",
+    "descriptionEn": "Does whatever it takes to get their way."
+  },
+  {
+    "id": "swade_core:hindrance_ruthless_major",
+    "groupId": "swade_core:hindrance_ruthless",
+    "nameRu": "Жестокость",
+    "level": "major",
+    "descriptionRu": "Персонаж делает всё, чтобы добиться своего.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Ruthless",
+    "descriptionEn": "Does whatever it takes to get their way."
+  },
+  {
+    "id": "swade_core:hindrance_secret_minor",
+    "groupId": "swade_core:hindrance_secret",
+    "nameRu": "Секрет",
+    "level": "minor",
+    "descriptionRu": "У героя есть мрачная тайна.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Secret",
+    "descriptionEn": "Harbors a dark or dangerous secret."
+  },
+  {
+    "id": "swade_core:hindrance_secret_major",
+    "groupId": "swade_core:hindrance_secret",
+    "nameRu": "Секрет",
+    "level": "major",
+    "descriptionRu": "У героя есть мрачная тайна.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Secret",
+    "descriptionEn": "Harbors a dark or dangerous secret."
+  },
+  {
+    "id": "swade_core:hindrance_shamed_minor",
+    "groupId": "swade_core:hindrance_shamed",
+    "nameRu": "Позор",
+    "level": "minor",
+    "descriptionRu": "Персонажа преследует трагическое событие из прошлого.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Shamed",
+    "descriptionEn": "Haunted by a tragic or shameful past event."
+  },
+  {
+    "id": "swade_core:hindrance_shamed_major",
+    "groupId": "swade_core:hindrance_shamed",
+    "nameRu": "Позор",
+    "level": "major",
+    "descriptionRu": "Персонажа преследует трагическое событие из прошлого.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Shamed",
+    "descriptionEn": "Haunted by a tragic or shameful past event."
+  },
+  {
+    "id": "swade_core:hindrance_slow_minor",
+    "groupId": "swade_core:hindrance_slow",
+    "nameRu": "Хромота",
+    "level": "minor",
+    "descriptionRu": "Шаг −1, кость бега снижается на одну ступень. Нельзя брать черту «Быстроногость».",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Slow",
+    "descriptionEn": "Pace -1, running die reduced by one step. Cannot take Fleet-Footed."
+  },
+  {
+    "id": "swade_core:hindrance_slow_major",
+    "groupId": "swade_core:hindrance_slow",
+    "nameRu": "Хромота",
+    "level": "major",
+    "descriptionRu": "Шаг −2, −2 к Атлетике и проверкам сопротивления Атлетике. Нельзя брать черту «Быстроногость».",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Slow",
+    "descriptionEn": "Pace -2, -2 to Athletics and resisting Athletics. Cannot take Fleet-Footed."
+  },
+  {
+    "id": "swade_core:hindrance_small_minor",
+    "groupId": "swade_core:hindrance_small",
+    "nameRu": "Коротышка",
+    "level": "minor",
+    "descriptionRu": "Размер и Стойкость уменьшаются на 1. Размер не может опуститься ниже −1.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Small",
+    "descriptionEn": "Size and Toughness reduced by 1. Size cannot drop below -1."
+  },
+  {
+    "id": "swade_core:hindrance_stubborn_minor",
+    "groupId": "swade_core:hindrance_stubborn",
+    "nameRu": "Упрямство",
+    "level": "minor",
+    "descriptionRu": "Персонаж хочет настоять на своём и редко признаёт ошибки.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Stubborn",
+    "descriptionEn": "Always wants their way and rarely admits mistakes."
+  },
+  {
+    "id": "swade_core:hindrance_suspicious_minor",
+    "groupId": "swade_core:hindrance_suspicious",
+    "nameRu": "Паранойя",
+    "level": "minor",
+    "descriptionRu": "Персонаж параноидален и часто испытывает проблемы с доверием.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Suspicious",
+    "descriptionEn": "Paranoid and slow to trust others."
+  },
+  {
+    "id": "swade_core:hindrance_suspicious_major",
+    "groupId": "swade_core:hindrance_suspicious",
+    "nameRu": "Паранойя",
+    "level": "major",
+    "descriptionRu": "Персонаж параноидален; проверки Помощи ему получают −2.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Suspicious",
+    "descriptionEn": "Paranoid; Support rolls made to assist them suffer -2."
+  },
+  {
+    "id": "swade_core:hindrance_thin_skinned_minor",
+    "groupId": "swade_core:hindrance_thin_skinned",
+    "nameRu": "Обидчивость",
+    "level": "minor",
+    "descriptionRu": "Персонаж особенно чувствителен к нападкам; −2 на сопротивление Насмешкам.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Thin Skinned",
+    "descriptionEn": "Touchy about insults; -2 to resist Taunt."
+  },
+  {
+    "id": "swade_core:hindrance_thin_skinned_major",
+    "groupId": "swade_core:hindrance_thin_skinned",
+    "nameRu": "Обидчивость",
+    "level": "major",
+    "descriptionRu": "Персонаж особенно чувствителен к нападкам; −4 на сопротивление Насмешкам.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Thin Skinned",
+    "descriptionEn": "Very touchy about insults; -4 to resist Taunt."
+  },
+  {
+    "id": "swade_core:hindrance_tongue_tied_major",
+    "groupId": "swade_core:hindrance_tongue_tied",
+    "nameRu": "Косноязычие",
+    "level": "major",
+    "descriptionRu": "Персонаж часто оговаривается или не может подобрать слова. −1 к проверкам Запугивания, Убеждения и Насмешки.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Tongue-Tied",
+    "descriptionEn": "Often misspeaks or freezes up; -1 to Intimidation, Persuasion, and Taunt."
+  },
+  {
+    "id": "swade_core:hindrance_ugly_minor",
+    "groupId": "swade_core:hindrance_ugly",
+    "nameRu": "Уродство",
+    "level": "minor",
+    "descriptionRu": "Персонаж физически непривлекателен и получает −1 к проверкам Убеждения.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Ugly",
+    "descriptionEn": "Physically unattractive; -1 to Persuasion rolls."
+  },
+  {
+    "id": "swade_core:hindrance_ugly_major",
+    "groupId": "swade_core:hindrance_ugly",
+    "nameRu": "Уродство",
+    "level": "major",
+    "descriptionRu": "Персонаж физически непривлекателен и получает −2 к проверкам Убеждения.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Ugly",
+    "descriptionEn": "Physically unattractive; -2 to Persuasion rolls."
+  },
+  {
+    "id": "swade_core:hindrance_vengeful_minor",
+    "groupId": "swade_core:hindrance_vengeful",
+    "nameRu": "Мстительность",
+    "level": "minor",
+    "descriptionRu": "Персонаж стремится поквитаться за обиды.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Vengeful",
+    "descriptionEn": "Seeks payback for perceived slights."
+  },
+  {
+    "id": "swade_core:hindrance_vengeful_major",
+    "groupId": "swade_core:hindrance_vengeful",
+    "nameRu": "Мстительность",
+    "level": "major",
+    "descriptionRu": "Персонаж стремится поквитаться за обиды и готов причинить физический вред, чтобы добиться своего.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Vengeful",
+    "descriptionEn": "Seeks payback for slights and is willing to inflict physical harm to settle scores."
+  },
+  {
+    "id": "swade_core:hindrance_vow_minor",
+    "groupId": "swade_core:hindrance_vow",
+    "nameRu": "Клятва",
+    "level": "minor",
+    "descriptionRu": "Персонаж связал себя клятвой со служением некоему делу.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Vow",
+    "descriptionEn": "Bound by an oath of service to a cause or order."
+  },
+  {
+    "id": "swade_core:hindrance_vow_major",
+    "groupId": "swade_core:hindrance_vow",
+    "nameRu": "Клятва",
+    "level": "major",
+    "descriptionRu": "Персонаж связал себя клятвой со служением некоему делу.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Vow",
+    "descriptionEn": "Bound by a strict oath of service to a cause or order."
+  },
+  {
+    "id": "swade_core:hindrance_wanted_minor",
+    "groupId": "swade_core:hindrance_wanted",
+    "nameRu": "В розыске",
+    "level": "minor",
+    "descriptionRu": "Персонаж находится в розыске у властей.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Wanted",
+    "descriptionEn": "Sought by authorities for a minor offense."
+  },
+  {
+    "id": "swade_core:hindrance_wanted_major",
+    "groupId": "swade_core:hindrance_wanted",
+    "nameRu": "В розыске",
+    "level": "major",
+    "descriptionRu": "Персонаж находится в розыске у властей.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Wanted",
+    "descriptionEn": "Sought by authorities for a serious crime."
+  },
+  {
+    "id": "swade_core:hindrance_yellow_major",
+    "groupId": "swade_core:hindrance_yellow",
+    "nameRu": "Трусость",
+    "level": "major",
+    "descriptionRu": "−2 к проверкам страха и сопротивлению Запугиванию.",
+    "creationBudget": null,
+    "effects": [],
+    "nameEn": "Yellow",
+    "descriptionEn": "-2 to Fear checks and resisting Intimidation."
+  },
+  {
+    "id": "swade_core:hindrance_young_minor",
+    "groupId": "swade_core:hindrance_young",
+    "nameRu": "Юность",
+    "level": "minor",
+    "descriptionRu": "У персонажа 4 пункта характеристик, 10 пунктов навыков и одна дополнительная фишка за встречу.",
+    "creationBudget": {
+      "attributePoints": 4,
+      "skillPoints": 10,
+      "skillPointBonus": 0,
+      "skillPointBonusAttribute": null
+    },
+    "effects": [],
+    "nameEn": "Young",
+    "descriptionEn": "4 Attribute points, 10 Skill points, plus one extra Benny per session."
+  },
+  {
+    "id": "swade_core:hindrance_young_major",
+    "groupId": "swade_core:hindrance_young",
+    "nameRu": "Юность",
+    "level": "major",
+    "descriptionRu": "У персонажа 3 пункта характеристик, 10 пунктов навыков и две дополнительные фишки за встречу.",
+    "creationBudget": {
+      "attributePoints": 3,
+      "skillPoints": 10,
+      "skillPointBonus": 0,
+      "skillPointBonusAttribute": null
+    },
+    "effects": [],
+    "nameEn": "Young",
+    "descriptionEn": "3 Attribute points, 10 Skill points, plus two extra Bennies per session."
+  }
+]

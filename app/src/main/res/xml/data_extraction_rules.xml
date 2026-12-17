@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="characters/" />
+        <include domain="file" path="portraits/" />
+        <include domain="file" path="folders.json" />
+        <include domain="file" path="custom_modules/" />
+        <include domain="sharedpref" path="savage_builder_settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="characters/" />
+        <include domain="file" path="portraits/" />
+        <include domain="file" path="folders.json" />
+        <include domain="file" path="custom_modules/" />
+        <include domain="sharedpref" path="savage_builder_settings.xml" />
+    </device-transfer>
+</data-extraction-rules>

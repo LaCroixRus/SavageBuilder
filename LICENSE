@@ -1,0 +1,50 @@
+GNU AFFERO GENERAL PUBLIC LICENSE
+Version 3, 19 November 2007
+
+Copyright (C) 2026 Savage Builder Contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+The full canonical text of GNU Affero General Public License v3.0 is available
+from the Free Software Foundation at:
+https://www.gnu.org/licenses/agpl-3.0.txt
+
+--------------------------------------------------------------------------------
+SCOPE AND THIRD-PARTY INTELLECTUAL PROPERTY EXCEPTION
+--------------------------------------------------------------------------------
+
+1. Source Code Only:
+   The GNU Affero General Public License v3.0 (AGPLv3) applies EXCLUSIVELY to
+   the original software source code, tests, build scripts, and original
+   documentation written for Savage Builder.
+
+2. Exclusion of Savage Worlds Game Content & Graphics:
+   AGPLv3 does NOT apply to, cover, or relicense any Savage Worlds rules,
+   setting terminology, trait/edge/hindrance/power/gear names, game mechanics,
+   bundled SWADE catalog JSON data and translations derived from the system, or
+   official Pinnacle Entertainment Group logos, trademarks, and emblems
+   (including `img_sw_fan_product.png`).
+
+3. Pinnacle Entertainment Group Fan Product License:
+   This application references the Savage Worlds game system, available from
+   Pinnacle Entertainment Group at www.peginc.com. Savage Worlds and all
+   associated logos and trademarks are copyrights of Pinnacle Entertainment
+   Group. Used with permission. Pinnacle makes no representation or warranty as
+   to the quality, viability, or suitability for purpose of this product.
+
+4. Strictly Free / Non-Commercial Requirement:
+   All Savage Worlds references and Pinnacle Entertainment Group Fan Product
+   assets included in this repository are distributed strictly free of charge
+   ($0, non-commercial, no paywalls or monetization) in accordance with
+   Pinnacle Entertainment Group's Fan Product License. Any fork or
+   redistribution that includes Savage Worlds game references or the Savage
+   Worlds Fan Product emblem must continue to comply with Pinnacle's Fan
+   Product License terms.

@@ -1,0 +1,303 @@
+/*
+ * SWADE Core — Навыки (skills.json)
+ * Формат: JSONC (поддерживаются строчные // и блочные комментарии).
+ *
+ * Поля объекта SwadeSkillDef:
+ *   - id                    (string, обязат.) Уникальный ID (напр., "swade_core:skill_athletics")
+ *   - nameRu / nameEn       (string, обязат.) Название навыка (RU / EN)
+ *   - linkedAttribute       (string, обязат.) Связанная характеристика:
+ *       "swade_core:attr_agility" | "swade_core:attr_smarts" | "swade_core:attr_spirit" |
+ *       "swade_core:attr_strength" | "swade_core:attr_vigor"
+ *   - isCore                (bool)            true — базовый навык (старт с d4 бесплатно), false — обычный
+ *   - descriptionRu / En    (string, обязат.) Область применения навыка
+ */
+[
+  {
+    "id": "swade_core:skill_academics",
+    "nameRu": "Академические знания",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Гуманитарные науки, исследования, литература, история и общественные науки.",
+    "nameEn": "Academics",
+    "descriptionEn": "Liberal arts, research, literature, history, and social sciences."
+  },
+  {
+    "id": "swade_core:skill_athletics",
+    "nameRu": "Атлетика",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": true,
+    "descriptionRu": "Лазание, прыжки, плавание, удержание равновесия, метание.",
+    "nameEn": "Athletics",
+    "descriptionEn": "Climbing, jumping, swimming, balance, and throwing."
+  },
+  {
+    "id": "swade_core:skill_battle",
+    "nameRu": "Военное дело",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Стратегия, тактика и командование войсками в массовых сражениях.",
+    "nameEn": "Battle",
+    "descriptionEn": "Strategy, tactics, and commanding troops in mass battles."
+  },
+  {
+    "id": "swade_core:skill_boating",
+    "nameRu": "Судовождение",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": false,
+    "descriptionRu": "Управление лодками, кораблями и другими плавсредствами.",
+    "nameEn": "Boating",
+    "descriptionEn": "Operating boats, ships, and other watercraft."
+  },
+  {
+    "id": "swade_core:skill_common_knowledge",
+    "nameRu": "Осведомлённость",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": true,
+    "descriptionRu": "Общая осведомлённость о мире, его обычаях, географии и людях.",
+    "nameEn": "Common Knowledge",
+    "descriptionEn": "General awareness of the world, its customs, geography, and people."
+  },
+  {
+    "id": "swade_core:skill_driving",
+    "nameRu": "Вождение",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": false,
+    "descriptionRu": "Управление наземным транспортом: автомобилями, грузовиками, танками.",
+    "nameEn": "Driving",
+    "descriptionEn": "Operating ground vehicles: cars, trucks, and tanks."
+  },
+  {
+    "id": "swade_core:skill_electronics",
+    "nameRu": "Электроника",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Использование сложных электронных приборов, систем и сенсоров.",
+    "nameEn": "Electronics",
+    "descriptionEn": "Using complex electronic devices, systems, and sensors."
+  },
+  {
+    "id": "swade_core:skill_faith",
+    "nameRu": "Вера",
+    "linkedAttribute": "swade_core:attr_spirit",
+    "isCore": false,
+    "descriptionRu": "Взывание к божественной силе и сотворение чудес.",
+    "nameEn": "Faith",
+    "descriptionEn": "Calling upon divine power and performing miracles."
+  },
+  {
+    "id": "swade_core:skill_fighting",
+    "nameRu": "Драка",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": false,
+    "descriptionRu": "Ближний бой — с оружием или без.",
+    "nameEn": "Fighting",
+    "descriptionEn": "Close combat — armed or unarmed."
+  },
+  {
+    "id": "swade_core:skill_focus",
+    "nameRu": "Талант",
+    "linkedAttribute": "swade_core:attr_spirit",
+    "isCore": false,
+    "descriptionRu": "Концентрация внутренней силы для мистического дара «феномен».",
+    "nameEn": "Focus",
+    "descriptionEn": "Channeling inner willpower for the Arcane Background (Gifted)."
+  },
+  {
+    "id": "swade_core:skill_gambling",
+    "nameRu": "Азартные игры",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Знание и умение в азартных играх и ставках.",
+    "nameEn": "Gambling",
+    "descriptionEn": "Knowledge and skill in games of chance and wagering."
+  },
+  {
+    "id": "swade_core:skill_hacking",
+    "nameRu": "Хакерство",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Взлом защищённого программного обеспечения и компьютерных систем.",
+    "nameEn": "Hacking",
+    "descriptionEn": "Bypassing secure software and computer systems."
+  },
+  {
+    "id": "swade_core:skill_healing",
+    "nameRu": "Лечение",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Лечение ран, болезней и отравлений, медицинская экспертиза.",
+    "nameEn": "Healing",
+    "descriptionEn": "Treating wounds, diseases, and poisons; medical expertise."
+  },
+  {
+    "id": "swade_core:skill_intimidation",
+    "nameRu": "Запугивание",
+    "linkedAttribute": "swade_core:attr_spirit",
+    "isCore": false,
+    "descriptionRu": "Принуждение и воздействие на окружающих угрозами или присутствием.",
+    "nameEn": "Intimidation",
+    "descriptionEn": "Coercing and influencing others through threats or presence."
+  },
+  {
+    "id": "swade_core:skill_language",
+    "nameRu": "Язык",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Владение конкретным языком. Каждый язык — отдельный навык.",
+    "nameEn": "Language",
+    "descriptionEn": "Fluency in a specific language. Each language is a separate skill."
+  },
+  {
+    "id": "swade_core:skill_notice",
+    "nameRu": "Внимание",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": true,
+    "descriptionRu": "Общая наблюдательность и активное восприятие.",
+    "nameEn": "Notice",
+    "descriptionEn": "General awareness and active perception."
+  },
+  {
+    "id": "swade_core:skill_occult",
+    "nameRu": "Оккультизм",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Знания о монстрах, древних ритуалах и сверхъестественных явлениях.",
+    "nameEn": "Occult",
+    "descriptionEn": "Lore about monsters, ancient rituals, and supernatural phenomena."
+  },
+  {
+    "id": "swade_core:skill_performance",
+    "nameRu": "Выступление",
+    "linkedAttribute": "swade_core:attr_spirit",
+    "isCore": false,
+    "descriptionRu": "Пение, актёрская игра, игра на музыкальных инструментах или ораторство.",
+    "nameEn": "Performance",
+    "descriptionEn": "Singing, acting, playing musical instruments, or oratory."
+  },
+  {
+    "id": "swade_core:skill_persuasion",
+    "nameRu": "Убеждение",
+    "linkedAttribute": "swade_core:attr_spirit",
+    "isCore": true,
+    "descriptionRu": "Убеждение других через дипломатию, спор или обаяние.",
+    "nameEn": "Persuasion",
+    "descriptionEn": "Convincing others through diplomacy, debate, or charm."
+  },
+  {
+    "id": "swade_core:skill_piloting",
+    "nameRu": "Пилотирование",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": false,
+    "descriptionRu": "Управление летательными, космическими и воздухоплавательными аппаратами.",
+    "nameEn": "Piloting",
+    "descriptionEn": "Operating aircraft, spacecraft, and aerial vehicles."
+  },
+  {
+    "id": "swade_core:skill_psionics",
+    "nameRu": "Псионика",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Использование ментальных сил и телепатических способностей.",
+    "nameEn": "Psionics",
+    "descriptionEn": "Using mental powers and telepathic abilities."
+  },
+  {
+    "id": "swade_core:skill_repair",
+    "nameRu": "Ремонт",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Починка механических, электронных и технических устройств.",
+    "nameEn": "Repair",
+    "descriptionEn": "Fixing mechanical, electronic, and technical devices."
+  },
+  {
+    "id": "swade_core:skill_research",
+    "nameRu": "Поиск информации",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Поиск сведений в архивах, библиотеках, сетях и других источниках.",
+    "nameEn": "Research",
+    "descriptionEn": "Finding information in archives, libraries, networks, and other sources."
+  },
+  {
+    "id": "swade_core:skill_riding",
+    "nameRu": "Верховая езда",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": false,
+    "descriptionRu": "Езда на верховых и ездовых животных.",
+    "nameEn": "Riding",
+    "descriptionEn": "Riding mounts and draught animals."
+  },
+  {
+    "id": "swade_core:skill_science",
+    "nameRu": "Наука",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Физика, химия, биология, геология и другие естественные науки.",
+    "nameEn": "Science",
+    "descriptionEn": "Physics, chemistry, biology, geology, and other natural sciences."
+  },
+  {
+    "id": "swade_core:skill_shooting",
+    "nameRu": "Стрельба",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": false,
+    "descriptionRu": "Дальний бой из огнестрельного оружия, луков и тяжёлого вооружения.",
+    "nameEn": "Shooting",
+    "descriptionEn": "Ranged combat with firearms, bows, and heavy weapons."
+  },
+  {
+    "id": "swade_core:skill_spellcasting",
+    "nameRu": "Колдовство",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Сотворение заклинаний и мистических чар.",
+    "nameEn": "Spellcasting",
+    "descriptionEn": "Casting spells and arcane enchantments."
+  },
+  {
+    "id": "swade_core:skill_stealth",
+    "nameRu": "Скрытность",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": true,
+    "descriptionRu": "Умение прятаться, двигаться бесшумно и незаметно брать предметы.",
+    "nameEn": "Stealth",
+    "descriptionEn": "Hiding, moving silently, and sleight of hand."
+  },
+  {
+    "id": "swade_core:skill_survival",
+    "nameRu": "Выживание",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Поиск пищи, воды и укрытия; выслеживание в дикой природе.",
+    "nameEn": "Survival",
+    "descriptionEn": "Foraging for food, water, and shelter; tracking in the wilderness."
+  },
+  {
+    "id": "swade_core:skill_taunt",
+    "nameRu": "Насмешка",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Оскорбление и высмеивание соперника, чтобы вывести его из равновесия.",
+    "nameEn": "Taunt",
+    "descriptionEn": "Insulting and mocking a rival to rattle them."
+  },
+  {
+    "id": "swade_core:skill_thievery",
+    "nameRu": "Воровство",
+    "linkedAttribute": "swade_core:attr_agility",
+    "isCore": false,
+    "descriptionRu": "Взлом замков, ловкость рук, обезвреживание ловушек, карманные кражи.",
+    "nameEn": "Thievery",
+    "descriptionEn": "Lockpicking, sleight of hand, disarming traps, and pickpocketing."
+  },
+  {
+    "id": "swade_core:skill_weird_science",
+    "nameRu": "Безумная наука",
+    "linkedAttribute": "swade_core:attr_smarts",
+    "isCore": false,
+    "descriptionRu": "Создание и использование странных изобретений и гаджетов.",
+    "nameEn": "Weird Science",
+    "descriptionEn": "Creating and using strange inventions and gadgets."
+  }
+]

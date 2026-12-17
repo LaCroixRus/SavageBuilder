@@ -1,0 +1,1177 @@
+/*
+ * SWADE Core — Доспехи и щиты (gear_armor.json)
+ * Формат: JSONC (поддерживаются строчные // и блочные комментарии).
+ *
+ * Поля объекта SwadeGearDef:
+ *   - id                    (string, обязат.) Уникальный ID
+ *   - nameRu / nameEn       (string, обязат.) Название доспеха или щита
+ *   - category              (string, обязат.) "armor" | "shield"
+ *   - cost / weightKg       (int / double)    Цена и вес
+ *   - effects               (StatEffect[])    Бонус брони ("derived:armor") или защиты ("derived:parry")
+ *   - coverageRu / En       (string | null)   Зоны защиты ("Торс, руки", "Голова", "Всё тело")
+ *   - minStr                (string | null)   Минимальная Сила для ношения без штрафов
+ *   - groupRu / groupEn     (string)          Эпоха / материал
+ */
+[
+  {
+    "id": "swade_core:gear_cloth_jacket",
+    "nameRu": "Стёганая / лёгкая куртка",
+    "category": "armor",
+    "cost": 20,
+    "weightKg": 2.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "descriptionRu": "Плотная ткань, стёганка или мягкая кожа.",
+    "groupRu": "Средневековье: ткань",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Торс, руки",
+    "nameEn": "Cloth / Padded Jacket",
+    "descriptionEn": "Heavy cloth, gambeson, or soft leather.",
+    "groupEn": "Medieval: Cloth",
+    "coverageEn": "Torso, arms"
+  },
+  {
+    "id": "swade_core:gear_cloth_robes",
+    "nameRu": "Роба / Ряса",
+    "category": "armor",
+    "cost": 30,
+    "weightKg": 4.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "descriptionRu": "Длинное плотное одеяние или поддоспешник.",
+    "groupRu": "Средневековье: ткань",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Торс, руки, ноги",
+    "nameEn": "Cloth Robes",
+    "descriptionEn": "Long heavy tunic or padded surcoat.",
+    "groupEn": "Medieval: Cloth",
+    "coverageEn": "Torso, arms, legs"
+  },
+  {
+    "id": "swade_core:gear_cloth_leggings",
+    "nameRu": "Лёгкие поножи (ткань)",
+    "category": "armor",
+    "cost": 20,
+    "weightKg": 2.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "descriptionRu": "Штаны из толстой ткани или мягкой кожи.",
+    "groupRu": "Средневековье: ткань",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Ноги",
+    "nameEn": "Cloth Leggings",
+    "descriptionEn": "Trousers of thick cloth or soft leather.",
+    "groupEn": "Medieval: Cloth",
+    "coverageEn": "Legs"
+  },
+  {
+    "id": "swade_core:gear_cloth_cap",
+    "nameRu": "Шапка / Мягкий капюшон",
+    "category": "armor",
+    "cost": 5,
+    "weightKg": 0.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "descriptionRu": "Подшлемник или толстый капюшон.",
+    "groupRu": "Средневековье: ткань",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Голова",
+    "nameEn": "Cloth Cap / Hood",
+    "descriptionEn": "Arming cap or thick hood.",
+    "groupEn": "Medieval: Cloth",
+    "coverageEn": "Head"
+  },
+  {
+    "id": "swade_core:gear_leather_armor",
+    "nameRu": "Кожаный доспех (куртка)",
+    "category": "armor",
+    "cost": 80,
+    "weightKg": 4.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "Вываренная или толстая дублёная кожа.",
+    "groupRu": "Средневековье: кожа",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": "Торс, руки",
+    "nameEn": "Leather Jacket",
+    "descriptionEn": "Boiled or thick cured leather.",
+    "groupEn": "Medieval: Leather",
+    "coverageEn": "Torso, arms"
+  },
+  {
+    "id": "swade_core:gear_leather_leggings",
+    "nameRu": "Кожаные поножи",
+    "category": "armor",
+    "cost": 40,
+    "weightKg": 3.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "Защита ног из толстой кожи.",
+    "groupRu": "Средневековье: кожа",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": "Ноги",
+    "nameEn": "Leather Leggings",
+    "descriptionEn": "Heavy leather leg protection.",
+    "groupEn": "Medieval: Leather",
+    "coverageEn": "Legs"
+  },
+  {
+    "id": "swade_core:gear_leather_helm",
+    "nameRu": "Кожаный шлем",
+    "category": "armor",
+    "cost": 20,
+    "weightKg": 0.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "Укреплённый кожаный шлем.",
+    "groupRu": "Средневековье: кожа",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": "Голова",
+    "nameEn": "Leather Helm",
+    "descriptionEn": "Reinforced leather cap.",
+    "groupEn": "Medieval: Leather",
+    "coverageEn": "Head"
+  },
+  {
+    "id": "swade_core:gear_chain_mail",
+    "nameRu": "Кольчуга (рубаха)",
+    "category": "armor",
+    "cost": 300,
+    "weightKg": 12.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Плетёное металлическое полотно (кольчуга или чешуя).",
+    "groupRu": "Средневековье: кольчуга",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d8",
+    "coverageRu": "Торс, руки",
+    "nameEn": "Chain Mail Shirt",
+    "descriptionEn": "Interlinked metal rings (mail or scale).",
+    "groupEn": "Medieval: Chain",
+    "coverageEn": "Torso, arms"
+  },
+  {
+    "id": "swade_core:gear_chain_leggings",
+    "nameRu": "Кольчужные поножи",
+    "category": "armor",
+    "cost": 150,
+    "weightKg": 5.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Кольчужные чулки-шоссы.",
+    "groupRu": "Средневековье: кольчуга",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d8",
+    "coverageRu": "Ноги",
+    "nameEn": "Chain Leggings",
+    "descriptionEn": "Mail chausses.",
+    "groupEn": "Medieval: Chain",
+    "coverageEn": "Legs"
+  },
+  {
+    "id": "swade_core:gear_chain_coif",
+    "nameRu": "Кольчужный капюшон / Шлем",
+    "category": "armor",
+    "cost": 25,
+    "weightKg": 2.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Кольчужный койф или простой железный шлем.",
+    "groupRu": "Средневековье: кольчуга",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d8",
+    "coverageRu": "Голова",
+    "nameEn": "Chain Hood / Steel Pot",
+    "descriptionEn": "Mail coif or simple iron helm.",
+    "groupEn": "Medieval: Chain",
+    "coverageEn": "Head"
+  },
+  {
+    "id": "swade_core:gear_bronze_corselet",
+    "nameRu": "Бронзовая кираса",
+    "category": "armor",
+    "cost": 80,
+    "weightKg": 6.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Литая античная кираса.",
+    "groupRu": "Средневековье: бронза",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d8",
+    "coverageRu": "Торс",
+    "nameEn": "Bronze Corselet",
+    "descriptionEn": "Cast bronze breastplate.",
+    "groupEn": "Medieval: Bronze",
+    "coverageEn": "Torso"
+  },
+  {
+    "id": "swade_core:gear_bronze_vambraces",
+    "nameRu": "Бронзовые наручи",
+    "category": "armor",
+    "cost": 40,
+    "weightKg": 2.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Бронзовая защита предплечий.",
+    "groupRu": "Средневековье: бронза",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d8",
+    "coverageRu": "Руки",
+    "nameEn": "Bronze Vambraces",
+    "descriptionEn": "Bronze forearm guards.",
+    "groupEn": "Medieval: Bronze",
+    "coverageEn": "Arms"
+  },
+  {
+    "id": "swade_core:gear_bronze_greaves",
+    "nameRu": "Бронзовые поножи",
+    "category": "armor",
+    "cost": 50,
+    "weightKg": 3.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Бронзовые наголенники.",
+    "groupRu": "Средневековье: бронза",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d8",
+    "coverageRu": "Ноги",
+    "nameEn": "Bronze Greaves",
+    "descriptionEn": "Bronze shin guards.",
+    "groupEn": "Medieval: Bronze",
+    "coverageEn": "Legs"
+  },
+  {
+    "id": "swade_core:gear_bronze_helm",
+    "nameRu": "Бронзовый шлем",
+    "category": "armor",
+    "cost": 25,
+    "weightKg": 3.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Открытый бронзовый шлем.",
+    "groupRu": "Средневековье: бронза",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d8",
+    "coverageRu": "Голова",
+    "nameEn": "Bronze Helm",
+    "descriptionEn": "Open-faced bronze helmet.",
+    "groupEn": "Medieval: Bronze",
+    "coverageEn": "Head"
+  },
+  {
+    "id": "swade_core:gear_bronze_barding",
+    "nameRu": "Бронзовая попона (конь)",
+    "category": "armor",
+    "cost": 1500,
+    "weightKg": 25.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Броня для боевого скакуна.",
+    "groupRu": "Средневековье: бронза",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d10",
+    "coverageRu": "Конь",
+    "nameEn": "Bronze Barding (Horse)",
+    "descriptionEn": "Armor for a warhorse.",
+    "groupEn": "Medieval: Bronze",
+    "coverageEn": "Horse"
+  },
+  {
+    "id": "swade_core:gear_plate_corselet",
+    "nameRu": "Латная кираса",
+    "category": "armor",
+    "cost": 500,
+    "weightKg": 15.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "Кованый стальной нагрудник и спина.",
+    "groupRu": "Средневековье: латы",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d10",
+    "coverageRu": "Торс",
+    "nameEn": "Plate Corselet",
+    "descriptionEn": "Forged steel breastplate and backplate.",
+    "groupEn": "Medieval: Plate",
+    "coverageEn": "Torso"
+  },
+  {
+    "id": "swade_core:gear_plate_vambraces",
+    "nameRu": "Латные наручи",
+    "category": "armor",
+    "cost": 200,
+    "weightKg": 5.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "Шарнирная стальная защита рук.",
+    "groupRu": "Средневековье: латы",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d10",
+    "coverageRu": "Руки",
+    "nameEn": "Plate Vambraces",
+    "descriptionEn": "Articulated steel arm protection.",
+    "groupEn": "Medieval: Plate",
+    "coverageEn": "Arms"
+  },
+  {
+    "id": "swade_core:gear_plate_greaves",
+    "nameRu": "Латные поножи",
+    "category": "armor",
+    "cost": 200,
+    "weightKg": 5.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "Стальная защита ног.",
+    "groupRu": "Средневековье: латы",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d10",
+    "coverageRu": "Ноги",
+    "nameEn": "Plate Greaves",
+    "descriptionEn": "Steel leg armor.",
+    "groupEn": "Medieval: Plate",
+    "coverageEn": "Legs"
+  },
+  {
+    "id": "swade_core:gear_heavy_helm",
+    "nameRu": "Тяжёлый шлем (открытый)",
+    "category": "armor",
+    "cost": 100,
+    "weightKg": 2.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "Стальной бацинет, барбют или салад.",
+    "groupRu": "Средневековье: латы",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d10",
+    "coverageRu": "Голова",
+    "nameEn": "Heavy Helm (Open)",
+    "descriptionEn": "Steel bascinet, barbute, or sallet.",
+    "groupEn": "Medieval: Plate",
+    "coverageEn": "Head"
+  },
+  {
+    "id": "swade_core:gear_heavy_helm_enclosed",
+    "nameRu": "Тяжёлый шлем (закрытый)",
+    "category": "armor",
+    "cost": 200,
+    "weightKg": 4.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "−1 к Вниманию из-за узкого смотрового прореза, защищает от ударов в лицо.",
+    "groupRu": "Средневековье: латы",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d10",
+    "coverageRu": "Голова (полностью)",
+    "nameEn": "Heavy Helm (Enclosed)",
+    "descriptionEn": "-1 Notice due to narrow visor slit; protects face.",
+    "groupEn": "Medieval: Plate",
+    "coverageEn": "Head (full)"
+  },
+  {
+    "id": "swade_core:gear_plate_barding",
+    "nameRu": "Латная попона (конь)",
+    "category": "armor",
+    "cost": 1500,
+    "weightKg": 25.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "Полный стальной конский доспех.",
+    "groupRu": "Средневековье: латы",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d10",
+    "coverageRu": "Конь",
+    "nameEn": "Plate Barding (Horse)",
+    "descriptionEn": "Full steel horse armor.",
+    "groupEn": "Medieval: Plate",
+    "coverageEn": "Horse"
+  },
+  {
+    "id": "swade_core:gear_winter_coat",
+    "nameRu": "Кожанка / Зимнее пальто",
+    "category": "armor",
+    "cost": 100,
+    "weightKg": 2.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "descriptionRu": "Толстая байкерская кожа или зимняя парка.",
+    "groupRu": "Современность",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Торс, руки",
+    "nameEn": "Leather / Winter Coat",
+    "descriptionEn": "Thick biker leather or winter parka.",
+    "groupEn": "Modern",
+    "coverageEn": "Torso, arms"
+  },
+  {
+    "id": "swade_core:gear_leather_chaps",
+    "nameRu": "Кожаные моточапсы",
+    "category": "armor",
+    "cost": 70,
+    "weightKg": 2.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "descriptionRu": "Защита ног для мотоциклистов.",
+    "groupRu": "Современность",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Ноги",
+    "nameEn": "Leather Chaps",
+    "descriptionEn": "Protective legwear for riders.",
+    "groupEn": "Modern",
+    "coverageEn": "Legs"
+  },
+  {
+    "id": "swade_core:gear_kevlar_riding_jacket",
+    "nameRu": "Кевларовая мотокуртка",
+    "category": "armor",
+    "cost": 350,
+    "weightKg": 4.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "Усиленная кевларовыми вставками мотокуртка.",
+    "groupRu": "Современность",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Торс, руки",
+    "nameEn": "Kevlar Riding Jacket",
+    "descriptionEn": "Kevlar-reinforced motorcycle jacket.",
+    "groupEn": "Modern",
+    "coverageEn": "Torso, arms"
+  },
+  {
+    "id": "swade_core:gear_kevlar_riding_jeans",
+    "nameRu": "Кевларовые мотоджинсы",
+    "category": "armor",
+    "cost": 175,
+    "weightKg": 2.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "Плотные джинсы с кевларовой подкладкой.",
+    "groupRu": "Современность",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Ноги",
+    "nameEn": "Kevlar Riding Jeans",
+    "descriptionEn": "Heavy denim lined with Kevlar.",
+    "groupEn": "Modern",
+    "coverageEn": "Legs"
+  },
+  {
+    "id": "swade_core:gear_bike_helmet",
+    "nameRu": "Велосипедный шлем",
+    "category": "armor",
+    "cost": 50,
+    "weightKg": 0.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "Защищает от ударов по голове (50% покрытия).",
+    "groupRu": "Современность",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Голова (макушка)",
+    "nameEn": "Bike Helmet",
+    "descriptionEn": "Protects against head impacts (50% coverage).",
+    "groupEn": "Modern",
+    "coverageEn": "Head (crown)"
+  },
+  {
+    "id": "swade_core:gear_motorcycle_helmet",
+    "nameRu": "Мотоциклетный шлем",
+    "category": "armor",
+    "cost": 100,
+    "weightKg": 1.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "Шлем-интеграл с визором.",
+    "groupRu": "Современность",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Голова",
+    "nameEn": "Motorcycle Helmet",
+    "descriptionEn": "Full-face helmet with visor.",
+    "groupEn": "Modern",
+    "coverageEn": "Head"
+  },
+  {
+    "id": "swade_core:gear_flak_jacket",
+    "nameRu": "Противоосколочный жилет",
+    "category": "armor",
+    "cost": 200,
+    "weightKg": 3.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "Броня +2*. Снижает урон от пуль на 4.",
+    "groupRu": "Современность: баллистика",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Торс",
+    "nameEn": "Flak Jacket",
+    "descriptionEn": "Armor +2*. Reduces bullet damage by 4.",
+    "groupEn": "Modern: Ballistic",
+    "coverageEn": "Torso"
+  },
+  {
+    "id": "swade_core:gear_kevlar_vest",
+    "nameRu": "Кевларовый бронежилет",
+    "category": "armor",
+    "cost": 300,
+    "weightKg": 1.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "Броня +2*. Скрытое ношение под одеждой. −4 к урону от пуль.",
+    "groupRu": "Современность: баллистика",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Торс",
+    "nameEn": "Kevlar Vest",
+    "descriptionEn": "Armor +2*. Concealable under clothing. -4 bullet damage.",
+    "groupEn": "Modern: Ballistic",
+    "coverageEn": "Torso"
+  },
+  {
+    "id": "swade_core:gear_kevlar_ceramic",
+    "nameRu": "Бронежилет с керамикой",
+    "category": "armor",
+    "cost": 500,
+    "weightKg": 4.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "Броня +4*. −4 к урону от пуль.",
+    "groupRu": "Современность: баллистика",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": "Торс",
+    "nameEn": "Kevlar Vest w/ Ceramic Inserts",
+    "descriptionEn": "Armor +4*. -4 bullet damage.",
+    "groupEn": "Modern: Ballistic",
+    "coverageEn": "Torso"
+  },
+  {
+    "id": "swade_core:gear_kevlar_helmet",
+    "nameRu": "Кевларовая каска",
+    "category": "armor",
+    "cost": 100,
+    "weightKg": 1.5,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "Броня +4*. −4 к урону от пуль.",
+    "groupRu": "Современность: баллистика",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Голова",
+    "nameEn": "Kevlar Helmet",
+    "descriptionEn": "Armor +4*. -4 bullet damage.",
+    "groupEn": "Modern: Ballistic",
+    "coverageEn": "Head"
+  },
+  {
+    "id": "swade_core:gear_bombproof_suit",
+    "nameRu": "Костюм сапёра",
+    "category": "armor",
+    "cost": 25000,
+    "weightKg": 40.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 10.0
+      }
+    ],
+    "descriptionRu": "Броня +10*. −4 к урону пуль, Шаг −2, навыки от Ловкости ограничены d6.",
+    "groupRu": "Современность: баллистика",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d12",
+    "coverageRu": "Всё тело",
+    "nameEn": "Bomb-Proof Suit",
+    "descriptionEn": "Armor +10*. -4 bullet damage, Pace -2, Agility skills capped at d6.",
+    "groupEn": "Modern: Ballistic",
+    "coverageEn": "Full body"
+  },
+  {
+    "id": "swade_core:gear_futuristic_armor",
+    "nameRu": "Бронекостюм будущего",
+    "category": "armor",
+    "cost": 200,
+    "weightKg": 2.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 4.0
+      }
+    ],
+    "descriptionRu": "Броня +4*. Лёгкий композит, −4 к урону от пуль.",
+    "groupRu": "Будущее",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": "Торс, руки, ноги",
+    "nameEn": "Body Armor (Futuristic)",
+    "descriptionEn": "Armor +4*. Light composite, -4 bullet damage.",
+    "groupEn": "Futuristic",
+    "coverageEn": "Torso, arms, legs"
+  },
+  {
+    "id": "swade_core:gear_infantry_battle_suit",
+    "nameRu": "Пехотный боевой костюм",
+    "category": "armor",
+    "cost": 800,
+    "weightKg": 6.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 6.0
+      }
+    ],
+    "descriptionRu": "Броня +6*. Герметичная боевая броня.",
+    "groupRu": "Будущее",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": "Торс, руки, ноги",
+    "nameEn": "Infantry Battle Suit",
+    "descriptionEn": "Armor +6*. Sealed combat armor.",
+    "groupEn": "Futuristic",
+    "coverageEn": "Torso, arms, legs"
+  },
+  {
+    "id": "swade_core:gear_battle_helmet",
+    "nameRu": "Боевой шлем будущего",
+    "category": "armor",
+    "cost": 100,
+    "weightKg": 1.0,
+    "effects": [
+      {
+        "key": "derived:armor",
+        "operator": "add",
+        "value": 6.0
+      }
+    ],
+    "descriptionRu": "Броня +6*. Шлем с HUD и системой связи.",
+    "groupRu": "Будущее",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": "Голова",
+    "nameEn": "Battle Helmet",
+    "descriptionEn": "Armor +6*. HUD and integrated comms.",
+    "groupEn": "Futuristic",
+    "coverageEn": "Head"
+  },
+  {
+    "id": "swade_core:gear_buckler",
+    "nameRu": "Малый щит (Баклер)",
+    "category": "shield",
+    "handedness": "one_handed",
+    "cost": 50,
+    "weightKg": 2.0,
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "descriptionRu": "+1 к Защите. Удар щитом: Сил+d4.",
+    "groupRu": "Средневековье",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": null,
+    "nameEn": "Small Shield (Buckler)",
+    "descriptionEn": "+1 Parry. Shield bash: Str+d4.",
+    "groupEn": "Medieval"
+  },
+  {
+    "id": "swade_core:gear_medium_shield",
+    "nameRu": "Средний щит",
+    "category": "shield",
+    "handedness": "one_handed",
+    "cost": 100,
+    "weightKg": 4.0,
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "+2 к Защите, Укрытие −2 от дальних атак.",
+    "groupRu": "Средневековье",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": null,
+    "nameEn": "Medium Shield",
+    "descriptionEn": "+2 Parry, Cover -2 vs ranged attacks.",
+    "groupEn": "Medieval"
+  },
+  {
+    "id": "swade_core:gear_large_shield",
+    "nameRu": "Большой щит (Башенный)",
+    "category": "shield",
+    "handedness": "one_handed",
+    "cost": 200,
+    "weightKg": 6.0,
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "+3 к Защите, Укрытие −4 от дальних атак.",
+    "groupRu": "Средневековье",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d8",
+    "coverageRu": null,
+    "nameEn": "Large Shield (Tower)",
+    "descriptionEn": "+3 Parry, Cover -4 vs ranged attacks.",
+    "groupEn": "Medieval"
+  },
+  {
+    "id": "swade_core:gear_riot_shield",
+    "nameRu": "Полицейский щит",
+    "category": "shield",
+    "handedness": "one_handed",
+    "cost": 80,
+    "weightKg": 2.5,
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "+3 к Защите, Укрытие −4 от дальних атак.",
+    "groupRu": "Современность",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": null,
+    "nameEn": "Riot Shield",
+    "descriptionEn": "+3 Parry, Cover -4 vs ranged attacks.",
+    "groupEn": "Modern"
+  },
+  {
+    "id": "swade_core:gear_ballistic_shield",
+    "nameRu": "Баллистический щит",
+    "category": "shield",
+    "handedness": "one_handed",
+    "cost": 250,
+    "weightKg": 4.5,
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "+3 к Защите, Укрытие −4, Броня 6 против пуль.",
+    "groupRu": "Современность",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": null,
+    "nameEn": "Ballistic Shield",
+    "descriptionEn": "+3 Parry, Cover -4, Armor 6 vs bullets.",
+    "groupEn": "Modern"
+  },
+  {
+    "id": "swade_core:gear_poly_shield_small",
+    "nameRu": "Полимерный щит малый",
+    "category": "shield",
+    "handedness": "one_handed",
+    "cost": 200,
+    "weightKg": 1.0,
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "descriptionRu": "+1 к Защите. Лёгкий композитный щит.",
+    "groupRu": "Будущее",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": null,
+    "nameEn": "Polymer Shield, Small",
+    "descriptionEn": "+1 Parry. Lightweight composite shield.",
+    "groupEn": "Futuristic"
+  },
+  {
+    "id": "swade_core:gear_poly_shield_medium",
+    "nameRu": "Полимерный щит средний",
+    "category": "shield",
+    "handedness": "one_handed",
+    "cost": 300,
+    "weightKg": 2.0,
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "descriptionRu": "+2 к Защите, Укрытие −2 от дальних атак.",
+    "groupRu": "Будущее",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d4",
+    "coverageRu": null,
+    "nameEn": "Polymer Shield, Medium",
+    "descriptionEn": "+2 Parry, Cover -2 vs ranged attacks.",
+    "groupEn": "Futuristic"
+  },
+  {
+    "id": "swade_core:gear_poly_shield_large",
+    "nameRu": "Полимерный щит большой",
+    "category": "shield",
+    "handedness": "one_handed",
+    "cost": 500,
+    "weightKg": 3.0,
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 3.0
+      }
+    ],
+    "descriptionRu": "+3 к Защите, Укрытие −4 от дальних атак.",
+    "groupRu": "Будущее",
+    "damageRu": null,
+    "rangeRu": null,
+    "ap": null,
+    "rof": null,
+    "shots": null,
+    "minStr": "d6",
+    "coverageRu": null,
+    "nameEn": "Polymer Shield, Large",
+    "descriptionEn": "+3 Parry, Cover -4 vs ranged attacks.",
+    "groupEn": "Futuristic"
+  }
+]

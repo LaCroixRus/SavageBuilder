@@ -1,0 +1,694 @@
+package com.example.data
+
+import android.content.Context
+import com.example.model.CharacterFolder
+import com.example.model.FolderAccentColor
+import com.example.model.FolderIconOption
+import com.example.model.FolderTreeHelper
+import com.example.model.MAX_FOLDER_DEPTH
+import com.example.model.SwadeCharacter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+
+class CharacterRepository(
+    private val storageDir: File,
+    private val shareCacheDir: File,
+    private val portraitsDir: File = File(storageDir.parentFile ?: storageDir, "portraits"),
+    private val foldersFile: File = File(storageDir.parentFile ?: storageDir, "folders.json"),
+    private val appContext: Context? = null,
+    eagerLoadSync: Boolean = true
+) {
+    private val portraitStorage = PortraitStorage(portraitsDir)
+    private val mutex = Mutex()
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pendingFlushesLock = Any()
+    private val pendingFlushJobs = HashMap<String, Job>()
+
+    @Volatile
+    private var loaded: Boolean = eagerLoadSync
+    private val _isLoaded = MutableStateFlow(eagerLoadSync)
+    val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
+
+    private val foldersFlow = MutableStateFlow(
+        if (eagerLoadSync) loadAllFoldersSorted() else emptyList()
+    )
+    private val charactersFlow = MutableStateFlow(
+        if (eagerLoadSync) loadAllSorted(foldersFlow.value) else emptyList()
+    )
+
+    init {
+        if (!eagerLoadSync) {
+            repoScope.launch {
+                ensureLoaded()
+            }
+        }
+    }
+
+    suspend fun ensureLoaded() {
+        if (loaded) return
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                ensureLoadedLocked()
+            }
+        }
+    }
+
+    private suspend fun ensureLoadedLocked() {
+        if (loaded) return
+        appContext?.let { com.example.model.SwadeCatalog.initAsync(it) }
+        refreshLocked()
+        loaded = true
+        _isLoaded.value = true
+    }
+
+    fun flushCharacterAsync(character: SwadeCharacter) {
+        if (character.id.isBlank()) return
+        synchronized(pendingFlushesLock) {
+            val previous = pendingFlushJobs[character.id]
+            val job = repoScope.launch {
+                previous?.join()
+                updateCharacter(character)
+            }
+            pendingFlushJobs[character.id] = job
+            job.invokeOnCompletion {
+                synchronized(pendingFlushesLock) {
+                    if (pendingFlushJobs[character.id] === job) {
+                        pendingFlushJobs.remove(character.id)
+                    }
+                }
+            }
+        }
+    }
+
+    fun observeCharacters(): Flow<List<SwadeCharacter>> = charactersFlow.asStateFlow()
+
+    fun observeFolders(): Flow<List<CharacterFolder>> = foldersFlow.asStateFlow()
+
+    suspend fun getCharacter(characterId: String): Result<SwadeCharacter?> = withContext(Dispatchers.IO) {
+        val pendingFlush = synchronized(pendingFlushesLock) { pendingFlushJobs[characterId] }
+        pendingFlush?.join()
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                val file = fileForId(characterId)
+                if (!file.exists()) return@runCatching null
+                val validFolderIds = foldersFlow.value.mapTo(HashSet()) { it.id }
+                loadCharacterFromFile(file, characterId, validFolderIds)
+            }
+        }
+    }
+
+    suspend fun createCharacter(character: SwadeCharacter): Result<String> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                ensureDirectories()
+                val newId = UUID.randomUUID().toString()
+                val now = System.currentTimeMillis()
+                val validFolderIds = foldersFlow.value.mapTo(HashSet()) { it.id }
+                val targetFolderId = character.folderId?.takeIf { it in validFolderIds }
+                val (croppedPath, fullPath) = when {
+                    !character.portraitCroppedBase64.isNullOrBlank() || !character.portraitFullBase64.isNullOrBlank() ->
+                        portraitStorage.savePortraitsFromBase64(
+                            characterId = newId,
+                            croppedBase64 = character.portraitCroppedBase64,
+                            fullBase64 = character.portraitFullBase64
+                        )
+                    !character.portraitCroppedPath.isNullOrBlank() || !character.portraitFullPath.isNullOrBlank() ->
+                        portraitStorage.copyPortraits(
+                            sourceCroppedPath = character.portraitCroppedPath,
+                            sourceFullPath = character.portraitFullPath,
+                            targetCharacterId = newId
+                        )
+                    else -> null to null
+                }
+                val sanitized = sanitizeForSave(
+                    character = character.copy(
+                        id = newId,
+                        folderId = targetFolderId,
+                        portraitCroppedPath = croppedPath,
+                        portraitFullPath = fullPath,
+                        portraitCroppedBase64 = null,
+                        portraitFullBase64 = null,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+                writeAtomic(fileForId(newId), CharacterJsonSerializer.toJson(sanitized, includePortraitBase64 = false))
+                refreshLocked()
+                newId
+            }
+        }
+    }
+
+    suspend fun updateCharacter(character: SwadeCharacter): Result<Unit> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                require(character.id.isNotBlank()) {
+                    LocalizationCatalog.tr("model_repo_err_missing_char_id", "Character ID is missing", "Идентификатор персонажа не задан")
+                }
+                ensureDirectories()
+                val now = System.currentTimeMillis()
+                val validFolderIds = foldersFlow.value.mapTo(HashSet()) { it.id }
+                val targetFolderId = character.folderId?.takeIf { it in validFolderIds }
+                val (croppedPath, fullPath) = if (
+                    !character.portraitCroppedBase64.isNullOrBlank() || !character.portraitFullBase64.isNullOrBlank()
+                ) {
+                    portraitStorage.savePortraitsFromBase64(
+                        characterId = character.id,
+                        croppedBase64 = character.portraitCroppedBase64,
+                        fullBase64 = character.portraitFullBase64
+                    )
+                } else {
+                    portraitStorage.resolveExistingFile(character.portraitCroppedPath)?.absolutePath to
+                        portraitStorage.resolveExistingFile(character.portraitFullPath)?.absolutePath
+                }
+                val sanitized = sanitizeForSave(
+                    character = character.copy(
+                        folderId = targetFolderId,
+                        portraitCroppedPath = croppedPath,
+                        portraitFullPath = fullPath,
+                        portraitCroppedBase64 = null,
+                        portraitFullBase64 = null,
+                        createdAt = character.createdAt ?: now,
+                        updatedAt = now
+                    )
+                )
+                writeAtomic(
+                    fileForId(sanitized.id),
+                    CharacterJsonSerializer.toJson(sanitized, includePortraitBase64 = false)
+                )
+                refreshLocked()
+            }
+        }
+    }
+
+    suspend fun moveCharacterToFolder(
+        characterId: String,
+        targetFolderId: String?
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                require(characterId.isNotBlank()) {
+                    LocalizationCatalog.tr("model_repo_err_missing_char_id", "Character ID is missing", "Идентификатор персонажа не задан")
+                }
+                val validFolderIds = foldersFlow.value.mapTo(HashSet()) { it.id }
+                if (targetFolderId != null) {
+                    require(targetFolderId in validFolderIds) {
+                        LocalizationCatalog.tr("model_repo_err_target_folder_missing", "Target folder not found", "Целевая папка не найдена")
+                    }
+                }
+                val file = fileForId(characterId)
+                if (!file.exists()) {
+                    error(LocalizationCatalog.tr("model_repo_err_char_file_missing", "Local character file not found", "Локальный файл персонажа не найден"))
+                }
+                val existing = loadCharacterFromFile(file, characterId, validFolderIds)
+                val updated = existing.copy(
+                    folderId = targetFolderId,
+                    updatedAt = System.currentTimeMillis()
+                )
+                writeAtomic(file, CharacterJsonSerializer.toJson(updated, includePortraitBase64 = false))
+                refreshLocked()
+            }
+        }
+    }
+
+    suspend fun createFolder(
+        name: String,
+        parentId: String? = null,
+        colorKey: String = FolderAccentColor.GOLD.key,
+        iconKey: String = FolderIconOption.FOLDER.key
+    ): Result<CharacterFolder> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                val cleanName = name.trim().take(40)
+                require(cleanName.isNotEmpty()) {
+                    LocalizationCatalog.tr("model_repo_err_empty_folder_name", "Enter a folder name", "Введите название папки")
+                }
+                val currentFolders = loadAllFoldersSorted()
+                val byId = currentFolders.associateBy { it.id }
+                val cleanParent = parentId?.trim()?.takeIf { it.isNotEmpty() }
+                if (cleanParent != null) {
+                    require(cleanParent in byId) {
+                        LocalizationCatalog.tr("model_repo_err_parent_folder_missing", "Parent folder not found", "Родительская папка не найдена")
+                    }
+                    val parentDepth = FolderTreeHelper.depthOf(cleanParent, byId)
+                    require(parentDepth + 1 <= MAX_FOLDER_DEPTH) {
+                        LocalizationCatalog.tr(
+                            key = "model_repo_err_folder_max_depth",
+                            defaultEn = "Maximum folder nesting depth (%1\$d levels) reached",
+                            legacyRu = "Достигнута максимальная глубина вложенности папок (%1\$d уровней)",
+                            args = arrayOf(MAX_FOLDER_DEPTH)
+                        )
+                    }
+                }
+                ensureDirectories()
+                val now = System.currentTimeMillis()
+                val created = CharacterFolder(
+                    id = UUID.randomUUID().toString(),
+                    name = cleanName,
+                    parentId = cleanParent,
+                    colorKey = FolderAccentColor.fromKey(colorKey).key,
+                    iconKey = FolderIconOption.fromKey(iconKey).key,
+                    createdAt = now,
+                    updatedAt = now
+                )
+                val updatedList = FolderTreeHelper.sanitizeTree(currentFolders + created)
+                saveFoldersLocked(updatedList)
+                refreshLocked()
+                updatedList.first { it.id == created.id }
+            }
+        }
+    }
+
+    suspend fun updateFolder(
+        folderId: String,
+        name: String,
+        parentId: String? = null,
+        colorKey: String,
+        iconKey: String
+    ): Result<CharacterFolder> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                val cleanName = name.trim().take(40)
+                require(cleanName.isNotEmpty()) {
+                    LocalizationCatalog.tr("model_repo_err_empty_folder_name", "Enter a folder name", "Введите название папки")
+                }
+                val currentFolders = loadAllFoldersSorted()
+                val existing = currentFolders.firstOrNull { it.id == folderId }
+                    ?: error(LocalizationCatalog.tr("model_repo_err_folder_not_found", "Folder not found", "Папка не найдена"))
+                val cleanParent = parentId?.trim()?.takeIf { it.isNotEmpty() }
+                require(FolderTreeHelper.canSetParent(folderId, cleanParent, currentFolders)) {
+                    LocalizationCatalog.tr(
+                        key = "model_repo_err_folder_move_depth",
+                        defaultEn = "Cannot move folder here (max depth %1\$d levels or invalid parent)",
+                        legacyRu = "Нельзя переместить папку сюда (максимальная глубина — %1\$d уровней)",
+                        args = arrayOf(MAX_FOLDER_DEPTH)
+                    )
+                }
+                val now = System.currentTimeMillis()
+                val updated = existing.copy(
+                    name = cleanName,
+                    parentId = cleanParent,
+                    colorKey = FolderAccentColor.fromKey(colorKey).key,
+                    iconKey = FolderIconOption.fromKey(iconKey).key,
+                    updatedAt = now
+                )
+                val updatedList = FolderTreeHelper.sanitizeTree(
+                    currentFolders.map { if (it.id == folderId) updated else it }
+                )
+                saveFoldersLocked(updatedList)
+                refreshLocked()
+                updatedList.first { it.id == folderId }
+            }
+        }
+    }
+
+    suspend fun deleteFolderMovingContents(
+        folderId: String,
+        targetFolderId: String?
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                val currentFolders = loadAllFoldersSorted()
+                val byId = currentFolders.associateBy { it.id }
+                require(folderId in byId) {
+                    LocalizationCatalog.tr("model_repo_err_folder_not_found", "Folder not found", "Папка не найдена")
+                }
+                val childrenByParent = currentFolders.groupBy { it.parentId }
+                val subtreeIds = FolderTreeHelper.descendantIds(folderId, childrenByParent)
+                val cleanTarget = targetFolderId?.trim()?.takeIf { it.isNotEmpty() }
+                if (cleanTarget != null) {
+                    require(cleanTarget in byId && cleanTarget !in subtreeIds) {
+                        LocalizationCatalog.tr("model_repo_err_invalid_target_folder", "Invalid target folder", "Некорректная целевая папка")
+                    }
+                }
+
+                // Re-parent direct children of folderId to cleanTarget; drop any subfolder nodes
+                // that would exceed MAX_FOLDER_DEPTH under cleanTarget and move their heroes to cleanTarget.
+                val targetDepth = FolderTreeHelper.depthOf(cleanTarget, byId)
+                val remappedFolders = ArrayList<CharacterFolder>()
+                val droppedSubfolderIds = HashSet<String>()
+                val now = System.currentTimeMillis()
+
+                // First mark depths of nodes inside subtree excluding folderId itself
+                val survivingSubtreeMap = HashMap<String, CharacterFolder>()
+                fun processChildSubtree(node: CharacterFolder, newParentId: String?, newDepth: Int) {
+                    if (newDepth <= MAX_FOLDER_DEPTH) {
+                        survivingSubtreeMap[node.id] = node.copy(
+                            parentId = newParentId,
+                            updatedAt = if (node.parentId != newParentId) now else node.updatedAt
+                        )
+                        childrenByParent[node.id].orEmpty().forEach { grandChild ->
+                            processChildSubtree(grandChild, node.id, newDepth + 1)
+                        }
+                    } else {
+                        droppedSubfolderIds.add(node.id)
+                        childrenByParent[node.id].orEmpty().forEach { grandChild ->
+                            processChildSubtree(grandChild, newParentId, newDepth)
+                        }
+                    }
+                }
+                childrenByParent[folderId].orEmpty().forEach { child ->
+                    processChildSubtree(child, cleanTarget, targetDepth + 1)
+                }
+
+                for (folder in currentFolders) {
+                    when {
+                        folder.id == folderId -> Unit // deleted
+                        folder.id in droppedSubfolderIds -> Unit // flattened into cleanTarget
+                        folder.id in survivingSubtreeMap -> remappedFolders.add(survivingSubtreeMap.getValue(folder.id))
+                        else -> remappedFolders.add(folder)
+                    }
+                }
+
+                val foldersToReassignCharsFrom = droppedSubfolderIds + folderId
+                val validRemainingIds = remappedFolders.mapTo(HashSet()) { it.id }
+                val currentChars = loadAllSorted(currentFolders)
+                for (ch in currentChars) {
+                    if (ch.folderId in foldersToReassignCharsFrom) {
+                        val updatedChar = ch.copy(
+                            folderId = cleanTarget?.takeIf { it in validRemainingIds },
+                            updatedAt = now
+                        )
+                        writeAtomic(
+                            fileForId(ch.id),
+                            CharacterJsonSerializer.toJson(updatedChar, includePortraitBase64 = false)
+                        )
+                    }
+                }
+
+                saveFoldersLocked(FolderTreeHelper.sanitizeTree(remappedFolders))
+                refreshLocked()
+            }
+        }
+    }
+
+    suspend fun deleteFolderWithCharacters(folderId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                val currentFolders = loadAllFoldersSorted()
+                val byId = currentFolders.associateBy { it.id }
+                require(folderId in byId) {
+                    LocalizationCatalog.tr("model_repo_err_folder_not_found", "Folder not found", "Папка не найдена")
+                }
+                val childrenByParent = currentFolders.groupBy { it.parentId }
+                val idsToDelete = FolderTreeHelper.descendantIds(folderId, childrenByParent)
+
+                val currentChars = loadAllSorted(currentFolders)
+                for (ch in currentChars) {
+                    if (ch.folderId in idsToDelete) {
+                        val file = fileForId(ch.id)
+                        if (file.exists()) {
+                            file.delete()
+                        }
+                        portraitStorage.deletePortraits(ch.id)
+                    }
+                }
+
+                val remainingFolders = currentFolders.filter { it.id !in idsToDelete }
+                saveFoldersLocked(remainingFolders)
+                refreshLocked()
+            }
+        }
+    }
+
+    suspend fun savePortraitBytes(
+        characterId: String,
+        croppedJpeg: ByteArray,
+        fullJpeg: ByteArray
+    ): Result<Pair<String, String>> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                require(characterId.isNotBlank()) {
+                    LocalizationCatalog.tr("model_repo_err_missing_char_id", "Character ID is missing", "Идентификатор персонажа не задан")
+                }
+                portraitStorage.savePortraits(characterId, croppedJpeg, fullJpeg)
+            }
+        }
+    }
+
+    suspend fun deletePortraitFiles(characterId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                portraitStorage.deletePortraits(characterId)
+            }
+        }
+    }
+
+    suspend fun deleteCharacter(characterId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                require(characterId.isNotBlank()) {
+                    LocalizationCatalog.tr("model_repo_err_missing_char_id", "Character ID is missing", "Идентификатор персонажа не задан")
+                }
+                val file = fileForId(characterId)
+                if (file.exists() && !file.delete()) {
+                    error(LocalizationCatalog.tr("model_repo_err_delete_char_failed", "Could not delete character file", "Не удалось удалить файл персонажа"))
+                }
+                portraitStorage.deletePortraits(characterId)
+                refreshLocked()
+            }
+        }
+    }
+
+    suspend fun importFromJson(
+        rawJson: String,
+        targetFolderId: String? = null
+    ): Result<SwadeCharacter> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                ensureLoadedLocked()
+                val parsed = CharacterJsonSerializer.fromJson(rawJson).getOrThrow()
+                ensureDirectories()
+                val newId = UUID.randomUUID().toString()
+                val now = System.currentTimeMillis()
+                val validFolderIds = foldersFlow.value.mapTo(HashSet()) { it.id }
+                val resolvedFolderId = targetFolderId?.takeIf { it in validFolderIds }
+                val (croppedPath, fullPath) = portraitStorage.savePortraitsFromBase64(
+                    characterId = newId,
+                    croppedBase64 = parsed.portraitCroppedBase64,
+                    fullBase64 = parsed.portraitFullBase64
+                )
+                val imported = sanitizeForSave(
+                    parsed.copy(
+                        id = newId,
+                        folderId = resolvedFolderId,
+                        portraitCroppedPath = croppedPath,
+                        portraitFullPath = fullPath,
+                        portraitCroppedBase64 = null,
+                        portraitFullBase64 = null,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+                writeAtomic(
+                    fileForId(newId),
+                    CharacterJsonSerializer.toJson(imported, includePortraitBase64 = false)
+                )
+                refreshLocked()
+                imported
+            }
+        }
+    }
+
+    fun exportToJson(character: SwadeCharacter): String {
+        return CharacterJsonSerializer.toJson(buildPortableCharacter(character), includePortraitBase64 = true)
+    }
+
+    suspend fun prepareShareFile(character: SwadeCharacter): Result<File> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                if (!shareCacheDir.exists()) shareCacheDir.mkdirs()
+                shareCacheDir.listFiles()
+                    ?.filter { it.isFile && it.name.endsWith(".json") }
+                    ?.forEach { it.delete() }
+                val fileName = CharacterJsonSerializer.suggestedFileName(character)
+                val target = File(shareCacheDir, fileName)
+                val json = CharacterJsonSerializer.toJson(
+                    buildPortableCharacter(character),
+                    includePortraitBase64 = true
+                )
+                writeAtomic(target, json)
+                target
+            }
+        }
+    }
+
+    private fun buildPortableCharacter(character: SwadeCharacter): SwadeCharacter {
+        val sanitized = sanitizeForSave(character)
+        val croppedB64 = sanitized.portraitCroppedBase64?.takeIf { it.isNotBlank() }
+            ?: portraitStorage.readPortraitAsBase64(sanitized.portraitCroppedPath)
+        val fullB64 = sanitized.portraitFullBase64?.takeIf { it.isNotBlank() }
+            ?: portraitStorage.readPortraitAsBase64(sanitized.portraitFullPath)
+        return sanitized.copy(
+            folderId = null,
+            portraitCroppedPath = null,
+            portraitFullPath = null,
+            portraitCroppedBase64 = croppedB64,
+            portraitFullBase64 = fullB64
+        )
+    }
+
+    private fun loadCharacterFromFile(
+        file: File,
+        characterId: String,
+        validFolderIds: Set<String>
+    ): SwadeCharacter {
+        val parsed = CharacterJsonSerializer.fromJson(
+            rawJson = file.readText(Charsets.UTF_8),
+            preserveUnresolvedCatalogIds = true
+        )
+            .getOrThrow()
+            .let { loaded ->
+                loaded.copy(
+                    id = characterId,
+                    folderId = loaded.folderId?.takeIf { it in validFolderIds }
+                )
+            }
+        val hasLegacyBase64 = !parsed.portraitCroppedBase64.isNullOrBlank() ||
+            !parsed.portraitFullBase64.isNullOrBlank()
+        return if (hasLegacyBase64) {
+            val (migratedCropped, migratedFull) = portraitStorage.savePortraitsFromBase64(
+                characterId = characterId,
+                croppedBase64 = parsed.portraitCroppedBase64,
+                fullBase64 = parsed.portraitFullBase64
+            )
+            val resolvedCropped = migratedCropped
+                ?: portraitStorage.resolveExistingFile(parsed.portraitCroppedPath)?.absolutePath
+            val resolvedFull = migratedFull
+                ?: portraitStorage.resolveExistingFile(parsed.portraitFullPath)?.absolutePath
+            val migrated = parsed.copy(
+                portraitCroppedPath = resolvedCropped,
+                portraitFullPath = resolvedFull,
+                portraitCroppedBase64 = null,
+                portraitFullBase64 = null
+            )
+            runCatching {
+                writeAtomic(file, CharacterJsonSerializer.toJson(migrated, includePortraitBase64 = false))
+            }
+            migrated
+        } else {
+            parsed.copy(
+                portraitCroppedPath = portraitStorage.resolveExistingFile(parsed.portraitCroppedPath)?.absolutePath,
+                portraitFullPath = portraitStorage.resolveExistingFile(parsed.portraitFullPath)?.absolutePath
+            )
+        }
+    }
+
+    private fun ensureDirectories() {
+        if (!storageDir.exists()) {
+            storageDir.mkdirs()
+        }
+        if (!portraitsDir.exists()) {
+            portraitsDir.mkdirs()
+        }
+    }
+
+    private fun fileForId(characterId: String): File {
+        val safeId = characterId.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        return File(storageDir, "$safeId.json")
+    }
+
+    private fun sanitizeForSave(character: SwadeCharacter): SwadeCharacter {
+        val defaultName = LocalizationCatalog.tr("model_char_default_new_hero", "New Hero", "Новый герой")
+        return character.copy(
+            name = character.name.trim().ifEmpty { defaultName }.take(60),
+            concept = character.concept.trim().take(80),
+            background = character.background.trim().take(1000),
+            halfElfHeritage = character.halfElfHeritage.takeIf { it == "human" || it == "elven" } ?: "human",
+            wounds = character.wounds.coerceIn(0L, 5L),
+            fatigue = character.fatigue.coerceIn(0L, 3L),
+            bennies = character.bennies.coerceIn(0L, 10L),
+            powerPointsUsed = character.powerPointsUsed.coerceIn(-999L, 999L),
+            notes = character.notes.take(1000),
+            rollHistory = character.rollHistory.take(com.example.model.RollHistoryEntry.MAX_HISTORY_SIZE)
+        )
+    }
+
+    private fun writeAtomic(target: File, content: String) {
+        val parent = target.parentFile
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs()
+        }
+        val tmp = File(parent, "${target.name}.tmp")
+        tmp.writeText(content, Charsets.UTF_8)
+        if (!tmp.renameTo(target)) {
+            target.writeText(content, Charsets.UTF_8)
+            tmp.delete()
+        }
+    }
+
+    private fun loadAllFoldersSorted(): List<CharacterFolder> {
+        if (!foldersFile.exists()) return emptyList()
+        val parsed = runCatching {
+            FolderJsonSerializer.fromJson(foldersFile.readText(Charsets.UTF_8)).getOrThrow()
+        }.getOrDefault(emptyList())
+        return parsed.sortedWith(compareBy<CharacterFolder> { it.name.lowercase() }.thenBy { it.createdAt })
+    }
+
+    private fun saveFoldersLocked(folders: List<CharacterFolder>) {
+        writeAtomic(foldersFile, FolderJsonSerializer.toJson(folders))
+    }
+
+    private fun loadAllSorted(folders: List<CharacterFolder> = loadAllFoldersSorted()): List<SwadeCharacter> {
+        if (!storageDir.exists()) return emptyList()
+        val validFolderIds = folders.mapTo(HashSet()) { it.id }
+        val files = storageDir.listFiles { _, name -> name.endsWith(".json") } ?: return emptyList()
+        return files.mapNotNull { file ->
+            val id = file.nameWithoutExtension
+            runCatching { loadCharacterFromFile(file, id, validFolderIds) }.getOrNull()
+        }.sortedByDescending { it.updatedAt ?: it.createdAt ?: 0L }
+    }
+
+    private fun refreshLocked() {
+        val folders = loadAllFoldersSorted()
+        foldersFlow.value = folders
+        charactersFlow.value = loadAllSorted(folders)
+    }
+
+    companion object {
+        @Volatile
+        private var instance: CharacterRepository? = null
+
+        fun getInstance(context: Context): CharacterRepository {
+            return instance ?: synchronized(this) {
+                instance ?: run {
+                    val appContext = context.applicationContext
+                    com.example.model.SwadeCatalog.prepareAsyncInitialization(appContext)
+                    val charsDir = File(appContext.filesDir, "characters")
+                    val shareDir = File(appContext.cacheDir, "shared_characters")
+                    val portraitsDir = File(appContext.filesDir, "portraits")
+                    val foldersFile = File(appContext.filesDir, "folders.json")
+                    CharacterRepository(
+                        storageDir = charsDir,
+                        shareCacheDir = shareDir,
+                        portraitsDir = portraitsDir,
+                        foldersFile = foldersFile,
+                        appContext = appContext,
+                        eagerLoadSync = false
+                    ).also { instance = it }
+                }
+            }
+        }
+    }
+}

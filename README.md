@@ -1,33 +1,88 @@
-# SavageBuilder
+<p align="center">
+  <img src="app/src/main/res/drawable/img_sw_fan_product.png" alt="Savage Worlds Fan Product" width="220" />
+</p>
 
+<h1 align="center">Savage Builder</h1>
 
-Offline app for creating and managing Savage Worlds Adventure Edition (SWADE) characters/
+<p align="center">
+  <strong>Open Beta — v1.0.0-beta.1</strong>
+</p>
 
-Офф-лайн приложение для создания и ведения персонажей Savage Worlds Adventure Edition (SWADE).
+<p align="center">
+  Unofficial fan-made Android character builder and interactive character sheet for <strong>Savage Worlds Adventure Edition (SWADE)</strong>, built with Kotlin and Jetpack Compose (Material 3).
+</p>
 
-============================================================================
+<p align="center">
+  <a href="../../releases"><img src="https://img.shields.io/badge/Download-Open%20Beta%20APK%20(v1.0.0--beta.1)-D4AF37?style=for-the-badge&logo=android&logoColor=171411" alt="Download Open Beta APK" /></a>
+</p>
 
+---
 
-License & Legal Notice
+## Fan Product Disclaimer / Уведомление фанатского продукта
 
-Source Code
+> **EN:** This application references the Savage Worlds game system, available from Pinnacle Entertainment Group at [www.peginc.com](https://www.peginc.com). Savage Worlds and all associated logos and trademarks are copyrights of Pinnacle Entertainment Group. Used with permission. Pinnacle makes no representation or warranty as to the quality, viability, or suitability for purpose of this product.
+>
+> **RU:** Это неофициальное фанатское приложение использует игровую систему Savage Worlds («Дневник авантюриста»), доступную от компании Pinnacle Entertainment Group на сайте [www.peginc.com](https://www.peginc.com). Savage Worlds и все связанные логотипы и товарные знаки являются объектами авторского права Pinnacle Entertainment Group и используются с разрешения. Продукт распространяется полностью бесплатно (некоммерчески). Pinnacle не даёт никаких гарантий относительно качества, работоспособности или пригодности данного продукта для каких-либо целей.
 
-The source code of this application is licensed under the GNU Affero General Public License v3.0 (AGPLv3). See the LICENSE file for details. This license applies strictly to the original software code and does not grant any rights to the Savage Worlds game system, mechanics, terminology, or trademarks.
+---
 
-Savage Worlds Fan License
+## Download APK (Open Beta `1.0.0-beta.1`)
 
-This application references the Savage Worlds game system, available from Pinnacle Entertainment Group at www.peginc.com. Savage Worlds and all associated logos and trademarks are copyrights of Pinnacle Entertainment Group. Used with permission. Pinnacle makes no representation or warranty as to the quality, viability, or suitability for purpose of this product.
-This is an unofficial fan-created tool distributed completely free of charge under the Savage Worlds Fan License. No commercial use or monetization is permitted.
+Pre-built Android APKs are published automatically via **GitHub Releases** whenever a version tag (such as `v1.0.0-beta.1`) is pushed:
 
-Лицензия и правовая информация
+1. Open the [**Releases**](../../releases) page of this repository.
+2. Download the latest `savage-builder-*.apk` asset onto your Android device (`Android 7.0` / API 24 or newer).
+3. Allow installation from unknown sources if prompted by Android, then install and launch **Savage Builder**.
 
-Исходный код
+> **Open Beta Notice:** Version `1.0.0-beta.1 (Open Beta)` is an active public beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
 
-Исходный код этого приложения распространяется под лицензией GNU Affero General Public License v3.0 (AGPLv3). Подробности смотрите в файле LICENSE. Данная лицензия распространяется исключительно на программный код и не передаёт никаких прав на игровую систему Savage Worlds, её механику, терминологию или товарные знаки.
+---
 
-Фанатская лицензия Savage Worlds (Fan License)
+## Features
 
-Это приложение использует игровую систему Savage Worlds, доступную от Pinnacle Entertainment Group на сайте www.peginc.com. Savage Worlds и все связанные логотипы и товарные знаки являются авторской собственностью Pinnacle Entertainment Group. Используется с разрешения. Pinnacle не даёт никаких гарантий относительно качества, жизнеспособности или пригодности данного продукта для каких-либо целей.
-Это неофициальное фанатское приложение распространяется абсолютно бесплатно в соответствии с условиями Savage Worlds Fan License. Любое коммерческое использование или монетизация строго запрещены.
+- **Step-by-Step Character Builder**: Ancestry, Attributes, Hindrances (including point allocation and conflict checks), Skills, Edges, Gear, and Summary Preview.
+- **Interactive Character Sheet**: Derived stats (Pace, Parry, Toughness, Armor, Power Points, Bennies), Wounds/Fatigue/Status trackers, Advancement progression ribbon & rollback, and persistent player notes.
+- **Combat & Inventory**: Two-hand loadout management, weapon range bands, raise damage, ammo & magazine reloading, worn vs. backpack containers, and custom item/weapon modification.
+- **Powers & Grimoire**: Arcane Backgrounds, custom traditions, Power Point management, and combat/utility power casting.
+- **Dice Roller & History**: Exploding dice, Wild Die, critical failures, optional fullscreen Art Deco overlay, and per-character roll history.
+- **Folders, Portraits & JSON Portability**: Multi-level hero folders, portrait cropping/storage, and full character JSON import/export/share.
+- **Custom Rule & Localization Modules**: Import JSON/JSONC content packages, built-in Race & Gear constructors, and pluggable UI/catalog localization (English default + built-in Russian module + template export).
 
-============================================================================
+---
+
+## Tech Stack
+
+- **Language**: Kotlin
+- **UI**: Jetpack Compose + Material Design 3 + Navigation Compose
+- **Architecture**: MVVM + Coordinators + Local JSON file repositories
+- **Testing**: JUnit 4, Kotlin Coroutines Test, Robolectric, Compose UI Test
+
+---
+
+## Build, Test & Release CI
+
+No external API keys or backend accounts are required — Savage Builder runs 100% locally on device.
+
+```bash
+# Run all unit and Robolectric tests
+./gradlew :app:testDebugUnitTest
+
+# Build a debug APK (output: app/build/outputs/apk/debug/app-debug.apk)
+./gradlew :app:assembleDebug
+
+# Run Android Lint
+./gradlew :app:lintDebug
+```
+
+### Automated GitHub Actions Releases
+
+- Every push and pull request runs `:app:testDebugUnitTest` and builds a debug APK artifact.
+- Pushing a `v*` tag (e.g. `git tag v1.0.0-beta.1 && git push origin v1.0.0-beta.1`) automatically creates a **GitHub Release** and attaches the compiled APK.
+- If `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` repository secrets are configured, the workflow signs a release APK; otherwise it attaches an Open Beta debug-signed APK automatically.
+
+---
+
+## Licensing & Scope (`LICENSE`)
+
+- **Application Source Code**: Licensed under **GNU Affero General Public License v3.0 (AGPLv3)** — `Copyright 2026 Savage Builder Contributors`.
+- **Savage Worlds Rules, Terminology, Mechanics & Graphics**: **NOT** covered by AGPLv3. All system references, catalog data/translations, and the official *Savage Worlds Fan* emblem remain the property of **Pinnacle Entertainment Group** (`www.peginc.com`) and are distributed strictly free of charge ($0, non-commercial) under the Pinnacle Fan Product License. See [`LICENSE`](LICENSE) for full boundary terms.

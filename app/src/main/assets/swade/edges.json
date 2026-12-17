@@ -1,0 +1,3496 @@
+/*
+ * SWADE Core — Черты (edges.json)
+ * Формат: JSONC (поддерживаются строчные // и блочные комментарии).
+ *
+ * Поля объекта SwadeEdgeDef:
+ *   - id                    (string, обязат.) Уникальный ID (напр., "swade_core:edge_alertness")
+ *   - nameRu / nameEn       (string, обязат.) Название черты (RU / EN)
+ *   - category              (string, обязат.) Категория:
+ *       "background" | "combat" | "leadership" | "power" |
+ *       "professional" | "social" | "weird" | "legendary"
+ *   - requirements          (EdgeReq[])       Массив требований:
+ *       { "type": "rank", "minRank": "novice"|"seasoned"|"veteran"|"heroic"|"legendary" }
+ *       { "type": "wild_card" }
+ *       { "type": "attr", "attr": "swade_core:attr_*", "minDie": 6|8|10|12 }
+ *       { "type": "skill", "skillId": "...", "minDie": 4|6|8|10|12 }
+ *       { "type": "edge", "edgeId": "..." } | { "type": "hindrance", "hindranceId": "..." }
+ *       { "type": "or", "children": [ ... ] }
+ *   - effects               (StatEffect[])    Модификаторы: "derived:pace", "derived:parry",
+ *                                             "derived:toughness", "skill:<skillId>"
+ *   - reqSummaryRu / En     (string, обязат.) Читаемая сводка требований
+ *   - descriptionRu / En    (string, обязат.) Описание эффекта черты
+ *   - arcaneTradition       (object | null)   (опц. для новых мистических даров):
+ *       { "skillId": "...", "startingPowers": 3, "startingPp": 10, "nameRu": "...", "nameEn": "..." }
+ *   - conflictsWithIds      (string[])        (опц.) ID несовместимых изъянов или черт
+ */
+[
+  {
+    "id": "swade_core:edge_alertness",
+    "nameRu": "Бдительность",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_notice",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "+2 на проверки внимания.",
+    "nameEn": "Alertness",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "+2 to Notice rolls."
+  },
+  {
+    "id": "swade_core:edge_ambidextrous",
+    "nameRu": "Амбидекстр",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Игнорирует штраф −2, когда проходит проверки параметров, действуя непривычной рукой.",
+    "nameEn": "Ambidextrous",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "Ignores the -2 penalty when making Trait rolls with the off-hand."
+  },
+  {
+    "id": "swade_core:edge_arcane_background_gifted",
+    "nameRu": "Мистический дар (Феномен)",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "Даёт мистический дар «Феномен»: навык Талант (характер), 1 начальная сила, 15 пунктов силы.",
+    "nameEn": "Arcane Background (Gifted)",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "Grants Gifted Arcane Background: Focus (Spirit) skill, 1 starting power, 15 Power Points."
+  },
+  {
+    "id": "swade_core:edge_arcane_background_magic",
+    "nameRu": "Мистический дар (Магия)",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "Даёт мистический дар «Магия»: навык Колдовство (смекалка), 3 начальные силы, 10 пунктов силы.",
+    "nameEn": "Arcane Background (Magic)",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "Grants Magic Arcane Background: Spellcasting (Smarts) skill, 3 starting powers, 10 Power Points."
+  },
+  {
+    "id": "swade_core:edge_arcane_background_miracles",
+    "nameRu": "Мистический дар (Чудеса)",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "Даёт мистический дар «Чудеса»: навык Вера (характер), 3 начальные силы, 10 пунктов силы.",
+    "nameEn": "Arcane Background (Miracles)",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "Grants Miracles Arcane Background: Faith (Spirit) skill, 3 starting powers, 10 Power Points."
+  },
+  {
+    "id": "swade_core:edge_arcane_background_psionics",
+    "nameRu": "Мистический дар (Псионика)",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "Даёт мистический дар «Псионика»: навык Псионика (смекалка), 2 начальные силы, 10 пунктов силы.",
+    "nameEn": "Arcane Background (Psionics)",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "Grants Psionics Arcane Background: Psionics (Smarts) skill, 2 starting powers, 10 Power Points."
+  },
+  {
+    "id": "swade_core:edge_arcane_background_weird_science",
+    "nameRu": "Мистический дар (Безумная наука)",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "Даёт мистический дар «Безумная наука»: навык Безумная наука (смекалка), 2 начальные силы, 15 пунктов силы, черта «Артефактор» бесплатно.",
+    "nameEn": "Arcane Background (Weird Science)",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "Grants Weird Science Arcane Background: Weird Science (Smarts) skill, 2 starting powers, 15 Power Points, Artificer Edge free."
+  },
+  {
+    "id": "swade_core:edge_arcane_resistance",
+    "nameRu": "Устойчивость к сверхъестественному",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "−2 на все вражеские проверки сверхъестественных навыков, направленные на персонажа; урон от магии снижается на 2.",
+    "nameEn": "Arcane Resistance",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "-2 to enemy arcane skill rolls targeting the hero; reduces magic damage by 2."
+  },
+  {
+    "id": "swade_core:edge_improved_arcane_resistance",
+    "nameRu": "Устойчивость к сверхъестественному+",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_arcane_resistance"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, «Устойчивость к сверхъестественному»",
+    "descriptionRu": "−4 на все проверки сверхъестественных навыков, направленные на персонажа; урон от магии снижается на 4.",
+    "nameEn": "Improved Arcane Resistance",
+    "reqSummaryEn": "Novice, Arcane Resistance",
+    "descriptionEn": "-4 to enemy arcane skill rolls targeting the hero; reduces magic damage by 4."
+  },
+  {
+    "id": "swade_core:edge_aristocrat",
+    "nameRu": "Аристократ",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": 2.0
+      },
+      {
+        "key": "skill:swade_core:skill_common_knowledge",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "+2 на проверки осведомлённости и социальных связей в высших кругах.",
+    "nameEn": "Aristocrat",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "+2 to Common Knowledge and Networking rolls in high society."
+  },
+  {
+    "id": "swade_core:edge_attractive",
+    "nameRu": "Привлекательность",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 6
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_performance",
+        "operator": "add",
+        "value": 1.0
+      },
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Выносливость d6+",
+    "descriptionRu": "+1 на проверки выступления и убеждения.",
+    "nameEn": "Attractive",
+    "reqSummaryEn": "Novice, Vigor d6+",
+    "descriptionEn": "+1 to Performance and Persuasion rolls."
+  },
+  {
+    "id": "swade_core:edge_very_attractive",
+    "nameRu": "Привлекательность+",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_attractive"
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_performance",
+        "operator": "add",
+        "value": 1.0
+      },
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, «Привлекательность»",
+    "descriptionRu": "+2 на проверки выступления и убеждения.",
+    "nameEn": "Very Attractive",
+    "reqSummaryEn": "Novice, Attractive",
+    "descriptionEn": "+2 to Performance and Persuasion rolls."
+  },
+  {
+    "id": "swade_core:edge_berserk",
+    "nameRu": "Берсерк",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "В ярости: только яростные удары в ближнем бою, Сила +1 ступень, Стойкость +2, игнорирует 1 уровень штрафа за ранения; при критическом провале в драке попадает по случайной цели. Каждые 5 раундов получает уровень усталости. Приступ можно остановить проверкой Смекалки со штрафом −2.",
+    "nameEn": "Berserk",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "In rage: Wild Attacks only in melee, Strength +1 die type, +2 Toughness, ignores 1 wound penalty; Crit Fail hits random target. Gains 1 Fatigue every 5 rounds. Smarts -2 to end early."
+  },
+  {
+    "id": "swade_core:edge_brave",
+    "nameRu": "Смелость",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d6+",
+    "descriptionRu": "+2 на проверки сопротивления страху, −2 на броски по таблице ужаса.",
+    "nameEn": "Brave",
+    "reqSummaryEn": "Novice, Spirit d6+",
+    "descriptionEn": "+2 to Fear checks and -2 on Fear Table rolls."
+  },
+  {
+    "id": "swade_core:edge_brawny",
+    "nameRu": "Бугай",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_strength",
+        "minDie": 6
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 6
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:toughness",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Сила d6+, Выносливость d6+",
+    "descriptionRu": "Размер и Стойкость +1. Сила считается на ступень выше при расчёте нагрузки и минимальной силы для оружия, доспехов и снаряжения.",
+    "nameEn": "Brawny",
+    "reqSummaryEn": "Novice, Strength d6+, Vigor d6+",
+    "descriptionEn": "Size and Toughness +1. Treat Strength as one die type higher for encumbrance and Min Str."
+  },
+  {
+    "id": "swade_core:edge_brute",
+    "nameRu": "Силач",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_strength",
+        "minDie": 6
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Сила d6+, Выносливость d6+",
+    "descriptionRu": "Атлетика считается связанной с Силой, а не с Ловкостью, в том числе при сопротивлении уловкам. Дистанция метания: +1 ближняя, +2 средняя, +4 дальняя.",
+    "nameEn": "Brute",
+    "reqSummaryEn": "Novice, Strength d6+, Vigor d6+",
+    "descriptionEn": "Link Athletics to Strength instead of Agility, including resisting Tests. Throwing range +1/+2/+4."
+  },
+  {
+    "id": "swade_core:edge_charismatic",
+    "nameRu": "Обаяние",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "Бесплатный переброс проверок убеждения.",
+    "nameEn": "Charismatic",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "Free reroll on Persuasion rolls."
+  },
+  {
+    "id": "swade_core:edge_elan",
+    "nameRu": "Упорство",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "+2 к результату проверки параметра, переброшенной за фишку.",
+    "nameEn": "Elan",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "+2 when spending a Benny to reroll a Trait roll."
+  },
+  {
+    "id": "swade_core:edge_fame",
+    "nameRu": "Слава",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "+1 на проверки убеждения, если персонажа узнали (осведомлённость); двойная оплата за выступление.",
+    "nameEn": "Fame",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "+1 to Persuasion when recognized (Common Knowledge); double pay for Performance."
+  },
+  {
+    "id": "swade_core:edge_famous",
+    "nameRu": "Слава+",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_fame"
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Закалённый, «Слава»",
+    "descriptionRu": "+2 на проверки убеждения, если персонажа узнали; пятикратная и выше оплата за выступление.",
+    "nameEn": "Famous",
+    "reqSummaryEn": "Seasoned, Fame",
+    "descriptionEn": "+2 to Persuasion when recognized; five times normal pay or more for Performance."
+  },
+  {
+    "id": "swade_core:edge_fast_healer",
+    "nameRu": "Как на собаке",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Выносливость d8+",
+    "descriptionRu": "+2 на проверки выносливости при естественном выздоровлении; проверки раз в 3 дня.",
+    "nameEn": "Fast Healer",
+    "reqSummaryEn": "Novice, Vigor d8+",
+    "descriptionEn": "+2 Vigor to natural healing; checks made every 3 days."
+  },
+  {
+    "id": "swade_core:edge_fleet_footed",
+    "nameRu": "Быстроногость",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 6
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:pace",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Ловкость d6+",
+    "descriptionRu": "Шаг +2, бег увеличивается на 1 ступень.",
+    "nameEn": "Fleet-Footed",
+    "reqSummaryEn": "Novice, Agility d6+",
+    "descriptionEn": "Pace +2; running die increases one step."
+  },
+  {
+    "id": "swade_core:edge_linguist",
+    "nameRu": "Полиглот",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Смекалка d6+",
+    "descriptionRu": "Навык d6 в количестве языков, равном половине значения Смекалки.",
+    "nameEn": "Linguist",
+    "reqSummaryEn": "Novice, Smarts d6+",
+    "descriptionEn": "Starts with d6 in a number of languages equal to half Smarts die."
+  },
+  {
+    "id": "swade_core:edge_luck",
+    "nameRu": "Везение",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "+1 фишка в начале каждой встречи.",
+    "nameEn": "Luck",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "+1 Benny at the start of each game session."
+  },
+  {
+    "id": "swade_core:edge_great_luck",
+    "nameRu": "Везение+",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_luck"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, «Везение»",
+    "descriptionRu": "+2 фишки в начале каждой встречи.",
+    "nameEn": "Great Luck",
+    "reqSummaryEn": "Novice, Luck",
+    "descriptionEn": "+2 Bennies at the start of each game session."
+  },
+  {
+    "id": "swade_core:edge_quick",
+    "nameRu": "Стремительность",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Герой может перетягивать карты действия, если получил пятёрку или ниже.",
+    "nameEn": "Quick",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "May discard and redraw Action Cards of 5 or lower."
+  },
+  {
+    "id": "swade_core:edge_rich",
+    "nameRu": "Богатство",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:money",
+        "operator": "multiply",
+        "value": 3.0
+      }
+    ],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "Тройной стартовый капитал и ежегодный доход в $150 тысяч.",
+    "nameEn": "Rich",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "Triple starting funds and $150k annual salary."
+  },
+  {
+    "id": "swade_core:edge_filthy_rich",
+    "nameRu": "Богатство+",
+    "category": "background",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_rich"
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:money",
+        "operator": "multiply",
+        "value": 5.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, «Богатство»",
+    "descriptionRu": "Пятикратный стартовый капитал и ежегодный доход в $500 тысяч.",
+    "nameEn": "Filthy Rich",
+    "reqSummaryEn": "Novice, Rich",
+    "descriptionEn": "Five times starting funds and $500k annual salary."
+  },
+  {
+    "id": "swade_core:edge_block",
+    "nameRu": "Блок",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 8
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Закалённый, Драка d8+",
+    "descriptionRu": "+1 к защите; соперники получают на 1 пункт меньше за объединение сил.",
+    "nameEn": "Block",
+    "reqSummaryEn": "Seasoned, Fighting d8+",
+    "descriptionEn": "+1 Parry; foes reduce Gang Up bonus by 1."
+  },
+  {
+    "id": "swade_core:edge_improved_block",
+    "nameRu": "Блок+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_block"
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Ветеран, «Блок»",
+    "descriptionRu": "+2 к защите; соперники получают на 2 пункта меньше за объединение сил.",
+    "nameEn": "Improved Block",
+    "reqSummaryEn": "Veteran, Block",
+    "descriptionEn": "+2 Parry; foes reduce Gang Up bonus by 2."
+  },
+  {
+    "id": "swade_core:edge_brawler",
+    "nameRu": "Тяжеловес",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_strength",
+        "minDie": 8
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 8
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:toughness",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Сила d8+, Выносливость d8+",
+    "descriptionRu": "+1 к Стойкости, +d4 к урону безоружных атак; если дополнительная кость урона уже была, она увеличивается на 1 ступень.",
+    "nameEn": "Brawler",
+    "reqSummaryEn": "Novice, Strength d8+, Vigor d8+",
+    "descriptionEn": "+1 Toughness, add d4 to unarmed damage (or increase existing bonus die by one step)."
+  },
+  {
+    "id": "swade_core:edge_bruiser",
+    "nameRu": "Тяжеловес+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_brawler"
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:toughness",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Закалённый, «Тяжеловес»",
+    "descriptionRu": "+2 к Стойкости, дополнительная кость урона увеличивается на 1 ступень.",
+    "nameEn": "Bruiser",
+    "reqSummaryEn": "Seasoned, Brawler",
+    "descriptionEn": "+2 Toughness, unarmed bonus damage die increases one step."
+  },
+  {
+    "id": "swade_core:edge_calculating",
+    "nameRu": "Расчётливость",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Смекалка d8+",
+    "descriptionRu": "Игнорирует до 2 пунктов штрафа на одно из действий в раунде, если его карта действия — пятёрка и меньше.",
+    "nameEn": "Calculating",
+    "reqSummaryEn": "Novice, Smarts d8+",
+    "descriptionEn": "Ignore up to 2 points of penalties on one action on an Action Card of 5 or less."
+  },
+  {
+    "id": "swade_core:edge_combat_reflexes",
+    "nameRu": "Боевая закалка",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый",
+    "descriptionRu": "+2 на попытки оправиться от шока и оглушения.",
+    "nameEn": "Combat Reflexes",
+    "reqSummaryEn": "Seasoned",
+    "descriptionEn": "+2 to recover from Shaken and Stunned."
+  },
+  {
+    "id": "swade_core:edge_command",
+    "nameRu": "Командный голос",
+    "category": "leadership",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Смекалка d6+",
+    "descriptionRu": "+1 к попыткам выйти из шока и оправиться от оглушения всем статистам в командном радиусе.",
+    "nameEn": "Command",
+    "reqSummaryEn": "Novice, Smarts d6+",
+    "descriptionEn": "+1 to Extras in Command Radius recovering from Shaken or Stunned."
+  },
+  {
+    "id": "swade_core:edge_command_presence",
+    "nameRu": "Командный голос+",
+    "category": "leadership",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_command"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Командный голос»",
+    "descriptionRu": "Командный радиус увеличивается до 10 дюймов (20 ярдов).",
+    "nameEn": "Command Presence",
+    "reqSummaryEn": "Seasoned, Command",
+    "descriptionEn": "Command Radius increases to 10\" (20 yards)."
+  },
+  {
+    "id": "swade_core:edge_fervor",
+    "nameRu": "Боевой пыл",
+    "category": "leadership",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_command"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, Дух d8+, «Командный голос»",
+    "descriptionRu": "Статисты в командном радиусе получают +1 к урону, когда используют навык Драки.",
+    "nameEn": "Fervor",
+    "reqSummaryEn": "Veteran, Spirit d8+, Command",
+    "descriptionEn": "Extras in Command Radius add +1 to Fighting damage rolls."
+  },
+  {
+    "id": "swade_core:edge_hold_the_line",
+    "nameRu": "Держать строй!",
+    "category": "leadership",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 8
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_command"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Смекалка d8+, «Командный голос»",
+    "descriptionRu": "+1 к Стойкости статистов в командном радиусе.",
+    "nameEn": "Hold the Line!",
+    "reqSummaryEn": "Seasoned, Smarts d8+, Command",
+    "descriptionEn": "+1 Toughness to Extras in Command Radius."
+  },
+  {
+    "id": "swade_core:edge_inspire",
+    "nameRu": "Воодушевление",
+    "category": "leadership",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_command"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Командный голос»",
+    "descriptionRu": "Раз в ход персонаж может пройти проверку Военного дела, чтобы помочь всем броскам определённого параметра в командном радиусе. Это исключительное действие.",
+    "nameEn": "Inspire",
+    "reqSummaryEn": "Seasoned, Command",
+    "descriptionEn": "Once per turn, roll Battle to Support a specific Trait for all Extras in Command Radius (Limited Action)."
+  },
+  {
+    "id": "swade_core:edge_natural_leader",
+    "nameRu": "Прирождённый лидер",
+    "category": "leadership",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_command"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Дух d8+, «Командный голос»",
+    "descriptionRu": "Может применять лидерские черты к диким картам.",
+    "nameEn": "Natural Leader",
+    "reqSummaryEn": "Seasoned, Spirit d8+, Command",
+    "descriptionEn": "Leadership Edges also apply to allied Wild Cards."
+  },
+  {
+    "id": "swade_core:edge_tactician",
+    "nameRu": "Тактик",
+    "category": "leadership",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 8
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_command"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_battle",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Смекалка d8+, «Командный голос», Военное дело d6+",
+    "descriptionRu": "Каждый ход получает дополнительную карту действия, которую может передать любому дружественному статисту в командном радиусе.",
+    "nameEn": "Tactician",
+    "reqSummaryEn": "Seasoned, Smarts d8+, Command, Battle d6+",
+    "descriptionEn": "Draws an extra Action Card each round to give to an allied Extra in Command Radius."
+  },
+  {
+    "id": "swade_core:edge_master_tactician",
+    "nameRu": "Тактик+",
+    "category": "leadership",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_tactician"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, «Тактик»",
+    "descriptionRu": "Получает две дополнительные карты действия.",
+    "nameEn": "Master Tactician",
+    "reqSummaryEn": "Veteran, Tactician",
+    "descriptionEn": "Draws two extra Action Cards each round."
+  },
+  {
+    "id": "swade_core:edge_artificer",
+    "nameRu": "Артефактор",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_gifted"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_magic"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_miracles"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_psionics"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_weird_science"
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Мистический дар (любой)",
+    "descriptionRu": "Позволяет создавать сверхъестественные предметы.",
+    "nameEn": "Artificer",
+    "reqSummaryEn": "Seasoned, Arcane Background (Any)",
+    "descriptionEn": "Allows crafting Arcane Devices."
+  },
+  {
+    "id": "swade_core:edge_channeling",
+    "nameRu": "Управление потоком",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_gifted"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_magic"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_miracles"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_psionics"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_weird_science"
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Мистический дар (любой)",
+    "descriptionRu": "Если при проверке активации силы персонаж получает подъём, её стоимость снижается на 1 пункт силы.",
+    "nameEn": "Channeling",
+    "reqSummaryEn": "Seasoned, Arcane Background (Any)",
+    "descriptionEn": "Reduce Power Point cost by 1 on a Raise when activating a power."
+  },
+  {
+    "id": "swade_core:edge_concentration",
+    "nameRu": "Концентрация",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_gifted"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_magic"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_miracles"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_psionics"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_weird_science"
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Мистический дар (любой)",
+    "descriptionRu": "Удваивает длительность всех не мгновенных эффектов сил.",
+    "nameEn": "Concentration",
+    "reqSummaryEn": "Seasoned, Arcane Background (Any)",
+    "descriptionEn": "Doubles the Base Duration of non-Instant powers."
+  },
+  {
+    "id": "swade_core:edge_extra_effort",
+    "nameRu": "Дополнительное усилие",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_arcane_background_gifted"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_focus",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Мистический дар (Феномен)», Талант d6+",
+    "descriptionRu": "Улучшает результат проверки Таланта на +1 за 1 пункт силы или на +2 за 3 пункта силы.",
+    "nameEn": "Extra Effort",
+    "reqSummaryEn": "Seasoned, Arcane Background (Gifted), Focus d6+",
+    "descriptionEn": "Increase a Focus roll by +1 for 1 PP or +2 for 3 PP."
+  },
+  {
+    "id": "swade_core:edge_martial_artist",
+    "nameRu": "Мастер боевых искусств",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Драка d6+",
+    "descriptionRu": "Конечности считаются естественным оружием. Атакуя ими: +1 на проверки Драки и +d4 к урону; если дополнительная кость урона уже была, она увеличивается на 1 ступень.",
+    "nameEn": "Martial Artist",
+    "reqSummaryEn": "Novice, Fighting d6+",
+    "descriptionEn": "Hands and feet are Natural Weapons. Unarmed attacks gain +1 Fighting and +d4 damage (or step up bonus die)."
+  },
+  {
+    "id": "swade_core:edge_martial_warrior",
+    "nameRu": "Мастер боевых искусств+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_martial_artist"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Мастер боевых искусств»",
+    "descriptionRu": "+2 на проверки Драки, кость урона увеличивается на 1 ступень.",
+    "nameEn": "Martial Warrior",
+    "reqSummaryEn": "Seasoned, Martial Artist",
+    "descriptionEn": "+2 Fighting unarmed, increase unarmed bonus damage die by one step."
+  },
+  {
+    "id": "swade_core:edge_counterattack",
+    "nameRu": "Контратака",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Драка d8+",
+    "descriptionRu": "Раз в ход свободная атака по сопернику, провалившему проверку Драки.",
+    "nameEn": "Counterattack",
+    "reqSummaryEn": "Seasoned, Fighting d8+",
+    "descriptionEn": "Once per turn, make one free Fighting attack against a foe who fails a Fighting roll."
+  },
+  {
+    "id": "swade_core:edge_improved_counterattack",
+    "nameRu": "Контратака+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_counterattack"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, «Контратака»",
+    "descriptionRu": "Свободная атака по сопернику, провалившему проверку Драки; можно ответить на три атаки за ход.",
+    "nameEn": "Improved Counterattack",
+    "reqSummaryEn": "Veteran, Counterattack",
+    "descriptionEn": "As Counterattack, up to three times per turn."
+  },
+  {
+    "id": "swade_core:edge_dead_shot",
+    "nameRu": "Смертельный выстрел",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "wild_card"
+      },
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_athletics",
+            "minDie": 8
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_shooting",
+            "minDie": 8
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Дикая карта, Новичок, Атлетика d8+ или Стрельба d8+",
+    "descriptionRu": "Если карта действия — джокер, первая успешная проверка Атлетики (метания) или Стрельбы наносит двойной урон.",
+    "nameEn": "Dead Shot",
+    "reqSummaryEn": "Wild Card, Novice, Athletics d8+ or Shooting d8+",
+    "descriptionEn": "On a Joker Action Card, double damage on the first successful Athletics (throwing) or Shooting roll."
+  },
+  {
+    "id": "swade_core:edge_dodge",
+    "nameRu": "Увёртливость",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Ловкость d8+",
+    "descriptionRu": "−2 на дистанционные атаки по персонажу.",
+    "nameEn": "Dodge",
+    "reqSummaryEn": "Seasoned, Agility d8+",
+    "descriptionEn": "-2 to be hit by ranged attacks."
+  },
+  {
+    "id": "swade_core:edge_improved_dodge",
+    "nameRu": "Увёртливость+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_dodge"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Увёртливость»",
+    "descriptionRu": "+2 на проверки уклонения.",
+    "nameEn": "Improved Dodge",
+    "reqSummaryEn": "Seasoned, Dodge",
+    "descriptionEn": "+2 to Evasion rolls."
+  },
+  {
+    "id": "swade_core:edge_double_tap",
+    "nameRu": "Двойной выстрел",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_shooting",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Стрельба d6+",
+    "descriptionRu": "+1 на проверки атак и урона при стрельбе со скорострельностью не более 1 — за дополнительный патрон.",
+    "nameEn": "Double Tap",
+    "reqSummaryEn": "Seasoned, Shooting d6+",
+    "descriptionEn": "+1 to attack and damage with RoF 1 weapons using an extra round."
+  },
+  {
+    "id": "swade_core:edge_extraction",
+    "nameRu": "Разрыв дистанции",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Один противник лишается свободной атаки, когда персонаж выходит из ближнего боя.",
+    "nameEn": "Extraction",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "One adjacent enemy loses their free attack when withdrawing from melee."
+  },
+  {
+    "id": "swade_core:edge_improved_extraction",
+    "nameRu": "Разрыв дистанции+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_extraction"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Разрыв дистанции»",
+    "descriptionRu": "Трое противников лишаются свободной атаки, когда персонаж выходит из ближнего боя.",
+    "nameEn": "Improved Extraction",
+    "reqSummaryEn": "Seasoned, Extraction",
+    "descriptionEn": "Up to three adjacent enemies lose free attacks when withdrawing."
+  },
+  {
+    "id": "swade_core:edge_feint",
+    "nameRu": "Финт",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Драка d8+",
+    "descriptionRu": "Позволяет выбрать, как соперник будет сопротивляться уловке, основанной на Драке: при помощи Ловкости или Смекалки.",
+    "nameEn": "Feint",
+    "reqSummaryEn": "Novice, Fighting d8+",
+    "descriptionEn": "May force a foe to resist a Fighting Test with Smarts instead of Agility."
+  },
+  {
+    "id": "swade_core:edge_first_strike",
+    "nameRu": "Упреждающий удар",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Один раз в раунд свободная атака по противнику, когда тот подходит на расстояние удара.",
+    "nameEn": "First Strike",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "Once per round, make a free Fighting attack against a foe who moves within Reach."
+  },
+  {
+    "id": "swade_core:edge_improved_first_strike",
+    "nameRu": "Упреждающий удар+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "heroic"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_first_strike"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Герой, «Упреждающий удар»",
+    "descriptionRu": "Свободная атака по трём противникам, когда те подходят на расстояние удара.",
+    "nameEn": "Improved First Strike",
+    "reqSummaryEn": "Heroic, First Strike",
+    "descriptionEn": "Make free attacks against up to three foes moving within Reach."
+  },
+  {
+    "id": "swade_core:edge_free_runner",
+    "nameRu": "Паркур",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Игнорирует пересечённую местность и добавляет +2 к проверкам Атлетики, в том числе лазанию, в пеших погонях.",
+    "nameEn": "Free Runner",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "Ignore Difficult Ground on foot and add +2 Athletics (including climbing) in foot chases."
+  },
+  {
+    "id": "swade_core:edge_frenzy",
+    "nameRu": "Боевая ярость",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Драка d8+",
+    "descriptionRu": "Исключительным действием добавляет вторую кость Драки для одной атаки в ход.",
+    "nameEn": "Frenzy",
+    "reqSummaryEn": "Seasoned, Fighting d8+",
+    "descriptionEn": "Roll a second Fighting die on one melee attack per turn (Limited Action)."
+  },
+  {
+    "id": "swade_core:edge_improved_frenzy",
+    "nameRu": "Боевая ярость+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_frenzy"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, «Боевая ярость»",
+    "descriptionRu": "Исключительным действием добавляет третью кость Драки для одной атаки в ход.",
+    "nameEn": "Improved Frenzy",
+    "reqSummaryEn": "Veteran, Frenzy",
+    "descriptionEn": "Roll a third Fighting die on one melee attack per turn (Limited Action)."
+  },
+  {
+    "id": "swade_core:edge_giant_killer",
+    "nameRu": "Убийца великанов",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран",
+    "descriptionRu": "+1d6 к урону, если атакованное существо больше на 3+ размера.",
+    "nameEn": "Giant Killer",
+    "reqSummaryEn": "Veteran",
+    "descriptionEn": "+1d6 damage when attacking creatures at least 3 Size larger."
+  },
+  {
+    "id": "swade_core:edge_hard_to_kill",
+    "nameRu": "Крепкий орешек",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "Штрафы за ранения не влияют на проверки Выносливости, когда персонаж истекает кровью.",
+    "nameEn": "Hard to Kill",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "Ignore Wound penalties on Vigor rolls to avoid bleeding out."
+  },
+  {
+    "id": "swade_core:edge_harder_to_kill",
+    "nameRu": "Крепкий орешек+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_hard_to_kill"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, «Крепкий орешек»",
+    "descriptionRu": "Если персонаж погиб, бросьте кубик. Выпало чётное значение — он всё ещё при смерти и каким-то образом выживет.",
+    "nameEn": "Harder to Kill",
+    "reqSummaryEn": "Veteran, Hard to Kill",
+    "descriptionEn": "If killed, roll a die: on an even result the character somehow survives."
+  },
+  {
+    "id": "swade_core:edge_improvisational_fighter",
+    "nameRu": "Боец-импровизатор",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Смекалка d6+",
+    "descriptionRu": "Игнорирует штраф −2 при атаке импровизированным оружием.",
+    "nameEn": "Improvisational Fighter",
+    "reqSummaryEn": "Seasoned, Smarts d6+",
+    "descriptionEn": "Ignore the -2 penalty when wielding improvised weapons."
+  },
+  {
+    "id": "swade_core:edge_iron_jaw",
+    "nameRu": "Стальная челюсть",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Выносливость d8+",
+    "descriptionRu": "+2 к проверкам на прочность и броскам Выносливости при попытках избежать нокаута.",
+    "nameEn": "Iron Jaw",
+    "reqSummaryEn": "Novice, Vigor d8+",
+    "descriptionEn": "+2 to Soak rolls and Vigor rolls to avoid Knockout."
+  },
+  {
+    "id": "swade_core:edge_killer_instinct",
+    "nameRu": "Воля к победе",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый",
+    "descriptionRu": "Бесплатный переброс любой инициированной уловки.",
+    "nameEn": "Killer Instinct",
+    "reqSummaryEn": "Seasoned",
+    "descriptionEn": "Free reroll on any initiated Test."
+  },
+  {
+    "id": "swade_core:edge_level_headed",
+    "nameRu": "Хладнокровие",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Смекалка d8+",
+    "descriptionRu": "Каждый раунд тянет две карты действия и выбирает любую.",
+    "nameEn": "Level Headed",
+    "reqSummaryEn": "Seasoned, Smarts d8+",
+    "descriptionEn": "Draw two Action Cards each round and pick either."
+  },
+  {
+    "id": "swade_core:edge_improved_level_headed",
+    "nameRu": "Хладнокровие+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_level_headed"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Хладнокровие»",
+    "descriptionRu": "Каждый раунд тянет три карты действия и выбирает любую.",
+    "nameEn": "Improved Level Headed",
+    "reqSummaryEn": "Seasoned, Level Headed",
+    "descriptionEn": "Draw three Action Cards each round and pick one."
+  },
+  {
+    "id": "swade_core:edge_marksman",
+    "nameRu": "Меткий стрелок",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_athletics",
+            "minDie": 8
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_shooting",
+            "minDie": 8
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Атлетика d8+ или Стрельба d8+",
+    "descriptionRu": "Игнорирует до 2 пунктов штрафа за дистанцию, укрытие, прицельный выстрел, силуэт или скорость, либо добавляет +1 к проверкам Атлетики (метание) и Стрельбы. Не должен передвигаться или использовать оружие со скорострельностью более 1.",
+    "nameEn": "Marksman",
+    "reqSummaryEn": "Seasoned, Athletics d8+ or Shooting d8+",
+    "descriptionEn": "Ignore up to 2 points of Range, Cover, Called Shot, Scale, or Speed penalties, OR add +1 to Athletics (throwing)/Shooting. Must not move or exceed RoF 1."
+  },
+  {
+    "id": "swade_core:edge_mighty_blow",
+    "nameRu": "Могучий удар",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "wild_card"
+      },
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Дикая карта, Новичок, Драка d8+",
+    "descriptionRu": "Если карта действия — джокер, первая успешная проверка Драки наносит двойной урон.",
+    "nameEn": "Mighty Blow",
+    "reqSummaryEn": "Wild Card, Novice, Fighting d8+",
+    "descriptionEn": "On a Joker Action Card, double damage on the first successful Fighting attack."
+  },
+  {
+    "id": "swade_core:edge_nerves_of_steel",
+    "nameRu": "Стальные нервы",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Выносливость d8+",
+    "descriptionRu": "Игнорирует 1 пункт штрафа за ранения.",
+    "nameEn": "Nerves of Steel",
+    "reqSummaryEn": "Novice, Vigor d8+",
+    "descriptionEn": "Ignore 1 point of Wound penalties."
+  },
+  {
+    "id": "swade_core:edge_improved_nerves_of_steel",
+    "nameRu": "Стальные нервы+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_nerves_of_steel"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, «Стальные нервы»",
+    "descriptionRu": "Игнорирует 2 пункта штрафа за ранения.",
+    "nameEn": "Improved Nerves of Steel",
+    "reqSummaryEn": "Novice, Nerves of Steel",
+    "descriptionEn": "Ignore 2 points of Wound penalties."
+  },
+  {
+    "id": "swade_core:edge_no_mercy",
+    "nameRu": "Беспощадность",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый",
+    "descriptionRu": "+2 к урону, если потратить фишку на его переброс.",
+    "nameEn": "No Mercy",
+    "reqSummaryEn": "Seasoned",
+    "descriptionEn": "+2 damage when spending a Benny to reroll damage."
+  },
+  {
+    "id": "swade_core:edge_rapid_fire",
+    "nameRu": "Беглый огонь",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_shooting",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Стрельба d6+",
+    "descriptionRu": "Для одной дистанционной атаки в ход скорострельность оружия увеличивается на 1.",
+    "nameEn": "Rapid Fire",
+    "reqSummaryEn": "Seasoned, Shooting d6+",
+    "descriptionEn": "Increase RoF by 1 for one Shooting attack per turn."
+  },
+  {
+    "id": "swade_core:edge_improved_rapid_fire",
+    "nameRu": "Беглый огонь+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_rapid_fire"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, «Беглый огонь»",
+    "descriptionRu": "Для двух дистанционных атак в ход скорострельность оружия увеличивается на 1.",
+    "nameEn": "Improved Rapid Fire",
+    "reqSummaryEn": "Veteran, Rapid Fire",
+    "descriptionEn": "Increase RoF by 1 for two Shooting attacks per turn."
+  },
+  {
+    "id": "swade_core:edge_rock_and_roll",
+    "nameRu": "Рок-н-ролл!",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_shooting",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Стрельба d8+",
+    "descriptionRu": "Игнорирует штрафы за отдачу, применяя оружие со скорострельностью 2 или выше, когда не перемещается в том же ходу.",
+    "nameEn": "Rock and Roll!",
+    "reqSummaryEn": "Seasoned, Shooting d8+",
+    "descriptionEn": "Ignore Recoil penalties with RoF 2+ weapons if you did not move that turn."
+  },
+  {
+    "id": "swade_core:edge_steady_hands",
+    "nameRu": "Твёрдая рука",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Игнорирует штраф за ненадёжную опору; штраф за бег уменьшается до −1.",
+    "nameEn": "Steady Hands",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "Ignore Unstable Platform penalties; reduce Running penalty to -1."
+  },
+  {
+    "id": "swade_core:edge_sweep",
+    "nameRu": "Круговой удар",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_strength",
+        "minDie": 8
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Сила d8+, Драка d8+",
+    "descriptionRu": "Раз в ход исключительным действием удар по всем целям в пределах дальности оружия. Если оружие не двуручное, атака со штрафом −2.",
+    "nameEn": "Sweep",
+    "reqSummaryEn": "Novice, Strength d8+, Fighting d8+",
+    "descriptionEn": "Once per turn, attack all targets within weapon Reach (Limited Action; -2 unless two-handed)."
+  },
+  {
+    "id": "swade_core:edge_improved_sweep",
+    "nameRu": "Круговой удар+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_sweep"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, «Круговой удар»",
+    "descriptionRu": "Круговой удар больше не задевает союзников.",
+    "nameEn": "Improved Sweep",
+    "reqSummaryEn": "Veteran, Sweep",
+    "descriptionEn": "Avoid hitting allies when using Sweep."
+  },
+  {
+    "id": "swade_core:edge_trademark_weapon",
+    "nameRu": "Именное оружие",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_athletics",
+            "minDie": 8
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_fighting",
+            "minDie": 8
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_shooting",
+            "minDie": 8
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Атлетика d8+ или Драка d8+ или Стрельба d8+",
+    "descriptionRu": "+1 на проверки Атлетики (метание), Стрельбы или Драки определённым оружием; +1 к защите, если оружие наготове.",
+    "nameEn": "Trademark Weapon",
+    "reqSummaryEn": "Novice, Athletics d8+ or Fighting d8+ or Shooting d8+",
+    "descriptionEn": "+1 to Athletics (throwing), Fighting, or Shooting with one specific weapon; +1 Parry while held."
+  },
+  {
+    "id": "swade_core:edge_improved_trademark_weapon",
+    "nameRu": "Именное оружие+",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_trademark_weapon"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Именное оружие»",
+    "descriptionRu": "Модификатор для атаки и защиты увеличивается до +2.",
+    "nameEn": "Improved Trademark Weapon",
+    "reqSummaryEn": "Seasoned, Trademark Weapon",
+    "descriptionEn": "Attack and Parry bonus increases to +2."
+  },
+  {
+    "id": "swade_core:edge_two_fisted",
+    "nameRu": "Два клинка",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Одна проверка Драки оружием во второй руке без штрафа за несколько действий.",
+    "nameEn": "Two-Fisted",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "Make one Fighting attack with an off-hand weapon with no Multi-Action penalty."
+  },
+  {
+    "id": "swade_core:edge_two_gun_kid",
+    "nameRu": "Два ствола",
+    "category": "combat",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Одна проверка Стрельбы или Атлетики (метания) оружием во второй руке без штрафа за несколько действий.",
+    "nameEn": "Two-Gun Kid",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "Make one Shooting or Athletics (throwing) attack with an off-hand weapon with no Multi-Action penalty."
+  },
+  {
+    "id": "swade_core:edge_gadgeteer",
+    "nameRu": "Изобретатель",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_arcane_background_weird_science"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_weird_science",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Мистический дар (Безумная наука)», Безумная наука d6+",
+    "descriptionRu": "Позволяет за 3 пункта силы создать устройство, имитирующее другую силу.",
+    "nameEn": "Gadgeteer",
+    "reqSummaryEn": "Seasoned, Arcane Background (Weird Science), Weird Science d6+",
+    "descriptionEn": "Spend 3 PP to jury-rig a single-use device replicating another power."
+  },
+  {
+    "id": "swade_core:edge_holy_unholy_warrior",
+    "nameRu": "Воин света/тьмы",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_arcane_background_miracles"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_faith",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Мистический дар (Чудеса)», Вера d6+",
+    "descriptionRu": "От +1 до +4 к проверкам на прочность за каждый потраченный пункт силы.",
+    "nameEn": "Holy / Unholy Warrior",
+    "reqSummaryEn": "Seasoned, Arcane Background (Miracles), Faith d6+",
+    "descriptionEn": "Add +1 to +4 to Soak rolls per Power Point spent."
+  },
+  {
+    "id": "swade_core:edge_mentalist",
+    "nameRu": "Менталист",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_arcane_background_psionics"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_psionics",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Мистический дар (Псионика)», Псионика d6+",
+    "descriptionRu": "+2 на встречные проверки Псионики.",
+    "nameEn": "Mentalist",
+    "reqSummaryEn": "Seasoned, Arcane Background (Psionics), Psionics d6+",
+    "descriptionEn": "+2 to opposed Psionics rolls."
+  },
+  {
+    "id": "swade_core:edge_new_powers",
+    "nameRu": "Новые силы",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_gifted"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_magic"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_miracles"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_psionics"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_weird_science"
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Мистический дар (любой)",
+    "descriptionRu": "Персонаж осваивает две новые силы.",
+    "nameEn": "New Powers",
+    "reqSummaryEn": "Novice, Arcane Background (Any)",
+    "descriptionEn": "Character learns two new powers."
+  },
+  {
+    "id": "swade_core:edge_power_points",
+    "nameRu": "Пункты силы",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_gifted"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_magic"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_miracles"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_psionics"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_weird_science"
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Мистический дар (любой)",
+    "descriptionRu": "Персонаж получает 5 дополнительных пунктов силы, не более одного раза за ранг.",
+    "nameEn": "Power Points",
+    "reqSummaryEn": "Novice, Arcane Background (Any)",
+    "descriptionEn": "Character gains +5 Power Points, once per Rank."
+  },
+  {
+    "id": "swade_core:edge_power_surge",
+    "nameRu": "Прилив силы",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "wild_card"
+      },
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_gifted"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_magic"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_miracles"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_psionics"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_weird_science"
+          }
+        ]
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_focus",
+            "minDie": 8
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_spellcasting",
+            "minDie": 8
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_faith",
+            "minDie": 8
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_psionics",
+            "minDie": 8
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_weird_science",
+            "minDie": 8
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Дикая карта, Новичок, Мистический дар (любой), Навык магии d8+",
+    "descriptionRu": "Если карта действия — джокер, персонаж восстанавливает 10 пунктов силы.",
+    "nameEn": "Power Surge",
+    "reqSummaryEn": "Wild Card, Novice, Arcane Background (Any), Arcane Skill d8+",
+    "descriptionEn": "Recover 10 Power Points when dealt a Joker."
+  },
+  {
+    "id": "swade_core:edge_rapid_recharge",
+    "nameRu": "Восстановление силы",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 6
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_gifted"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_magic"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_miracles"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_psionics"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_weird_science"
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Дух d6+, Мистический дар (любой)",
+    "descriptionRu": "Персонаж восстанавливает 10 пунктов силы в час.",
+    "nameEn": "Rapid Recharge",
+    "reqSummaryEn": "Seasoned, Spirit d6+, Arcane Background (Any)",
+    "descriptionEn": "Recharge 10 Power Points per hour."
+  },
+  {
+    "id": "swade_core:edge_improved_rapid_recharge",
+    "nameRu": "Восстановление силы+",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_rapid_recharge"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, «Восстановление силы»",
+    "descriptionRu": "Персонаж восстанавливает 20 пунктов силы в час.",
+    "nameEn": "Improved Rapid Recharge",
+    "reqSummaryEn": "Veteran, Rapid Recharge",
+    "descriptionEn": "Recharge 20 Power Points per hour."
+  },
+  {
+    "id": "swade_core:edge_soul_drain",
+    "nameRu": "Иссушение духа",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_gifted"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_magic"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_miracles"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_psionics"
+          },
+          {
+            "type": "edge",
+            "edgeId": "swade_core:edge_arcane_background_weird_science"
+          }
+        ]
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_focus",
+            "minDie": 10
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_spellcasting",
+            "minDie": 10
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_faith",
+            "minDie": 10
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_psionics",
+            "minDie": 10
+          },
+          {
+            "type": "skill",
+            "skillId": "swade_core:skill_weird_science",
+            "minDie": 10
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Мистический дар (любой), Навык магии d10+",
+    "descriptionRu": "Восстанавливает 5 пунктов силы в обмен на уровень усталости.",
+    "nameEn": "Soul Drain",
+    "reqSummaryEn": "Seasoned, Arcane Background (Any), Arcane Skill d10+",
+    "descriptionEn": "Recover 5 Power Points in exchange for 1 level of Fatigue."
+  },
+  {
+    "id": "swade_core:edge_wizard",
+    "nameRu": "Чародей",
+    "category": "power",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_arcane_background_magic"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_spellcasting",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Мистический дар (Магия)», Колдовство d6+",
+    "descriptionRu": "За 1 пункт силы персонаж может менять проявление силы.",
+    "nameEn": "Wizard",
+    "reqSummaryEn": "Seasoned, Arcane Background (Magic), Spellcasting d6+",
+    "descriptionEn": "Spend +1 Power Point to change a power's Trapping on the fly."
+  },
+  {
+    "id": "swade_core:edge_ace",
+    "nameRu": "Ас",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+",
+    "descriptionRu": "Игнорирует до 2 пунктов штрафа на проверки Вождения, Пилотирования и Судовождения; может тратить фишки, чтобы его транспорт проходил проверку на прочность.",
+    "nameEn": "Ace",
+    "reqSummaryEn": "Novice, Agility d8+",
+    "descriptionEn": "Ignore up to 2 points of Boating, Driving, or Piloting penalties; may spend Bennies to Soak for their vehicle."
+  },
+  {
+    "id": "swade_core:edge_acrobat",
+    "nameRu": "Акробат",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_athletics",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+, Атлетика d8+",
+    "descriptionRu": "Бесплатный переброс проверок Атлетики (акробатика).",
+    "nameEn": "Acrobat",
+    "reqSummaryEn": "Novice, Agility d8+, Athletics d8+",
+    "descriptionEn": "Free reroll on Athletics (acrobatics) rolls."
+  },
+  {
+    "id": "swade_core:edge_combat_acrobat",
+    "nameRu": "Акробат+",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_acrobat"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Акробат»",
+    "descriptionRu": "Все атаки, направленные на персонажа, получают штраф −1, если не являются для него неожиданностью.",
+    "nameEn": "Combat Acrobat",
+    "reqSummaryEn": "Seasoned, Acrobat",
+    "descriptionEn": "-1 to attacks against the hero unless surprised."
+  },
+  {
+    "id": "swade_core:edge_assassin",
+    "nameRu": "Убийца",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 6
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_stealth",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Ловкость d8+, Драка d6+, Скрытность d8+",
+    "descriptionRu": "+2 к урону, если противник уязвим или застигнут врасплох.",
+    "nameEn": "Assassin",
+    "reqSummaryEn": "Novice, Agility d8+, Fighting d6+, Stealth d8+",
+    "descriptionEn": "+2 damage when the target is Vulnerable or caught unaware."
+  },
+  {
+    "id": "swade_core:edge_investigator",
+    "nameRu": "Исследователь",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 8
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_research",
+        "minDie": 8
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_research",
+        "operator": "add",
+        "value": 2.0
+      },
+      {
+        "key": "skill:swade_core:skill_notice",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Смекалка d8+, Поиск информации d8+",
+    "descriptionRu": "+2 на проверки Поиска информации и Внимания (поиск улик).",
+    "nameEn": "Investigator",
+    "reqSummaryEn": "Novice, Smarts d8+, Research d8+",
+    "descriptionEn": "+2 to Research and Notice rolls when searching for clues."
+  },
+  {
+    "id": "swade_core:edge_jack_of_all_trades",
+    "nameRu": "Мастер на все руки",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 10
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Смекалка d10+",
+    "descriptionRu": "Успешный бросок Смекалки позволяет взять временный навык d4 или d6 при подъёме.",
+    "nameEn": "Jack-of-All-Trades",
+    "reqSummaryEn": "Novice, Smarts d10+",
+    "descriptionEn": "Successful Smarts roll grants a temporary skill at d4 (d6 with a raise)."
+  },
+  {
+    "id": "swade_core:edge_mcgyver",
+    "nameRu": "Умелец",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 6
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_notice",
+        "minDie": 8
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_repair",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Смекалка d6+, Внимание d8+, Ремонт d6+",
+    "descriptionRu": "Быстро собирает импровизированные устройства из подручных материалов.",
+    "nameEn": "McGyver",
+    "reqSummaryEn": "Novice, Smarts d6+, Notice d8+, Repair d6+",
+    "descriptionEn": "Quickly rigs improvised devices from scrap materials."
+  },
+  {
+    "id": "swade_core:edge_mr_fix_it",
+    "nameRu": "Золотые руки",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_repair",
+        "minDie": 8
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_repair",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Ремонт d8+",
+    "descriptionRu": "+2 на проверки Ремонта; при подъёме работа завершается вдвое быстрее.",
+    "nameEn": "Mr. Fix It",
+    "reqSummaryEn": "Novice, Repair d8+",
+    "descriptionEn": "+2 to Repair rolls; halves repair time on a raise."
+  },
+  {
+    "id": "swade_core:edge_scholar",
+    "nameRu": "Учёный",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_research",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Поиск информации d8+",
+    "descriptionRu": "+2 к любому навыку, основанному на знаниях.",
+    "nameEn": "Scholar",
+    "reqSummaryEn": "Novice, Research d8+",
+    "descriptionEn": "+2 to any single knowledge-based skill."
+  },
+  {
+    "id": "swade_core:edge_soldier",
+    "nameRu": "Солдат",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_strength",
+        "minDie": 6
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Сила d6+, Выносливость d6+",
+    "descriptionRu": "Сила считается на ступень выше для нагрузки и минимальной силы для ношения предметов. Бесплатный переброс Выносливости при сопротивлении природным опасностям.",
+    "nameEn": "Soldier",
+    "reqSummaryEn": "Novice, Strength d6+, Vigor d6+",
+    "descriptionEn": "Treat Strength one die type higher for encumbrance and Min Str; free reroll on Vigor vs environmental hazards."
+  },
+  {
+    "id": "swade_core:edge_thief",
+    "nameRu": "Вор",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_agility",
+        "minDie": 8
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_stealth",
+        "minDie": 6
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_thievery",
+        "minDie": 6
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_thievery",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Ловкость d8+, Скрытность d6+, Воровство d6+",
+    "descriptionRu": "+1 на проверки Воровства, Атлетики (лазание) и Скрытности в городских условиях.",
+    "nameEn": "Thief",
+    "reqSummaryEn": "Novice, Agility d8+, Stealth d6+, Thievery d6+",
+    "descriptionEn": "+1 to Thievery, Athletics (climbing), and Stealth in urban environments."
+  },
+  {
+    "id": "swade_core:edge_woodsman",
+    "nameRu": "Егерь",
+    "category": "professional",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 6
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_survival",
+        "minDie": 8
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_survival",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Дух d6+, Выживание d8+",
+    "descriptionRu": "+2 на проверки Выживания и Скрытности в дикой местности.",
+    "nameEn": "Woodsman",
+    "reqSummaryEn": "Novice, Spirit d6+, Survival d8+",
+    "descriptionEn": "+2 to Survival and Stealth in the wild."
+  },
+  {
+    "id": "swade_core:edge_bolster",
+    "nameRu": "Вдохновитель",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "Успешный бросок уловки против соперника позволяет снять состояние «отвлечён» или «уязвим» с одного из союзников.",
+    "nameEn": "Bolster",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "Successful Test removes Distracted or Vulnerable from an ally."
+  },
+  {
+    "id": "swade_core:edge_common_bond",
+    "nameRu": "Мы — команда!",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "wild_card"
+      },
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Дикая карта, Новичок, Дух d8+",
+    "descriptionRu": "Герой может передавать фишки другим диким картам.",
+    "nameEn": "Common Bond",
+    "reqSummaryEn": "Wild Card, Novice, Spirit d8+",
+    "descriptionEn": "May give Bennies to other allied Wild Cards."
+  },
+  {
+    "id": "swade_core:edge_connections",
+    "nameRu": "Полезные связи",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "Раз в игровую встречу знакомые персонажа могут ему посодействовать или предоставить информацию.",
+    "nameEn": "Connections",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "Once per session, call upon contacts for aid or information."
+  },
+  {
+    "id": "swade_core:edge_humiliate",
+    "nameRu": "Острослов",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_taunt",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Насмешка d8+",
+    "descriptionRu": "Бесплатный переброс проверок Насмешки.",
+    "nameEn": "Humiliate",
+    "reqSummaryEn": "Novice, Taunt d8+",
+    "descriptionEn": "Free reroll on Taunt rolls."
+  },
+  {
+    "id": "swade_core:edge_menacing",
+    "nameRu": "Грозный вид",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "or",
+        "children": [
+          {
+            "type": "hindrance",
+            "hindranceId": "swade_core:hindrance_bloodthirsty_major"
+          },
+          {
+            "type": "hindrance",
+            "hindranceId": "swade_core:hindrance_mean_minor"
+          },
+          {
+            "type": "hindrance",
+            "hindranceId": "swade_core:hindrance_ruthless_minor"
+          },
+          {
+            "type": "hindrance",
+            "hindranceId": "swade_core:hindrance_ugly_minor"
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_intimidation",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Изъян: Жажда крови (крупный) или Изъян: Дурной характер (мелкий) или Изъян: Жестокость (мелкий) или Изъян: Уродство (мелкий)",
+    "descriptionRu": "+2 на проверки Запугивания.",
+    "nameEn": "Menacing",
+    "reqSummaryEn": "Novice, Bloodthirsty (Major) or Mean (Minor) or Ruthless (Minor) or Ugly (Minor)",
+    "descriptionEn": "+2 to Intimidation rolls."
+  },
+  {
+    "id": "swade_core:edge_provoke",
+    "nameRu": "Провокация",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_taunt",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Насмешка d6+",
+    "descriptionRu": "Когда персонаж с подъёмом преуспевает в уловке, основанной на Насмешке, соперник переключает внимание на него.",
+    "nameEn": "Provoke",
+    "reqSummaryEn": "Novice, Taunt d6+",
+    "descriptionEn": "Getting a Raise on a Taunt Test forces the foe to focus on the hero."
+  },
+  {
+    "id": "swade_core:edge_rabble_rouser",
+    "nameRu": "Смутьян",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, Дух d8+",
+    "descriptionRu": "Раз в ход персонаж может применить уловку, основанную на Запугивании или Насмешке, ко всем противникам в пределах среднего шаблона. Исключительное действие.",
+    "nameEn": "Rabble-Rouser",
+    "reqSummaryEn": "Seasoned, Spirit d8+",
+    "descriptionEn": "Once per turn, affect all foes in a Medium Blast Template with an Intimidation or Taunt Test (Limited Action)."
+  },
+  {
+    "id": "swade_core:edge_reliable",
+    "nameRu": "Надёжный",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "Бесплатный переброс проверок помощи.",
+    "nameEn": "Reliable",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "Free reroll on Support rolls."
+  },
+  {
+    "id": "swade_core:edge_retort",
+    "nameRu": "Ответная колкость",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_taunt",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Насмешка d6+",
+    "descriptionRu": "Если при проверке сопротивления Насмешке или Запугиванию выпал успех с подъёмом, противник отвлечён.",
+    "nameEn": "Retort",
+    "reqSummaryEn": "Novice, Taunt d6+",
+    "descriptionEn": "A Raise when resisting Taunt or Intimidation makes the attacker Distracted."
+  },
+  {
+    "id": "swade_core:edge_streetwise",
+    "nameRu": "Уличное чутьё",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_smarts",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Смекалка d6+",
+    "descriptionRu": "+2 на проверки Осведомлённости и социальных связей в преступной среде.",
+    "nameEn": "Streetwise",
+    "reqSummaryEn": "Novice, Smarts d6+",
+    "descriptionEn": "+2 to Common Knowledge and Networking with criminal elements."
+  },
+  {
+    "id": "swade_core:edge_strong_willed",
+    "nameRu": "Железная воля",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "+2 на проверки Смекалки и Характера при сопротивлении уловкам.",
+    "nameEn": "Strong Willed",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "+2 to Smarts and Spirit when resisting Tests."
+  },
+  {
+    "id": "swade_core:edge_iron_will",
+    "nameRu": "Железная воля+",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_strong_willed"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, «Железная воля»",
+    "descriptionRu": "+4 к проверкам Смекалки и Духа при сопротивлении уловкам.",
+    "nameEn": "Iron Will",
+    "reqSummaryEn": "Novice, Strong Willed",
+    "descriptionEn": "+4 to Smarts and Spirit when resisting Tests."
+  },
+  {
+    "id": "swade_core:edge_work_the_room",
+    "nameRu": "Заводила",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "Раз в ход при проверке помощи, основанной на Выступлении или Убеждении, бросьте дополнительную кость навыка и примените результат к ещё одному союзнику. Исключительное действие.",
+    "nameEn": "Work the Room",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "Once per turn when Supporting with Performance or Persuasion, roll an extra skill die for a second ally (Limited Action)."
+  },
+  {
+    "id": "swade_core:edge_work_the_crowd",
+    "nameRu": "Заводила+",
+    "category": "social",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "seasoned"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_work_the_room"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Закалённый, «Заводила»",
+    "descriptionRu": "Используя Заводилу, персонаж добавляет третью кость навыка и может помочь третьему союзнику.",
+    "nameEn": "Work the Crowd",
+    "reqSummaryEn": "Seasoned, Work the Room",
+    "descriptionEn": "Roll a third skill die when using Work the Room to aid a third ally."
+  },
+  {
+    "id": "swade_core:edge_beast_bond",
+    "nameRu": "Связь с животными",
+    "category": "weird",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "Герой может тратить фишки на действия подконтрольного ему животного.",
+    "nameEn": "Beast Bond",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "May spend Bennies for animals under your control."
+  },
+  {
+    "id": "swade_core:edge_beast_master",
+    "nameRu": "Укротитель",
+    "category": "weird",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "Животным нравится герой, у него есть питомец. См. подробное описание.",
+    "nameEn": "Beast Master",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "Animals like the hero; gains a loyal animal companion."
+  },
+  {
+    "id": "swade_core:edge_champion",
+    "nameRu": "Избранный",
+    "category": "weird",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 6
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Дух d8+, Драка d6+",
+    "descriptionRu": "+2 к урону против сверхъестественных злых существ или, наоборот, добрых.",
+    "nameEn": "Champion",
+    "reqSummaryEn": "Novice, Spirit d8+, Fighting d6+",
+    "descriptionEn": "+2 damage against supernaturally evil (or good) beings."
+  },
+  {
+    "id": "swade_core:edge_chi",
+    "nameRu": "Ци",
+    "category": "weird",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "veteran"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_martial_warrior"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Ветеран, «Мастер боевых искусств+»",
+    "descriptionRu": "Раз в бой персонаж может перебросить неудачную проверку атаки, заставить противника перебросить удачную или добавить d6 к безоружной проверке Драки.",
+    "nameEn": "Chi",
+    "reqSummaryEn": "Veteran, Martial Warrior",
+    "descriptionEn": "Once per combat, reroll failed attack, force foe to reroll hit, or add +d6 to an unarmed Fighting roll."
+  },
+  {
+    "id": "swade_core:edge_danger_sense",
+    "nameRu": "Шестое чувство",
+    "category": "weird",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок",
+    "descriptionRu": "+2 к вниманию при внезапном нападении; при подъёме — наготове. В прочих ситуациях может пройти проверку внимания со штрафом –2 (+2 если обычно разрешено) для обнаружения опасности.",
+    "nameEn": "Danger Sense",
+    "reqSummaryEn": "Novice",
+    "descriptionEn": "+2 Notice to detect surprise; on a Raise, act normally. May roll Notice -2 to sense hidden danger."
+  },
+  {
+    "id": "swade_core:edge_healer",
+    "nameRu": "Целитель",
+    "category": "weird",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_spirit",
+        "minDie": 8
+      }
+    ],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_healing",
+        "operator": "add",
+        "value": 2.0
+      }
+    ],
+    "reqSummaryRu": "Новичок, Дух d8+",
+    "descriptionRu": "+2 на проверки Лечения — магического и обычного.",
+    "nameEn": "Healer",
+    "reqSummaryEn": "Novice, Spirit d8+",
+    "descriptionEn": "+2 to all Healing rolls, magical or mundane."
+  },
+  {
+    "id": "swade_core:edge_liquid_courage",
+    "nameRu": "Глоток мужества",
+    "category": "weird",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, Выносливость d8+",
+    "descriptionRu": "Под действием алкоголя Выносливость повышается на 1 ступень; игнорирует 1 уровень штрафа за ранения; −1 к Ловкости, Смекалке и связанным навыкам.",
+    "nameEn": "Liquid Courage",
+    "reqSummaryEn": "Novice, Vigor d8+",
+    "descriptionEn": "When tipsy/drunk: Vigor +1 die type, ignore 1 Wound penalty, -1 Agility, Smarts, and linked skills."
+  },
+  {
+    "id": "swade_core:edge_scavenger",
+    "nameRu": "Запасливость",
+    "category": "weird",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "novice"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_luck"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Новичок, «Везение»",
+    "descriptionRu": "Один раз за сцену персонаж может внезапно найти необходимый ему предмет.",
+    "nameEn": "Scavenger",
+    "reqSummaryEn": "Novice, Luck",
+    "descriptionEn": "Once per encounter, suddenly find a needed piece of gear."
+  },
+  {
+    "id": "swade_core:edge_followers",
+    "nameRu": "Верные спутники",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "wild_card"
+      },
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Дикая карта, Легенда",
+    "descriptionRu": "У героя появляются пять верных спутников.",
+    "nameEn": "Followers",
+    "reqSummaryEn": "Wild Card, Legendary",
+    "descriptionEn": "Gains five loyal follower Extras."
+  },
+  {
+    "id": "swade_core:edge_professional",
+    "nameRu": "Профессионал",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Легенда",
+    "descriptionRu": "Текущий и максимальный уровни параметра увеличиваются на 1 ступень.",
+    "nameEn": "Professional",
+    "reqSummaryEn": "Legendary",
+    "descriptionEn": "Chosen Trait and its maximum increase by one die step."
+  },
+  {
+    "id": "swade_core:edge_expert",
+    "nameRu": "Профессионал+",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_professional"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Легенда, «Профессионал»",
+    "descriptionRu": "Текущий и максимальный уровни параметра увеличиваются ещё на 1 ступень.",
+    "nameEn": "Expert",
+    "reqSummaryEn": "Legendary, Professional",
+    "descriptionEn": "Chosen Trait and its maximum increase by another die step."
+  },
+  {
+    "id": "swade_core:edge_master",
+    "nameRu": "Профессионал++",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "wild_card"
+      },
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_expert"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Дикая карта, Легенда, «Профессионал+»",
+    "descriptionRu": "При проверках параметра персонаж использует d10 в качестве дикого кубика.",
+    "nameEn": "Master",
+    "reqSummaryEn": "Wild Card, Legendary, Expert",
+    "descriptionEn": "Roll d10 as the Wild Die for the chosen Trait."
+  },
+  {
+    "id": "swade_core:edge_sidekick",
+    "nameRu": "Помощник",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "wild_card"
+      },
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Дикая карта, Легенда",
+    "descriptionRu": "Персонаж обретает помощника — дикую карту.",
+    "nameEn": "Sidekick",
+    "reqSummaryEn": "Wild Card, Legendary",
+    "descriptionEn": "Gains a loyal Wild Card sidekick."
+  },
+  {
+    "id": "swade_core:edge_tough_as_nails",
+    "nameRu": "Несгибаемый",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 8
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Легенда, Выносливость d8+",
+    "descriptionRu": "Выдержит 4 ранения, прежде чем окажется при смерти.",
+    "nameEn": "Tough as Nails",
+    "reqSummaryEn": "Legendary, Vigor d8+",
+    "descriptionEn": "Can suffer 4 Wounds before being Incapacitated."
+  },
+  {
+    "id": "swade_core:edge_tougher_than_nails",
+    "nameRu": "Несгибаемый+",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_tough_as_nails"
+      },
+      {
+        "type": "attr",
+        "attr": "swade_core:attr_vigor",
+        "minDie": 12
+      }
+    ],
+    "effects": [],
+    "reqSummaryRu": "Легенда, «Несгибаемый», Выносливость d12+",
+    "descriptionRu": "Выдержит 5 ранений, прежде чем окажется при смерти.",
+    "nameEn": "Tougher than Nails",
+    "reqSummaryEn": "Legendary, Tough as Nails, Vigor d12+",
+    "descriptionEn": "Can suffer 5 Wounds before being Incapacitated."
+  },
+  {
+    "id": "swade_core:edge_weapon_master",
+    "nameRu": "Искусный воин",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      },
+      {
+        "type": "skill",
+        "skillId": "swade_core:skill_fighting",
+        "minDie": 12
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Легенда, Драка d12+",
+    "descriptionRu": "+1 к защите; дополнительная кость урона от навыка Драки становится d8.",
+    "nameEn": "Weapon Master",
+    "reqSummaryEn": "Legendary, Fighting d12+",
+    "descriptionEn": "+1 Parry; Fighting bonus damage die increases to d8."
+  },
+  {
+    "id": "swade_core:edge_master_of_arms",
+    "nameRu": "Искусный воин+",
+    "category": "legendary",
+    "requirements": [
+      {
+        "type": "rank",
+        "minRank": "legendary"
+      },
+      {
+        "type": "edge",
+        "edgeId": "swade_core:edge_weapon_master"
+      }
+    ],
+    "effects": [
+      {
+        "key": "derived:parry",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
+    "reqSummaryRu": "Легенда, «Искусный воин»",
+    "descriptionRu": "+2 к защите; дополнительная кость урона от навыка Драки становится d10.",
+    "nameEn": "Master of Arms",
+    "reqSummaryEn": "Legendary, Weapon Master",
+    "descriptionEn": "+2 Parry; Fighting bonus damage die increases to d10."
+  }
+]
