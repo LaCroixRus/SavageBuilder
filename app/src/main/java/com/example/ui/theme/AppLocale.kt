@@ -1,20 +1,9 @@
 package com.example.ui.theme
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.res.AssetFileDescriptor
-import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.content.res.Resources
-import android.content.res.TypedArray
-import android.content.res.XmlResourceParser
-import android.graphics.Movie
-import android.graphics.Typeface
-import android.graphics.drawable.Drawable
-import android.os.Build
-import android.util.TypedValue
-import androidx.annotation.RequiresApi
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,143 +15,28 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppLanguage
-import com.example.data.AppLanguageHolder
 import com.example.data.LocalizationCatalog
 import com.example.data.LocalizationCatalogState
 import com.example.data.UnwrappableLocalizedContext
-import java.io.InputStream
-import java.util.Locale
 
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.EN }
 val LocalAppLanguageCode = staticCompositionLocalOf { LocalizationCatalogState.DEFAULT_LANGUAGE_CODE }
 val LocalLocalizationRevision = staticCompositionLocalOf { 0L }
+val LocalUiStringsOverride = staticCompositionLocalOf<Map<String, String>?> { null }
+val LocalUiPluralsOverride = staticCompositionLocalOf<Map<String, Map<String, String>>?> { null }
 
-@Suppress("DEPRECATION")
-private class LocalizedResources(
-    private val englishBaseResources: Resources,
-    localizedConfig: Configuration,
-    private val languageCode: String,
-    private val uiStringsOverride: Map<String, String>?
-) : Resources(englishBaseResources.assets, englishBaseResources.displayMetrics, localizedConfig) {
-
-    override fun getString(id: Int): String {
-        val typeName = runCatching { englishBaseResources.getResourceTypeName(id) }.getOrNull()
-        if (typeName == "string") {
-            return LocalizationCatalog.resolveUiString(
-                resId = id,
-                baseResources = englishBaseResources,
-                languageCode = languageCode,
-                uiStringsOverride = uiStringsOverride
-            )
-        }
-        return englishBaseResources.getString(id)
-    }
-
-    override fun getString(id: Int, vararg formatArgs: Any): String {
-        val typeName = runCatching { englishBaseResources.getResourceTypeName(id) }.getOrNull()
-        if (typeName == "string") {
-            return LocalizationCatalog.resolveUiString(
-                resId = id,
-                baseResources = englishBaseResources,
-                languageCode = languageCode,
-                uiStringsOverride = uiStringsOverride,
-                formatArgs = formatArgs
-            )
-        }
-        return englishBaseResources.getString(id, *formatArgs)
-    }
-
-    override fun getText(id: Int): CharSequence {
-        val typeName = runCatching { englishBaseResources.getResourceTypeName(id) }.getOrNull()
-        if (typeName == "string") {
-            return getString(id)
-        }
-        return englishBaseResources.getText(id)
-    }
-
-    override fun getText(id: Int, def: CharSequence?): CharSequence? {
-        val typeName = runCatching { englishBaseResources.getResourceTypeName(id) }.getOrNull()
-        if (typeName == "string") {
-            return runCatching { getString(id) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: def
-        }
-        return englishBaseResources.getText(id, def)
-    }
-
-    override fun getTextArray(id: Int): Array<CharSequence> = englishBaseResources.getTextArray(id)
-    override fun getStringArray(id: Int): Array<String> = englishBaseResources.getStringArray(id)
-    override fun getIntArray(id: Int): IntArray = englishBaseResources.getIntArray(id)
-    override fun obtainTypedArray(id: Int): TypedArray = englishBaseResources.obtainTypedArray(id)
-    override fun getDimension(id: Int): Float = englishBaseResources.getDimension(id)
-    override fun getDimensionPixelOffset(id: Int): Int = englishBaseResources.getDimensionPixelOffset(id)
-    override fun getDimensionPixelSize(id: Int): Int = englishBaseResources.getDimensionPixelSize(id)
-    override fun getFraction(id: Int, base: Int, pbase: Int): Float = englishBaseResources.getFraction(id, base, pbase)
-
-    @Deprecated("Deprecated in Java")
-    override fun getDrawable(id: Int): Drawable = englishBaseResources.getDrawable(id)
-    override fun getDrawable(id: Int, theme: Theme?): Drawable = englishBaseResources.getDrawable(id, theme)
-
-    @Deprecated("Deprecated in Java")
-    override fun getDrawableForDensity(id: Int, density: Int): Drawable? =
-        englishBaseResources.getDrawableForDensity(id, density)
-
-    override fun getDrawableForDensity(id: Int, density: Int, theme: Theme?): Drawable? =
-        englishBaseResources.getDrawableForDensity(id, density, theme)
-
-    @Deprecated("Deprecated in Java")
-    override fun getMovie(id: Int): Movie = englishBaseResources.getMovie(id)
-
-    @Deprecated("Deprecated in Java")
-    override fun getColor(id: Int): Int = englishBaseResources.getColor(id)
-    override fun getColor(id: Int, theme: Theme?): Int = englishBaseResources.getColor(id, theme)
-
-    @Deprecated("Deprecated in Java")
-    override fun getColorStateList(id: Int): ColorStateList = englishBaseResources.getColorStateList(id)
-    override fun getColorStateList(id: Int, theme: Theme?): ColorStateList =
-        englishBaseResources.getColorStateList(id, theme)
-
-    override fun getBoolean(id: Int): Boolean = englishBaseResources.getBoolean(id)
-    override fun getInteger(id: Int): Int = englishBaseResources.getInteger(id)
-
-    @RequiresApi(Build.VERSION_CODES.O)
-    override fun getFont(id: Int): Typeface = englishBaseResources.getFont(id)
-
-    override fun getLayout(id: Int): XmlResourceParser = englishBaseResources.getLayout(id)
-    override fun getAnimation(id: Int): XmlResourceParser = englishBaseResources.getAnimation(id)
-    override fun getXml(id: Int): XmlResourceParser = englishBaseResources.getXml(id)
-    override fun openRawResource(id: Int): InputStream = englishBaseResources.openRawResource(id)
-    override fun openRawResource(id: Int, value: TypedValue?): InputStream =
-        englishBaseResources.openRawResource(id, value)
-
-    override fun openRawResourceFd(id: Int): AssetFileDescriptor = englishBaseResources.openRawResourceFd(id)
-    override fun getValue(id: Int, outValue: TypedValue?, resolveRefs: Boolean) =
-        englishBaseResources.getValue(id, outValue, resolveRefs)
-
-    override fun getValueForDensity(id: Int, density: Int, outValue: TypedValue?, resolveRefs: Boolean) =
-        englishBaseResources.getValueForDensity(id, density, outValue, resolveRefs)
-
-    override fun getValue(name: String?, outValue: TypedValue?, resolveRefs: Boolean) =
-        englishBaseResources.getValue(name, outValue, resolveRefs)
-
-    @SuppressLint("DiscouragedApi")
-    override fun getIdentifier(name: String?, defType: String?, defPackage: String?): Int =
-        englishBaseResources.getIdentifier(name, defType, defPackage)
-
-    override fun getResourceName(resid: Int): String = englishBaseResources.getResourceName(resid)
-    override fun getResourcePackageName(resid: Int): String = englishBaseResources.getResourcePackageName(resid)
-    override fun getResourceTypeName(resid: Int): String = englishBaseResources.getResourceTypeName(resid)
-    override fun getResourceEntryName(resid: Int): String = englishBaseResources.getResourceEntryName(resid)
-}
-
-private class LocalizedContextWrapper(
-    base: Context,
-    private val localizedRes: Resources
-) : ContextWrapper(base), UnwrappableLocalizedContext {
-    override fun unwrapBaseContext(): Context = baseContext
-
-    override fun getResources(): Resources = localizedRes
-
-    override fun createConfigurationContext(overrideConfiguration: Configuration): Context =
-        baseContext.createConfigurationContext(overrideConfiguration)
+/**
+ * Thin wrapper around the original Activity/base Context so Compose lookups like
+ * [LocalActivityResultRegistryOwner] and [LocalOnBackPressedDispatcherOwner] continue
+ * walking to the real Activity, while [getResources] returns the genuine Android
+ * [Resources] created by [Context.createConfigurationContext] (no Resources subclassing).
+ */
+private class BaseAwareLocaleContextWrapper(
+    private val originalBase: Context,
+    private val localizedResources: android.content.res.Resources
+) : ContextWrapper(originalBase), UnwrappableLocalizedContext {
+    override fun getResources(): android.content.res.Resources = localizedResources
+    override fun unwrapBaseContext(): Context = originalBase
 }
 
 @Composable
@@ -190,44 +64,45 @@ fun ProvideAppLocale(
     } else {
         AppLanguage.EN
     }
-    AppLanguageHolder.currentCode = normCode
-    AppLanguageHolder.current = legacyLang
 
     val baseConfig = LocalConfiguration.current
-    val locale = remember(normCode) { LocalizationCatalog.localeForCode(normCode) }
-    remember(locale) {
-        Locale.setDefault(locale)
-        true
+    // Use real Android resources for built-in EN/RU; fall back to EN resources for custom JSON packs
+    val resourceLocaleCode = if (normCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE) {
+        LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
+    } else {
+        LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
+    }
+    val resourceLocale = remember(resourceLocaleCode) {
+        LocalizationCatalog.localeForCode(resourceLocaleCode)
     }
 
-    val localizedConfig = remember(baseConfig, locale) {
+    val localizedConfig = remember(baseConfig, resourceLocale) {
         Configuration(baseConfig).apply {
-            setLocale(locale)
+            setLocale(resourceLocale)
         }
     }
 
-    val englishBaseResources = remember(baseContext, baseConfig) {
-        LocalizationCatalog.ensureEnglishBaseResources(baseContext)
+    val localizedContext = remember(baseContext, localizedConfig) {
+        val localizedResources = baseContext.createConfigurationContext(localizedConfig).resources
+        BaseAwareLocaleContextWrapper(baseContext, localizedResources)
     }
 
-    val uiOverride = remember(normCode, revision) {
-        LocalizationCatalog.packForCode(normCode)?.uiStrings
-    }
-
-    val localizedContext = remember(baseContext, englishBaseResources, localizedConfig, normCode, revision, uiOverride) {
-        val res = LocalizedResources(
-            englishBaseResources = englishBaseResources,
-            localizedConfig = localizedConfig,
-            languageCode = normCode,
-            uiStringsOverride = uiOverride
-        )
-        LocalizedContextWrapper(baseContext, res)
+    val activePack = remember(normCode, revision) {
+        if (normCode == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE ||
+            normCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
+        ) {
+            null
+        } else {
+            LocalizationCatalog.packForCode(normCode)
+        }
     }
 
     CompositionLocalProvider(
         LocalAppLanguage provides legacyLang,
         LocalAppLanguageCode provides normCode,
         LocalLocalizationRevision provides revision,
+        LocalUiStringsOverride provides activePack?.uiStrings,
+        LocalUiPluralsOverride provides activePack?.uiPlurals,
         LocalContext provides localizedContext,
         LocalConfiguration provides localizedConfig,
         content = content
@@ -257,18 +132,32 @@ fun ProvideAppLocale(
     )
 }
 
+/**
+ * Hybrid string lookup:
+ * - For built-in EN / RU: delegates directly to standard Android Resources (`values/` and `values-ru/`).
+ * - For custom imported JSON languages: resolves via [LocalUiStringsOverride] with English fallback.
+ */
 @Composable
 @ReadOnlyComposable
 fun stringResource(@StringRes id: Int): String {
     val languageCode = LocalAppLanguageCode.current
-    // Subscribe to localization pack changes even when the active language code stays the same
+    val uiOverride = LocalUiStringsOverride.current
+    val context = LocalContext.current
+    // Keep subscription to revision for live updates when a custom language pack changes in place
     @Suppress("UNUSED_VARIABLE")
     val revision = LocalLocalizationRevision.current
-    val baseResources = LocalizationCatalog.ensureEnglishBaseResources(LocalContext.current)
+    if (uiOverride == null &&
+        (languageCode == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE ||
+            languageCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE)
+    ) {
+        return LocalizationCatalog.ensureLocalizedResources(context, languageCode).getString(id)
+    }
+    val baseResources = LocalizationCatalog.ensureEnglishBaseResources(context)
     return LocalizationCatalog.resolveUiString(
         resId = id,
         baseResources = baseResources,
-        languageCode = languageCode
+        languageCode = languageCode,
+        uiStringsOverride = uiOverride
     )
 }
 
@@ -276,14 +165,62 @@ fun stringResource(@StringRes id: Int): String {
 @ReadOnlyComposable
 fun stringResource(@StringRes id: Int, vararg formatArgs: Any): String {
     val languageCode = LocalAppLanguageCode.current
+    val uiOverride = LocalUiStringsOverride.current
+    val context = LocalContext.current
     @Suppress("UNUSED_VARIABLE")
     val revision = LocalLocalizationRevision.current
-    val baseResources = LocalizationCatalog.ensureEnglishBaseResources(LocalContext.current)
+    if (uiOverride == null &&
+        (languageCode == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE ||
+            languageCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE)
+    ) {
+        val localizedRes = LocalizationCatalog.ensureLocalizedResources(context, languageCode)
+        val template = localizedRes.getString(id)
+        val fallback = LocalizationCatalog.ensureEnglishBaseResources(context).getString(id)
+        return LocalizationCatalog.safeFormat(
+            template = template,
+            fallbackEn = fallback,
+            locale = LocalizationCatalog.localeForCode(languageCode),
+            *formatArgs
+        )
+    }
+    val baseResources = LocalizationCatalog.ensureEnglishBaseResources(context)
     return LocalizationCatalog.resolveUiString(
         resId = id,
         baseResources = baseResources,
         languageCode = languageCode,
-        uiStringsOverride = null,
+        uiStringsOverride = uiOverride,
         formatArgs = formatArgs
+    )
+}
+
+/**
+ * Hybrid plural string lookup:
+ * - For built-in EN / RU: delegates directly to standard Android `<plurals>` resources.
+ * - For custom imported JSON languages: resolves via [LocalUiPluralsOverride] + CLDR [android.icu.text.PluralRules].
+ */
+@Composable
+@ReadOnlyComposable
+fun pluralStringResource(@PluralsRes id: Int, quantity: Int, vararg formatArgs: Any): String {
+    val languageCode = LocalAppLanguageCode.current
+    val uiPluralsOverride = LocalUiPluralsOverride.current
+    val context = LocalContext.current
+    @Suppress("UNUSED_VARIABLE")
+    val revision = LocalLocalizationRevision.current
+    val args = if (formatArgs.isEmpty()) arrayOf<Any>(quantity) else formatArgs
+    if (uiPluralsOverride == null &&
+        (languageCode == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE ||
+            languageCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE)
+    ) {
+        return LocalizationCatalog.ensureLocalizedResources(context, languageCode)
+            .getQuantityString(id, quantity, *args)
+    }
+    val baseResources = LocalizationCatalog.ensureEnglishBaseResources(context)
+    return LocalizationCatalog.resolveQuantityString(
+        resId = id,
+        quantity = quantity,
+        baseResources = baseResources,
+        languageCode = languageCode,
+        uiPluralsOverride = uiPluralsOverride,
+        formatArgs = args
     )
 }

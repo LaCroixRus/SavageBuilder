@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Savage Builder</string>
+    <string name="app_name" translatable="false">Savage Builder</string>
 
     <!-- Common -->
     <string name="common_close">Close</string>
@@ -43,6 +43,8 @@
     <string name="roster_open_sheet">Sheet</string>
     <string name="roster_share">Share</string>
     <string name="roster_export_json">JSON</string>
+    <string name="roster_export_pdf">Export to PDF</string>
+    <string name="roster_coming_soon">Soon</string>
     <string name="roster_duplicate_cd">Duplicate character</string>
     <string name="roster_delete_cd">Delete character</string>
     <string name="roster_more_actions_cd">Character actions</string>

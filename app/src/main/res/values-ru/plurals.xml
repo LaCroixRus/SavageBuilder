@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="plural_levels">
+        <item quantity="one">%d уровень</item>
+        <item quantity="few">%d уровня</item>
+        <item quantity="many">%d уровней</item>
+        <item quantity="other">%d уровня</item>
+    </plurals>
+    <plurals name="plural_entries">
+        <item quantity="one">%d запись</item>
+        <item quantity="few">%d записи</item>
+        <item quantity="many">%d записей</item>
+        <item quantity="other">%d записи</item>
+    </plurals>
+    <plurals name="plural_items">
+        <item quantity="one">%d предмет</item>
+        <item quantity="few">%d предмета</item>
+        <item quantity="many">%d предметов</item>
+        <item quantity="other">%d предмета</item>
+    </plurals>
+    <plurals name="plural_points">
+        <item quantity="one">%d очко</item>
+        <item quantity="few">%d очка</item>
+        <item quantity="many">%d очков</item>
+        <item quantity="other">%d очка</item>
+    </plurals>
+    <plurals name="plural_advances">
+        <item quantity="one">%d продвижение</item>
+        <item quantity="few">%d продвижения</item>
+        <item quantity="many">%d продвижений</item>
+        <item quantity="other">%d продвижения</item>
+    </plurals>
+    <plurals name="plural_rounds">
+        <item quantity="one">%d патрон</item>
+        <item quantity="few">%d патрона</item>
+        <item quantity="many">%d патронов</item>
+        <item quantity="other">%d патрона</item>
+    </plurals>
+    <plurals name="plural_characters">
+        <item quantity="one">%d персонаж</item>
+        <item quantity="few">%d персонажа</item>
+        <item quantity="many">%d персонажей</item>
+        <item quantity="other">%d персонажа</item>
+    </plurals>
+    <plurals name="plural_folders">
+        <item quantity="one">%d папка</item>
+        <item quantity="few">%d папки</item>
+        <item quantity="many">%d папок</item>
+        <item quantity="other">%d папки</item>
+    </plurals>
+</resources>

@@ -40,6 +40,7 @@ data class LocalizationPackage(
     val shortCode: String,
     val metadata: CustomModuleMetadata,
     val uiStrings: Map<String, String> = emptyMap(),
+    val uiPlurals: Map<String, Map<String, String>> = emptyMap(),
     val catalog: Map<String, LocalizedCatalogEntry> = emptyMap()
 )
 
@@ -57,7 +58,8 @@ data class LocalizationPreviewInfo(
     val shortCode: String,
     val uiStringCount: Int,
     val catalogEntryCount: Int,
-    val localizationPackage: LocalizationPackage
+    val localizationPackage: LocalizationPackage,
+    val uiPluralCount: Int = 0
 )
 
 data class LocalizationCatalogState(

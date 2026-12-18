@@ -1,6 +1,0 @@
-{
-  "name": "Savage Builder",
-  "description": "Конструктор персонажей для настольной ролевой системы Savage Worlds Adventure Edition (SWADE)",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

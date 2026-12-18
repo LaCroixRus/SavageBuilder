@@ -331,7 +331,6 @@ internal fun RosterHeroGridCard(
     character: SwadeCharacter,
     folder: CharacterFolder?,
     onOpenSheet: () -> Unit,
-    onShareJson: () -> Unit,
     onExportJson: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
@@ -340,7 +339,6 @@ internal fun RosterHeroGridCard(
     CharacterRosterCard(
         character = character,
         onOpenSheet = onOpenSheet,
-        onShareJson = onShareJson,
         onExportJson = onExportJson,
         onDuplicate = onDuplicate,
         onDelete = onDelete,

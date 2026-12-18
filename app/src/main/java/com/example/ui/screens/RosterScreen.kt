@@ -252,28 +252,6 @@ fun RosterScreen(
                         val isSearchQueryActive =
                             content.isSearchActive && content.searchQuery.trim().isNotEmpty()
 
-                        val shareCharacter: (SwadeCharacter) -> Unit = { character ->
-                            coroutineScope.launch {
-                                viewModel.prepareShareJsonFile(character)
-                                    .onSuccess { file ->
-                                        CharacterFileActions.launchShareJsonIntent(
-                                            context = context,
-                                            file = file,
-                                            characterName = character.name
-                                        ).onFailure { err ->
-                                            snackbarHostState.showSnackbar(
-                                                err.localizedMessage ?: context.getString(R.string.roster_error_share_menu)
-                                            )
-                                        }
-                                    }
-                                    .onFailure { err ->
-                                        snackbarHostState.showSnackbar(
-                                            err.localizedMessage ?: context.getString(R.string.roster_error_prepare_json)
-                                        )
-                                    }
-                            }
-                        }
-
                         Column(modifier = Modifier.fillMaxSize()) {
                             RosterFolderBar(
                                 content = content,
@@ -400,7 +378,6 @@ fun RosterScreen(
                                                     character = character,
                                                     folder = character.folderId?.let { content.foldersById[it] },
                                                     onOpenSheet = { onOpenSheet(character.id) },
-                                                    onShareJson = { shareCharacter(character) },
                                                     onExportJson = {
                                                         pendingExportCharacter = character
                                                         exportLauncher.launch(CharacterJsonSerializer.suggestedFileName(character))
@@ -441,7 +418,6 @@ fun RosterScreen(
                                             character = character,
                                             folder = character.folderId?.let { content.foldersById[it] },
                                             onOpenSheet = { onOpenSheet(character.id) },
-                                            onShareJson = { shareCharacter(character) },
                                             onExportJson = {
                                                 pendingExportCharacter = character
                                                 exportLauncher.launch(CharacterJsonSerializer.suggestedFileName(character))

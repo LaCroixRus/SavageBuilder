@@ -26,8 +26,8 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -267,7 +267,6 @@ fun EmptyRosterCard(
 fun CharacterRosterCard(
     character: SwadeCharacter,
     onOpenSheet: () -> Unit,
-    onShareJson: () -> Unit,
     onExportJson: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
@@ -354,15 +353,6 @@ fun CharacterRosterCard(
                         modifier = Modifier.testTag("character_menu_dropdown_${character.id}")
                     ) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.roster_share)) },
-                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                            onClick = {
-                                menuExpanded = false
-                                onShareJson()
-                            },
-                            modifier = Modifier.testTag("share_json_${character.id}")
-                        )
-                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.roster_export_json)) },
                             leadingIcon = { Icon(Icons.Default.SaveAlt, contentDescription = null) },
                             onClick = {
@@ -370,6 +360,44 @@ fun CharacterRosterCard(
                                 onExportJson()
                             },
                             modifier = Modifier.testTag("export_json_${character.id}")
+                        )
+                        val disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.roster_export_pdf),
+                                    color = disabledContentColor
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = null,
+                                    tint = disabledContentColor
+                                )
+                            },
+                            trailingIcon = {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = CutCornerShape(4.dp),
+                                    modifier = Modifier.border(
+                                        width = 0.8.dp,
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                        shape = CutCornerShape(4.dp)
+                                    )
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.roster_coming_soon),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = disabledContentColor,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            },
+                            enabled = false,
+                            onClick = {},
+                            modifier = Modifier.testTag("export_pdf_${character.id}")
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.roster_duplicate_cd)) },

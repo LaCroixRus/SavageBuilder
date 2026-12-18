@@ -28,6 +28,14 @@ object LocalizationParser {
         }
     }
 
+    private val englishPluralResourceFields: List<Pair<String, Int>> by lazy {
+        com.example.R.plurals::class.java.fields.mapNotNull { field ->
+            if (Modifier.isStatic(field.modifiers) && field.type == Int::class.javaPrimitiveType) {
+                runCatching { field.name to field.getInt(null) }.getOrNull()
+            } else null
+        }
+    }
+
     fun isLocalizationPackageRoot(root: Map<String, Any?>): Boolean {
         val format = (root["format"] as? String)?.trim().orEmpty()
         if (format.equals("localization", ignoreCase = true)) return true
@@ -35,7 +43,9 @@ object LocalizationParser {
         val metaObj = root["module"] as? Map<String, Any?>
         val origin = (metaObj?.get("origin") as? String)?.trim().orEmpty()
         if (origin in CustomModuleMetadata.LOCALIZATION_ORIGINS) return true
-        val hasLocPayload = root["uiStrings"] is Map<*, *> || root["catalog"] is Map<*, *>
+        val hasLocPayload = root["uiStrings"] is Map<*, *> ||
+            root["uiPlurals"] is Map<*, *> ||
+            root["catalog"] is Map<*, *>
         val hasRuleArrays = listOf("abilities", "ancestries", "skills", "hindrances", "edges", "gear", "powers")
             .any { root[it] is List<*> }
         return hasLocPayload && !hasRuleArrays
@@ -155,6 +165,26 @@ object LocalizationParser {
             }
         }
 
+        val uiPlurals = linkedMapOf<String, Map<String, String>>()
+        val rawPlurals = root["uiPlurals"] as? Map<*, *>
+        rawPlurals?.forEach { (k, v) ->
+            val key = (k as? String)?.trim().orEmpty()
+            val formsRaw = v as? Map<*, *>
+            if (key.isNotBlank() && formsRaw != null) {
+                val forms = linkedMapOf<String, String>()
+                formsRaw.forEach { (fk, fv) ->
+                    val formKey = (fk as? String)?.trim()?.lowercase().orEmpty()
+                    val formVal = fv as? String
+                    if (formKey in VALID_PLURAL_QUANTITIES && !formVal.isNullOrBlank()) {
+                        forms[formKey] = formVal
+                    }
+                }
+                if (forms.isNotEmpty()) {
+                    uiPlurals[key] = forms
+                }
+            }
+        }
+
         val catalog = linkedMapOf<String, LocalizedCatalogEntry>()
         val rawCatalog = root["catalog"] as? Map<*, *>
         rawCatalog?.forEach { (k, v) ->
@@ -167,11 +197,11 @@ object LocalizationParser {
         }
 
         val warnings = mutableListOf<String>()
-        if (uiStrings.isEmpty() && catalog.isEmpty()) {
+        if (uiStrings.isEmpty() && uiPlurals.isEmpty() && catalog.isEmpty()) {
             val msg = LocalizationCatalog.tr(
                 key = "model_loc_err_empty_payload",
-                defaultEn = "Localization file contains no uiStrings or catalog entries",
-                legacyRu = "Файл локализации не содержит ни ключей uiStrings, ни записей catalog",
+                defaultEn = "Localization file contains no uiStrings, uiPlurals, or catalog entries",
+                legacyRu = "Файл локализации не содержит ключей uiStrings, uiPlurals или записей catalog",
                 lang = lang
             )
             return CustomModuleParsePreview(
@@ -228,6 +258,7 @@ object LocalizationParser {
             shortCode = shortCode,
             metadata = meta,
             uiStrings = uiStrings,
+            uiPlurals = uiPlurals,
             catalog = catalog
         )
 
@@ -249,7 +280,8 @@ object LocalizationParser {
                 shortCode = shortCode,
                 uiStringCount = uiStrings.size,
                 catalogEntryCount = catalog.size,
-                localizationPackage = locPkg
+                localizationPackage = locPkg,
+                uiPluralCount = uiPlurals.size
             )
         )
     }
@@ -348,6 +380,7 @@ object LocalizationParser {
                 "author" to pkg.metadata.author
             ),
             "uiStrings" to pkg.uiStrings.toSortedMap(),
+            "uiPlurals" to pkg.uiPlurals.toSortedMap().mapValues { (_, forms) -> forms.toSortedMap() },
             "catalog" to pkg.catalog.toSortedMap().mapValues { (_, entry) -> catalogEntryToMap(entry) }
         )
         return SwadeJsonWriter.format(root)
@@ -376,9 +409,24 @@ object LocalizationParser {
     ): String {
         val uiMap = sortedMapOf<String, String>()
         uiMap.putAll(collectEnglishReferenceStrings(context))
-        // Also merge any missing model_* keys from the built-in Russian template keys mapped via English fallback
         extraUiStrings.forEach { (k, v) ->
             uiMap.putIfAbsent(k, v)
+        }
+        val pluralsMap = sortedMapOf<String, Map<String, String>>()
+        if (context != null) {
+            val baseRes = LocalizationCatalog.ensureEnglishBaseResources(context)
+            englishPluralResourceFields.forEach { (key, resId) ->
+                val one = runCatching { baseRes.getQuantityString(resId, 1, 1) }.getOrNull()
+                    ?.replace(Regex("(?<!%)\\b1\\b"), "%d")
+                val other = runCatching { baseRes.getQuantityString(resId, 5, 5) }.getOrNull()
+                    ?.replace(Regex("(?<!%)\\b5\\b"), "%d")
+                if (!one.isNullOrBlank() || !other.isNullOrBlank()) {
+                    pluralsMap[key] = linkedMapOf<String, String>().apply {
+                        if (!one.isNullOrBlank()) put("one", one)
+                        if (!other.isNullOrBlank()) put("other", other)
+                    }
+                }
+            }
         }
 
         val coreData = SwadeCatalog.coreCatalogData(context)
@@ -479,10 +527,13 @@ object LocalizationParser {
                 shortCode = "XX",
                 metadata = templateMeta,
                 uiStrings = uiMap,
+                uiPlurals = pluralsMap,
                 catalog = catalogMap
             )
         )
     }
+
+    private val VALID_PLURAL_QUANTITIES = setOf("zero", "one", "two", "few", "many", "other")
 
     fun localizationGuideText(lang: AppLanguage = AppLanguageHolder.current): String =
         LocalizationCatalog.tr(

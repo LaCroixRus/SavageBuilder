@@ -80,16 +80,39 @@ class AppSettingsRepository private constructor(
     private val appContext: Context? = null
 ) {
     private val _settings = MutableStateFlow(
-        readFromPrefs().also { applyLanguageState(it.languageCode) }
+        readFromPrefs().also { applyLanguageState(it.languageCode, syncSystemLocale = false) }
     )
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
+    private fun readSystemPreferredBuiltInCode(): String {
+        val ctx = appContext
+        if (ctx != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val sysLocales = runCatching {
+                ctx.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales
+            }.getOrNull()
+            if (sysLocales != null && !sysLocales.isEmpty) {
+                val primary = LocalizationCatalog.normalizeCode(sysLocales[0]?.language)
+                if (primary == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE ||
+                    primary == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
+                ) {
+                    return primary
+                }
+            }
+        }
+        return LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
+    }
+
     private fun readFromPrefs(): AppSettings {
-        val rawCode = prefs.getString(
-            KEY_LANGUAGE,
-            LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
-        )
-        val normCode = LocalizationCatalog.normalizeCode(rawCode)
+        val manualOverride = prefs.getString(KEY_MANUAL_LANGUAGE, null)
+            ?.takeIf { it.isNotBlank() }
+        val legacySaved = prefs.getString(KEY_LANGUAGE, null)
+            ?.takeIf { it.isNotBlank() }
+        // Manual in-app choice (EN, RU, or imported JSON language) ALWAYS takes priority over system language
+        val resolvedCode = when {
+            manualOverride != null -> LocalizationCatalog.normalizeCode(manualOverride)
+            legacySaved != null -> LocalizationCatalog.normalizeCode(legacySaved)
+            else -> readSystemPreferredBuiltInCode()
+        }
         return AppSettings(
             themeMode = AppThemeMode.fromId(prefs.getString(KEY_THEME_MODE, AppThemeMode.DARK.id)),
             fullscreenDiceEnabled = prefs.getBoolean(KEY_FULLSCREEN_DICE, true),
@@ -98,11 +121,27 @@ class AppSettingsRepository private constructor(
             ),
             hapticEnabled = prefs.getBoolean(KEY_HAPTIC_ENABLED, true),
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
-            languageCode = normCode
+            languageCode = resolvedCode
         )
     }
 
-    private fun applyLanguageState(code: String) {
+    private fun syncAndroidPerAppLocaleIfBuiltIn(code: String) {
+        val ctx = appContext ?: return
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+        val norm = LocalizationCatalog.normalizeCode(code)
+        // Android LocaleManager only accepts statically declared locales (en, ru);
+        // custom JSON languages stay stored as manual in-app overrides and are never wiped by the OS.
+        if (norm == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE ||
+            norm == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
+        ) {
+            runCatching {
+                val lm = ctx.getSystemService(android.app.LocaleManager::class.java)
+                lm?.applicationLocales = android.os.LocaleList.forLanguageTags(norm)
+            }
+        }
+    }
+
+    private fun applyLanguageState(code: String, syncSystemLocale: Boolean) {
         val norm = LocalizationCatalog.normalizeCode(code)
         AppLanguageHolder.currentCode = norm
         AppLanguageHolder.current = AppLanguage.fromCode(norm)
@@ -110,19 +149,45 @@ class AppSettingsRepository private constructor(
             LocalizationCatalog.ensureBuiltinRuAvailable(appContext)
         }
         LocalizationCatalog.setActiveLanguageCode(norm)
+        if (syncSystemLocale) {
+            syncAndroidPerAppLocaleIfBuiltIn(norm)
+        }
     }
 
-    private fun persist(updated: AppSettings) {
-        applyLanguageState(updated.languageCode)
-        prefs.edit()
+    private fun persist(
+        updated: AppSettings,
+        manualOverrideCode: String? = prefs.getString(KEY_MANUAL_LANGUAGE, null),
+        updateManualOverride: Boolean = false,
+        clearLegacyLanguage: Boolean = false,
+        syncSystemLocale: Boolean = false
+    ) {
+        applyLanguageState(updated.languageCode, syncSystemLocale = syncSystemLocale)
+        val editor = prefs.edit()
             .putString(KEY_THEME_MODE, updated.themeMode.id)
             .putBoolean(KEY_FULLSCREEN_DICE, updated.fullscreenDiceEnabled)
             .putString(KEY_POPUP_DURATION, updated.popupDuration.id)
             .putBoolean(KEY_HAPTIC_ENABLED, updated.hapticEnabled)
             .putBoolean(KEY_SOUND_ENABLED, updated.soundEnabled)
-            .putString(KEY_LANGUAGE, updated.languageCode)
-            .apply()
+        if (clearLegacyLanguage) {
+            editor.remove(KEY_LANGUAGE)
+        } else {
+            editor.putString(KEY_LANGUAGE, updated.languageCode)
+        }
+        if (updateManualOverride) {
+            if (manualOverrideCode != null) {
+                editor.putString(KEY_MANUAL_LANGUAGE, manualOverrideCode)
+            } else {
+                editor.remove(KEY_MANUAL_LANGUAGE)
+            }
+        }
+        editor.apply()
     }
+
+    fun hasManualLanguageOverride(): Boolean =
+        !prefs.getString(KEY_MANUAL_LANGUAGE, null).isNullOrBlank()
+
+    fun manualLanguageOverride(): String? =
+        prefs.getString(KEY_MANUAL_LANGUAGE, null)?.takeIf { it.isNotBlank() }
 
     fun setThemeMode(mode: AppThemeMode) {
         update { it.copy(themeMode = mode) }
@@ -153,7 +218,46 @@ class AppSettingsRepository private constructor(
         if (normalized == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE && appContext != null) {
             LocalizationCatalog.ensureBuiltinRuAvailable(appContext)
         }
-        update { it.copy(languageCode = normalized) }
+        var latest: AppSettings? = null
+        _settings.update { current ->
+            val next = current.copy(languageCode = normalized)
+            latest = next
+            next
+        }
+        latest?.let {
+            persist(
+                updated = it,
+                manualOverrideCode = normalized,
+                updateManualOverride = true,
+                syncSystemLocale = true
+            )
+        }
+    }
+
+    fun followSystemLanguage() {
+        val ctx = appContext
+        if (ctx != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            runCatching {
+                ctx.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales =
+                    android.os.LocaleList.getEmptyLocaleList()
+            }
+        }
+        val resolvedSystemCode = readSystemPreferredBuiltInCode()
+        var latest: AppSettings? = null
+        _settings.update { current ->
+            val next = current.copy(languageCode = resolvedSystemCode)
+            latest = next
+            next
+        }
+        latest?.let {
+            persist(
+                updated = it,
+                manualOverrideCode = null,
+                updateManualOverride = true,
+                clearLegacyLanguage = true,
+                syncSystemLocale = false
+            )
+        }
     }
 
     fun syncAvailableLanguageOrFallback(): String? {
@@ -173,13 +277,18 @@ class AppSettingsRepository private constructor(
             latest = next
             next
         }
-        latest?.let(::persist)
+        latest?.let { persist(updated = it) }
     }
 
     fun resetToDefaults() {
         val defaults = AppSettings()
         _settings.value = defaults
-        persist(defaults)
+        persist(
+            updated = defaults,
+            manualOverrideCode = null,
+            updateManualOverride = true,
+            syncSystemLocale = false
+        )
     }
 
     companion object {
@@ -190,6 +299,7 @@ class AppSettingsRepository private constructor(
         private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
         private const val KEY_SOUND_ENABLED = "sound_enabled"
         private const val KEY_LANGUAGE = "app_language"
+        private const val KEY_MANUAL_LANGUAGE = "manual_language_override"
 
         @Volatile
         private var instance: AppSettingsRepository? = null
