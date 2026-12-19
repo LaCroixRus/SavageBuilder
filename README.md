@@ -32,7 +32,7 @@
 
 ---
 
-## Download APK (Open Beta `1.0.0`) / Скачать APK (Открытая бета `1.0.0`)
+## Download APK (v.`1.0.0`) / Скачать APK (v.`1.0.0`)
 
 ### English
 
@@ -77,24 +77,6 @@ Pre-built Android APKs are published automatically via **GitHub Releases** whene
 - **Броски кубов и история**: взрывающиеся кубы, Wild Die, критические провалы, опциональный полноэкранный оверлей в стиле ар-деко и история бросков по каждому персонажу.
 - **Папки, портреты и JSON-переносимость**: многоуровневые папки героев, обрезка и хранение портретов, полный импорт/экспорт/шеринг персонажа в JSON.
 - **Пользовательские модули правил и локализации**: импорт контент-пакетов JSON/JSONC, встроенные конструкторы рас и снаряжения, подключаемая локализация UI и каталога (английский по умолчанию + встроенный русский модуль + экспорт шаблонов).
-
----
-
-## Tech Stack / Технологический стек
-
-### English
-
-- **Language**: Kotlin
-- **UI**: Jetpack Compose + Material Design 3 + Navigation Compose
-- **Architecture**: MVVM + Coordinators + Local JSON file repositories
-- **Testing**: JUnit 4, Kotlin Coroutines Test, Robolectric, Compose UI Test
-
-### Русский
-
-- **Язык**: Kotlin
-- **UI**: Jetpack Compose + Material Design 3 + Navigation Compose
-- **Архитектура**: MVVM + координаторы + локальные JSON-репозитории
-- **Тестирование**: JUnit 4, Kotlin Coroutines Test, Robolectric, Compose UI Test
 
 ---
 
