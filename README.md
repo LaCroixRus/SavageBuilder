@@ -98,52 +98,6 @@ Pre-built Android APKs are published automatically via **GitHub Releases** whene
 
 ---
 
-## Build, Test & Release CI / Сборка, тесты и CI-релизы
-
-### English
-
-No external API keys or backend accounts are required — Savage Builder runs 100% locally on device.
-
-```bash
-# Run all unit and Robolectric tests
-./gradlew :app:testDebugUnitTest
-
-# Build a debug APK (output: app/build/outputs/apk/debug/app-debug.apk)
-./gradlew :app:assembleDebug
-
-# Run Android Lint
-./gradlew :app:lintDebug
-```
-
-**Automated GitHub Actions Releases**
-
-- Every push and pull request runs `:app:testDebugUnitTest` and builds a debug APK artifact.
-- Pushing a `v*` tag (e.g. `git tag v1.0.0-beta.1 && git push origin v1.0.0-beta.1`) automatically creates a **GitHub Release** and attaches the compiled APK.
-- If `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` repository secrets are configured, the workflow signs a release APK; otherwise it attaches an Open Beta debug-signed APK automatically.
-
-### Русский
-
-Внешние API-ключи и бэкенд-аккаунты не требуются — Savage Builder работает полностью локально на устройстве.
-
-```bash
-# Запустить все юнит-тесты и тесты Robolectric
-./gradlew :app:testDebugUnitTest
-
-# Собрать debug-APK (результат: app/build/outputs/apk/debug/app-debug.apk)
-./gradlew :app:assembleDebug
-
-# Запустить Android Lint
-./gradlew :app:lintDebug
-```
-
-**Автоматические релизы через GitHub Actions**
-
-- Каждый push и pull request запускает `:app:testDebugUnitTest` и собирает артефакт debug-APK.
-- Пуш тега `v*` (например, `git tag v1.0.0-beta.1 && git push origin v1.0.0-beta.1`) автоматически создаёт **GitHub Release** и прикрепляет собранный APK.
-- Если настроены секреты репозитория `KEYSTORE_BASE64`, `STORE_PASSWORD` и `KEY_PASSWORD`, workflow подписывает release-APK; иначе автоматически прикрепляется Open Beta APK с debug-подписью.
-
----
-
 ## Licensing & Scope (`LICENSE`) / Лицензирование и область применения (`LICENSE`)
 
 ### English
