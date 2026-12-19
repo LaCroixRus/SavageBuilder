@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/Download-Open%20Beta%20APK%20(v1.0.0--beta.1)-D4AF37?style=for-the-badge&logo=android&logoColor=171411" alt="Download Open Beta APK" /></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/Download-v1.0.0-D4AF37?style=for-the-badge&logo=android&logoColor=171411" alt="Download Open Beta APK" /></a>
 </p>
 
 ---
