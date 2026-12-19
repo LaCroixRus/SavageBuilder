@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CutCornerShape
@@ -119,12 +120,25 @@ fun CharacterSheetScreen(
     val lang = LocalAppLanguage.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val pagerState = rememberPagerState(pageCount = { 3 })
     val tabTitles = listOf(
         stringResource(R.string.sheet_tab_overview),
         stringResource(R.string.sheet_tab_combat),
         stringResource(R.string.sheet_tab_magic)
     )
+    val realPageCount = tabTitles.size
+    val virtualPageCount = realPageCount * VIRTUAL_PAGER_CYCLES
+    val initialVirtualPage = remember(realPageCount) {
+        val mid = virtualPageCount / 2
+        mid - (mid % realPageCount)
+    }
+    val pagerState = rememberPagerState(
+        initialPage = initialVirtualPage,
+        pageCount = { virtualPageCount }
+    )
+    val currentRealPage = realSheetPageIndex(pagerState.currentPage, realPageCount)
+    val overviewListState = rememberLazyListState()
+    val combatListState = rememberLazyListState()
+    val magicListState = rememberLazyListState()
 
     var showPurseDialog by remember { mutableStateOf(false) }
     var showAddContainerDialog by remember { mutableStateOf(false) }
@@ -235,6 +249,7 @@ fun CharacterSheetScreen(
         character.inventoryItems.filter { it.quantity > 0 }.groupBy { it.containerId }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     DiceRollPresentationHost(
         result = state.lastDiceRoll,
         settings = appSettings
@@ -386,14 +401,25 @@ fun CharacterSheetScreen(
                     .padding(innerPadding)
             ) {
                 PrimaryTabRow(
-                    selectedTabIndex = pagerState.currentPage,
+                    selectedTabIndex = currentRealPage,
                     containerColor = MaterialTheme.colorScheme.background
                 ) {
                     tabTitles.forEachIndexed { index, title ->
                         Tab(
-                            selected = pagerState.currentPage == index,
+                            selected = currentRealPage == index,
                             onClick = {
-                                coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                                val delta = shortestCircularPageDelta(
+                                    from = currentRealPage,
+                                    to = index,
+                                    pageCount = realPageCount
+                                )
+                                if (delta != 0) {
+                                    val targetVirtualPage = (pagerState.currentPage + delta)
+                                        .coerceIn(0, virtualPageCount - 1)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(targetVirtualPage)
+                                    }
+                                }
                             },
                             text = {
                                 Text(
@@ -419,7 +445,7 @@ fun CharacterSheetScreen(
                             .fillMaxSize()
                             .testTag("sheet_horizontal_pager")
                     ) { page ->
-                        when (page) {
+                        when (realSheetPageIndex(page, realPageCount)) {
                             0 -> CharacterOverviewPage(
                                 character = character,
                                 ancestry = ancestry,
@@ -446,21 +472,24 @@ fun CharacterSheetScreen(
                                 onShowCustomItemDialog = { showCustomItemDialog = true },
                                 onShowAddContainerDialog = { showAddContainerDialog = true },
                                 onSelectItemActions = { entry -> selectedItemForActions = entry },
-                                onSelectTraitDetails = { trait -> selectedTraitForDetails = trait }
+                                onSelectTraitDetails = { trait -> selectedTraitForDetails = trait },
+                                listState = overviewListState
                             )
                             1 -> CharacterCombatPage(
                                 character = character,
                                 derived = derived,
                                 containers = containers,
                                 viewModel = viewModel,
-                                onModifyWeapon = { entry -> modifyingItemEntry = entry }
+                                onModifyWeapon = { entry -> modifyingItemEntry = entry },
+                                listState = combatListState
                             )
                             else -> CharacterMagicPage(
                                 character = character,
                                 derived = derived,
                                 viewModel = viewModel,
                                 onOpenPowerShop = { showPowerShopDialog = true },
-                                onOpenPpDialog = { showPowerPointsDialog = true }
+                                onOpenPpDialog = { showPowerPointsDialog = true },
+                                listState = magicListState
                             )
                         }
                     }
@@ -474,6 +503,22 @@ fun CharacterSheetScreen(
                 }
             }
         }
+    }
+    }
+
+    if (showCatalogPicker) {
+        FullscreenGearShopDialog(
+            character = character,
+            containers = containers,
+            onApplyTransaction = { changes, purchase ->
+                viewModel.applyGearShopTransaction(
+                    changes = changes,
+                    purchase = purchase,
+                    onApplied = { showCatalogPicker = false }
+                )
+            },
+            onDismiss = { showCatalogPicker = false }
+        )
     }
     }
 
@@ -545,21 +590,6 @@ fun CharacterSheetScreen(
         AddContainerDialog(
             onCreate = viewModel::addCustomContainer,
             onDismiss = { showAddContainerDialog = false }
-        )
-    }
-
-    if (showCatalogPicker) {
-        FullscreenGearShopDialog(
-            character = character,
-            containers = containers,
-            onApplyTransaction = { changes, purchase ->
-                viewModel.applyGearShopTransaction(
-                    changes = changes,
-                    purchase = purchase,
-                    onApplied = { showCatalogPicker = false }
-                )
-            },
-            onDismiss = { showCatalogPicker = false }
         )
     }
 
@@ -696,4 +726,14 @@ fun CharacterSheetScreen(
         )
     }
     }
+}
+
+private const val VIRTUAL_PAGER_CYCLES = 100_000
+
+internal fun realSheetPageIndex(virtualPage: Int, pageCount: Int): Int =
+    ((virtualPage % pageCount) + pageCount) % pageCount
+
+internal fun shortestCircularPageDelta(from: Int, to: Int, pageCount: Int): Int {
+    val raw = ((to - from) % pageCount + pageCount) % pageCount
+    return if (raw > pageCount / 2) raw - pageCount else raw
 }

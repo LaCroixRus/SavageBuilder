@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
@@ -24,6 +25,8 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.R
@@ -41,6 +44,8 @@ import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.ui.screens.BuilderScreen
 import com.savagebuilder.app.ui.screens.CharacterSheetScreen
 import com.savagebuilder.app.ui.screens.RosterScreen
+import com.savagebuilder.app.ui.screens.realSheetPageIndex
+import com.savagebuilder.app.ui.screens.shortestCircularPageDelta
 import com.savagebuilder.app.ui.theme.SavageBuilderTheme
 import com.savagebuilder.app.viewmodel.BuilderViewModel
 import com.savagebuilder.app.viewmodel.CharacterSheetViewModel
@@ -1720,6 +1725,8 @@ class ComposeUiCujTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("fullscreen_gear_shop_dialog").fetchSemanticsNodes().isNotEmpty()
         }
+        // Bottom purchase bar stays hidden while no changes are staged
+        assertTrue(composeRule.onAllNodesWithTag("gear_shop_bottom_bar").fetchSemanticsNodes().isEmpty())
 
         // 1. In Buy for $ mode: sell existing Dagger (- -> 0, +$25 refund), stage Long Sword (+ -> 1, -$300, shows warning)
         // Purse must NOT change until "Купить" is pressed!
@@ -1729,6 +1736,7 @@ class ComposeUiCujTest {
         composeRule.waitForIdle()
         assertEquals(500L, sheetVm.uiState.value.character.purseMoney)
         // Positive shop balance (+$25 refund) turns confirm button to "Продать"
+        composeRule.onNodeWithTag("gear_shop_bottom_bar").assertIsDisplayed()
         composeRule.onNodeWithTag("gear_shop_confirm_btn").assertTextEquals("Продать")
 
         composeRule.onNodeWithTag("gear_shop_list")
@@ -1764,6 +1772,7 @@ class ComposeUiCujTest {
         }
         composeRule.onNodeWithTag("catalog_loot_mode_chip").performClick()
         composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithTag("gear_shop_bottom_bar").fetchSemanticsNodes().isEmpty())
 
         // Price sort chips & purse header hidden in Loot mode; Dagger card does not show "$25"
         assertTrue(composeRule.onAllNodesWithTag("gear_shop_purse_label").fetchSemanticsNodes().isEmpty())
@@ -2470,6 +2479,75 @@ class ComposeUiCujTest {
         }
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithTag("dice_roll_fullscreen_overlay").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `CharacterSheetScreen pager cycles in both directions, takes shortest tab path, and preserves scroll position`() {
+        assertEquals(2, realSheetPageIndex(-1, 3))
+        assertEquals(0, realSheetPageIndex(3, 3))
+        assertEquals(1, realSheetPageIndex(4, 3))
+        assertEquals(-1, shortestCircularPageDelta(from = 0, to = 2, pageCount = 3))
+        assertEquals(1, shortestCircularPageDelta(from = 2, to = 0, pageCount = 3))
+        assertEquals(1, shortestCircularPageDelta(from = 0, to = 1, pageCount = 3))
+        assertEquals(-1, shortestCircularPageDelta(from = 2, to = 1, pageCount = 3))
+        assertEquals(0, shortestCircularPageDelta(from = 1, to = 1, pageCount = 3))
+
+        val charId = runBlocking {
+            repository.createCharacter(
+                SwadeCharacter(
+                    name = "ЦиклТест",
+                    isFinalized = true,
+                    rank = "novice"
+                )
+            ).getOrThrow()
+        }
+        val sheetVm = CharacterSheetViewModel(repository, charId)
+
+        composeRule.setContent {
+            SavageBuilderTheme {
+                CharacterSheetScreen(
+                    viewModel = sheetVm,
+                    onNavigateBack = {}
+                )
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("sheet_tab_0").assertIsSelected()
+
+        // Scroll Overview down before circling through other tabs
+        composeRule.onNodeWithTag("sheet_page_overview")
+            .performScrollToNode(hasTestTag("inventory_add_catalog_button"))
+        val shopBtnTopBefore = composeRule.onNodeWithTag("inventory_add_catalog_button")
+            .fetchSemanticsNode().boundsInRoot.top
+
+        // Swipe right from Overview (0) -> wraps directly to Magic (2)
+        composeRule.onNodeWithTag("sheet_horizontal_pager").performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("sheet_page_magic").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("sheet_tab_2").assertIsSelected()
+
+        // Swipe left from Magic (2) -> wraps directly back to Overview (0)
+        composeRule.onNodeWithTag("sheet_horizontal_pager").performTouchInput { swipeLeft() }
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("sheet_tab_0").assertIsSelected()
+
+        // Overview vertical scroll position is preserved after returning via the loop
+        val shopBtnTopAfter = composeRule.onNodeWithTag("inventory_add_catalog_button")
+            .fetchSemanticsNode().boundsInRoot.top
+        assertEquals(shopBtnTopBefore, shopBtnTopAfter, 2.0f)
+
+        // Tapping tab 2 from tab 0 jumps directly without stopping at Combat (1)
+        composeRule.onNodeWithTag("sheet_tab_2").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("sheet_page_magic").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("sheet_tab_2").assertIsSelected()
     }
 }
 

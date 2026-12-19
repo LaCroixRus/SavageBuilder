@@ -1,6 +1,14 @@
 package com.savagebuilder.app.ui.components
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,7 +55,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -57,17 +65,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import com.savagebuilder.app.ui.theme.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.R
 import com.savagebuilder.app.model.GearCategory
@@ -239,36 +242,22 @@ fun FullscreenGearShopDialog(
     val hasActiveChanges = if (purchaseMode) activeBuyChanges.isNotEmpty() else activeLootChanges.isNotEmpty()
     val netLootDelta = remember(activeLootChanges) { activeLootChanges.values.sum() }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        val view = LocalView.current
-        val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        if (!view.isInEditMode) {
-            SideEffect {
-                val dialogWindow = (view.parent as? DialogWindowProvider)?.window
-                if (dialogWindow != null) {
-                    WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
-                    val controller = WindowCompat.getInsetsController(dialogWindow, view)
-                    controller.isAppearanceLightStatusBars = !isDarkTheme
-                    controller.isAppearanceLightNavigationBars = !isDarkTheme
-                }
-            }
-        }
+    BackHandler(onBack = onDismiss)
 
-        Surface(
-            color = MaterialTheme.colorScheme.background,
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("fullscreen_gear_shop_dialog")
-        ) {
-            Scaffold(
-                contentWindowInsets = WindowInsets.safeDrawing,
-                topBar = {
+    val bottomOverlayInsets = WindowInsets.navigationBars
+        .union(WindowInsets.ime)
+        .union(WindowInsets.displayCutout)
+
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures { } }
+            .testTag("fullscreen_gear_shop_dialog")
+    ) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -325,90 +314,83 @@ fun FullscreenGearShopDialog(
                     }
                 },
                 bottomBar = {
-                    Surface(
-                        tonalElevation = 4.dp,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("gear_shop_bottom_bar")
+                    AnimatedVisibility(
+                        visible = hasActiveChanges,
+                        enter = slideInVertically(
+                            animationSpec = tween(durationMillis = 220),
+                            initialOffsetY = { fullHeight -> fullHeight }
+                        ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                        exit = slideOutVertically(
+                            animationSpec = tween(durationMillis = 160),
+                            targetOffsetY = { fullHeight -> fullHeight }
+                        ) + fadeOut(animationSpec = tween(durationMillis = 140))
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        Surface(
+                            tonalElevation = 4.dp,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .windowInsetsPadding(
-                                    WindowInsets.navigationBars
-                                        .union(WindowInsets.ime)
-                                        .union(WindowInsets.displayCutout)
-                                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                                )
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .testTag("gear_shop_bottom_bar")
                         ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                if (purchaseMode) {
-                                    when {
-                                        !hasActiveChanges -> {
-                                            Text(
-                                                text = stringResource(R.string.inv_shop_no_changes_hint),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        previewPurse < 0L -> {
-                                            Text(
-                                                text = stringResource(R.string.inv_shop_insufficient_funds, -previewPurse),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.testTag("gear_shop_summary_text")
-                                            )
-                                        }
-                                        else -> {
-                                            val deltaText = when {
-                                                netBuyCost > 0L -> stringResource(R.string.inv_shop_delta_spend, netBuyCost)
-                                                netBuyCost < 0L -> stringResource(R.string.inv_shop_delta_refund, -netBuyCost)
-                                                else -> stringResource(R.string.inv_shop_delta_even)
-                                            }
-                                            Text(
-                                                text = deltaText,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (netBuyCost < 0L) {
-                                                    MaterialTheme.colorScheme.tertiary
-                                                } else {
-                                                    MaterialTheme.colorScheme.primary
-                                                },
-                                                modifier = Modifier.testTag("gear_shop_summary_text")
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.inv_shop_purse_after, previewPurse),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    Text(
-                                        text = if (hasActiveChanges) {
-                                            stringResource(R.string.inv_shop_loot_summary, activeLootChanges.size)
-                                        } else {
-                                            stringResource(R.string.inv_shop_no_changes_hint)
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (hasActiveChanges) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.testTag("gear_shop_summary_text")
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(
+                                        bottomOverlayInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                                     )
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    if (purchaseMode) {
+                                        when {
+                                            previewPurse < 0L -> {
+                                                Text(
+                                                    text = stringResource(R.string.inv_shop_insufficient_funds, -previewPurse),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.testTag("gear_shop_summary_text")
+                                                )
+                                            }
+                                            else -> {
+                                                val deltaText = when {
+                                                    netBuyCost > 0L -> stringResource(R.string.inv_shop_delta_spend, netBuyCost)
+                                                    netBuyCost < 0L -> stringResource(R.string.inv_shop_delta_refund, -netBuyCost)
+                                                    else -> stringResource(R.string.inv_shop_delta_even)
+                                                }
+                                                Text(
+                                                    text = deltaText,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (netBuyCost < 0L) {
+                                                        MaterialTheme.colorScheme.tertiary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primary
+                                                    },
+                                                    modifier = Modifier.testTag("gear_shop_summary_text")
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.inv_shop_purse_after, previewPurse),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Text(
+                                            text = stringResource(R.string.inv_shop_loot_summary, activeLootChanges.size),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.testTag("gear_shop_summary_text")
+                                        )
+                                    }
                                 }
-                            }
 
                             Spacer(modifier = Modifier.width(12.dp))
 
@@ -451,14 +433,27 @@ fun FullscreenGearShopDialog(
                                     }
                                 )
                             }
+                            }
                         }
                     }
                 }
             ) { innerPadding ->
+                val listBottomSafePadding = if (!hasActiveChanges) {
+                    bottomOverlayInsets
+                        .only(WindowInsetsSides.Bottom)
+                        .asPaddingValues()
+                        .calculateBottomPadding()
+                } else {
+                    0.dp
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                        )
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -485,7 +480,11 @@ fun FullscreenGearShopDialog(
                     }
 
                     LazyColumn(
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = 16.dp + listBottomSafePadding
+                        ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .fillMaxSize()
@@ -672,4 +671,3 @@ fun FullscreenGearShopDialog(
             }
         }
     }
-}

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +48,8 @@ fun CharacterCombatPage(
     derived: DerivedStats,
     containers: List<InventoryContainer>,
     viewModel: CharacterSheetViewModel,
-    onModifyWeapon: (InventoryEntry) -> Unit = {}
+    onModifyWeapon: (InventoryEntry) -> Unit = {},
+    listState: LazyListState = rememberLazyListState()
 ) {
     val hubCallbacks = remember(viewModel, character.wounds, character.fatigue) {
         CombatHubCallbacks(
@@ -62,6 +65,7 @@ fun CharacterCombatPage(
     }
 
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
@@ -104,7 +108,8 @@ fun CharacterMagicPage(
     derived: DerivedStats,
     viewModel: CharacterSheetViewModel,
     onOpenPowerShop: () -> Unit,
-    onOpenPpDialog: () -> Unit
+    onOpenPpDialog: () -> Unit,
+    listState: LazyListState = rememberLazyListState()
 ) {
     val lang = LocalAppLanguage.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
@@ -128,6 +133,7 @@ fun CharacterMagicPage(
     }
 
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
