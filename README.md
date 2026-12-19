@@ -7,7 +7,7 @@
 <h1 align="center">Savage Builder</h1>
 
 <p align="center">
-  <strong>Open Beta — v1.0.0-beta.1</strong>
+  <strong>v1.0.0</strong>
 </p>
 
 <p align="center">
@@ -32,27 +32,27 @@
 
 ---
 
-## Download APK (Open Beta `1.0.0-beta.1`) / Скачать APK (Открытая бета `1.0.0-beta.1`)
+## Download APK (Open Beta `1.0.0`) / Скачать APK (Открытая бета `1.0.0`)
 
 ### English
 
-Pre-built Android APKs are published automatically via **GitHub Releases** whenever a version tag (such as `v1.0.0-beta.1`) is pushed:
+Pre-built Android APKs are published automatically via **GitHub Releases** whenever a version tag (such as `v1.0.0`) is pushed:
 
 1. Open the [**Releases**](../../releases) page of this repository.
 2. Download the latest `savage-builder-*.apk` asset onto your Android device (`Android 7.0` / API 24 or newer).
 3. Allow installation from unknown sources if prompted by Android, then install and launch **Savage Builder**.
 
-> **Open Beta Notice:** Version `1.0.0-beta.1 (Open Beta)` is an active public beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
+> **Open Beta Notice:** Version `1.0.0` is an active public beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
 
 ### Русский
 
-Готовые APK для Android публикуются автоматически через **GitHub Releases** при каждом пуше тега версии (например, `v1.0.0-beta.1`):
+Готовые APK для Android публикуются автоматически через **GitHub Releases** при каждом пуше тега версии (например, `v1.0.0`):
 
 1. Откройте страницу [**Releases**](../../releases) этого репозитория.
 2. Скачайте последний файл `savage-builder-*.apk` на устройство Android (`Android 7.0` / API 24 или новее).
 3. При необходимости разрешите установку из неизвестных источников, затем установите и запустите **Savage Builder**.
 
-> **Примечание об открытой бете:** версия `1.0.0-beta.1 (Open Beta)` — это активная публичная бета. Пожалуйста, экспортируйте JSON-резервные копии важных персонажей перед обновлением или тестированием экспериментальных пользовательских модулей.
+> **Примечание об открытой бете:** версия `1.0.0` — это активная публичная бета-версия. Пожалуйста, экспортируйте JSON-резервные копии важных персонажей перед обновлением или тестированием экспериментальных пользовательских модулей.
 
 ---
 
