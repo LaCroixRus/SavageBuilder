@@ -81,6 +81,34 @@ jobs:
           prerelease: ${{ contains(github.ref_name, 'beta') || contains(github.ref_name, 'alpha') || contains(github.ref_name, 'rc') }}
           files: ${{ steps.build_apk.outputs.apk_path }}
           body: |
-            **Savage Builder — ${{ github.ref_name }} (Open Beta)**
+            **Savage Builder — ${{ github.ref_name }}**
 
             > Unofficial fan product referencing the Savage Worlds game system from Pinnacle Entertainment Group (www.peginc.com). Free ($0) non-commercial distribution. Source code licensed under AGPLv3; Savage Worlds rules, terms, and emblem excluded (see `LICENSE`).
+
+      - name: Push Beta APK to Beta branch
+        if: startsWith(github.ref, 'refs/tags/v') && (contains(github.ref_name, 'beta') || contains(github.ref_name, 'Beta'))
+        env:
+          APK_PATH: ${{ steps.build_apk.outputs.apk_path }}
+        run: |
+          TMP_APK="$(mktemp)"
+          APK_NAME="$(basename "$APK_PATH")"
+          cp "$APK_PATH" "$TMP_APK"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin Beta >/dev/null 2>&1; then
+            git fetch origin Beta
+            git checkout -B Beta origin/Beta
+          else
+            git checkout --orphan Beta
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          mkdir -p releases
+          cp "$TMP_APK" "releases/$APK_NAME"
+          rm -f "$TMP_APK"
+
+          git add -f "releases/$APK_NAME"
+          git commit -m "Add beta APK ${APK_NAME} (${GITHUB_REF_NAME})" || echo "No changes to commit"
+          git push origin Beta
