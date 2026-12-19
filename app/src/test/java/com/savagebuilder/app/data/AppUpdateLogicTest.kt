@@ -1,0 +1,233 @@
+package com.savagebuilder.app.data
+
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class AppUpdateLogicTest {
+
+    @Test
+    fun semVer_comparesCorePrefixShortAndPrerelease() {
+        assertTrue(SemVer.isNewer("v1.0.1", "1.0.0"))
+        assertTrue(SemVer.isNewer("1.2", "1.1.9"))
+        assertTrue(SemVer.isNewer("2.0.0+build.42", "1.9.9"))
+        assertFalse(SemVer.isNewer("v1.0.0", "1.0.0"))
+        assertFalse(SemVer.isNewer("1.0.0-beta.2", "1.0.0"))
+        assertTrue(SemVer.isNewer("1.0.0", "1.0.0-beta.2"))
+        assertTrue(SemVer.isNewer("1.0.0-beta.10", "1.0.0-beta.2"))
+        assertTrue(SemVer.isNewer("1.0.0-beta.1", "1.0.0-alpha.9"))
+        assertFalse(SemVer.isNewer("not-a-version", "1.0.0"))
+        assertEquals("1.2.3", SemVer.normalizeDisplayVersion("v1.2.3"))
+        assertEquals("1.2.3-rc.1", SemVer.normalizeDisplayVersion("V1.2.3-rc.1"))
+    }
+
+    @Test
+    fun sha256Extractor_readsGitHubDigestAndBodyFallback() {
+        val hash = "a".repeat(64)
+        assertEquals(hash, Sha256Extractor.fromGitHubDigest("sha256:${hash.uppercase()}"))
+        assertNull(Sha256Extractor.fromGitHubDigest("md5:1234"))
+        assertNull(Sha256Extractor.fromGitHubDigest(null))
+
+        val body = """
+            Release notes for v1.2.0
+            savage-builder-v1.2.0.apk  $hash
+            Other text
+        """.trimIndent()
+        assertEquals(hash, Sha256Extractor.fromReleaseBody(body, "savage-builder-v1.2.0.apk"))
+
+        val labeledBody = "SHA-256: $hash"
+        assertEquals(hash, Sha256Extractor.fromReleaseBody(labeledBody, "other.apk"))
+        assertNull(Sha256Extractor.fromReleaseBody("Fan product disclaimer only.", "app.apk"))
+    }
+
+    @Test
+    fun parser_extractsFirstApkAndHandlesNullDigestOrMissingApk() {
+        val hash = "b".repeat(64)
+        val json = """
+            {
+              "tag_name": "v1.4.0",
+              "name": "Savage Builder 1.4.0",
+              "body": "Bug fixes",
+              "html_url": "https://github.com/LaCroixRus/SavageBuilder/releases/tag/v1.4.0",
+              "published_at": "2026-12-01T10:00:00Z",
+              "prerelease": false,
+              "assets": [
+                {
+                  "name": "notes.txt",
+                  "state": "uploaded",
+                  "size": 100,
+                  "browser_download_url": "https://example.com/notes.txt"
+                },
+                {
+                  "name": "savage-builder-v1.4.0.apk",
+                  "state": "uploaded",
+                  "size": 123456,
+                  "digest": "sha256:$hash",
+                  "browser_download_url": "https://github.com/LaCroixRus/SavageBuilder/releases/download/v1.4.0/savage-builder-v1.4.0.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val release = GitHubReleaseParser.parseRelease(json)
+        assertNotNull(release)
+        assertEquals("1.4.0", release!!.versionName)
+        assertEquals("savage-builder-v1.4.0.apk", release.apkAsset?.name)
+        assertEquals(123456L, release.apkAsset?.sizeBytes)
+        assertEquals(hash, release.apkAsset?.sha256Hex)
+        assertEquals(Sha256Source.GITHUB_DIGEST, release.apkAsset?.sha256Source)
+
+        val nullDigestJson = """
+            {
+              "tag_name": "v1.5.0",
+              "body": null,
+              "assets": [
+                {
+                  "name": "app.apk",
+                  "state": "uploaded",
+                  "size": 500,
+                  "digest": null,
+                  "browser_download_url": "https://example.com/app.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsedNull = GitHubReleaseParser.parseRelease(nullDigestJson)
+        assertNotNull(parsedNull)
+        assertEquals("", parsedNull!!.releaseNotes)
+        assertNull(parsedNull.apkAsset?.sha256Hex)
+        assertEquals(Sha256Source.NONE, parsedNull.apkAsset?.sha256Source)
+    }
+
+    @Test
+    fun repository_throttles24hAndManualCheckBypassesThrottle() = runTest {
+        var nowMs = 10_000_000L
+        var callCount = 0
+        val storage = InMemoryUpdateCacheStorage()
+        val releaseJson = """
+            {
+              "tag_name": "v1.1.0",
+              "body": "Update",
+              "assets": []
+            }
+        """.trimIndent()
+        val transport = object : AppUpdateTransport {
+            override suspend fun getReleaseJson(
+                url: String,
+                etag: String?,
+                lastModified: String?
+            ): AppUpdateTransport.HttpResult {
+                callCount++
+                return if (etag == "\"abc\"") {
+                    AppUpdateTransport.HttpResult(304, "", mapOf("etag" to "\"abc\""))
+                } else {
+                    AppUpdateTransport.HttpResult(200, releaseJson, mapOf("etag" to "\"abc\""))
+                }
+            }
+        }
+        val repo = AppUpdateRepository(
+            storage = storage,
+            transport = transport,
+            downloadClient = OkHttpClient(),
+            userAgent = "Test",
+            clockMs = { nowMs }
+        )
+
+        val first = repo.checkForUpdates(isManual = false, currentVersionName = "1.0.0")
+        assertTrue(first is UpdateCheckResult.UpdateAvailable)
+        assertEquals(1, callCount)
+
+        // Within 24h, automatic check is throttled without hitting transport.
+        nowMs += 60_000L
+        val throttled = repo.checkForUpdates(isManual = false, currentVersionName = "1.0.0")
+        assertTrue(throttled is UpdateCheckResult.SkippedThrottled)
+        assertEquals(1, callCount)
+
+        // Manual check ignores 24h throttle and receives 304 using cached ETag.
+        val manual304 = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.0")
+        assertTrue(manual304 is UpdateCheckResult.UpdateAvailable)
+        assertTrue((manual304 as UpdateCheckResult.UpdateAvailable).fromCache)
+        assertEquals(2, callCount)
+
+        // After upgrading to 1.1.0, even a 304 cached release reports UpToDate.
+        nowMs += AppUpdateRepository.CHECK_INTERVAL_MS + 1_000L
+        val afterUpgrade = repo.checkForUpdates(isManual = false, currentVersionName = "1.1.0")
+        assertTrue(afterUpgrade is UpdateCheckResult.UpToDate)
+    }
+
+    @Test
+    fun repository_handles404And403And429RateLimitHeaders() = runTest {
+        var nowMs = 1_000_000_000L
+        var nextResult = AppUpdateTransport.HttpResult(404, "", emptyMap())
+        var calls = 0
+        val storage = InMemoryUpdateCacheStorage()
+        val transport = object : AppUpdateTransport {
+            override suspend fun getReleaseJson(
+                url: String,
+                etag: String?,
+                lastModified: String?
+            ): AppUpdateTransport.HttpResult {
+                calls++
+                return nextResult
+            }
+        }
+        val repo = AppUpdateRepository(
+            storage = storage,
+            transport = transport,
+            downloadClient = OkHttpClient(),
+            userAgent = "Test",
+            clockMs = { nowMs }
+        )
+
+        val noStable = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.0")
+        assertEquals(UpdateErrorKind.NO_STABLE_RELEASE, (noStable as UpdateCheckResult.Failure).kind)
+
+        // Plain 403 without rate limit headers -> FORBIDDEN (does not set cooldown).
+        nextResult = AppUpdateTransport.HttpResult(403, "", mapOf("x-ratelimit-remaining" to "42"))
+        val forbidden = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.0")
+        assertEquals(UpdateErrorKind.FORBIDDEN, (forbidden as UpdateCheckResult.Failure).kind)
+        assertEquals(0L, storage.read().rateLimitResetEpochMs)
+
+        // 429 with retry-after=120 -> sets 2-minute cooldown and skips subsequent manual request.
+        nextResult = AppUpdateTransport.HttpResult(429, "", mapOf("retry-after" to "120"))
+        val callsBefore = calls
+        val rateLimited = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.0")
+        assertEquals(UpdateErrorKind.RATE_LIMITED, (rateLimited as UpdateCheckResult.Failure).kind)
+        assertEquals(callsBefore + 1, calls)
+
+        nowMs += 30_000L
+        val blockedDuringCooldown = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.0")
+        assertEquals(UpdateErrorKind.RATE_LIMITED, (blockedDuringCooldown as UpdateCheckResult.Failure).kind)
+        assertEquals(callsBefore + 1, calls)
+
+        // Primary 403 with x-ratelimit-remaining=0 and x-ratelimit-reset.
+        nowMs += 120_000L
+        val resetSec = (nowMs / 1000L) + 300L
+        nextResult = AppUpdateTransport.HttpResult(
+            403,
+            "",
+            mapOf("x-ratelimit-remaining" to "0", "x-ratelimit-reset" to resetSec.toString())
+        )
+        val primaryLimit = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.0")
+        assertEquals(UpdateErrorKind.RATE_LIMITED, (primaryLimit as UpdateCheckResult.Failure).kind)
+        assertEquals(resetSec * 1000L, (primaryLimit).retryAfterEpochMs)
+    }
+
+    private class InMemoryUpdateCacheStorage : AppUpdateCacheStorage {
+        private var state = UpdateCacheState()
+        override fun read(): UpdateCacheState = state
+        override fun write(state: UpdateCacheState) {
+            this.state = state
+        }
+    }
+}

@@ -69,6 +69,7 @@ data class AppSettings(
     val popupDuration: RollPopupDuration = RollPopupDuration.NORMAL,
     val hapticEnabled: Boolean = true,
     val soundEnabled: Boolean = true,
+    val autoUpdateCheckEnabled: Boolean = true,
     val languageCode: String = LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
 ) {
     val language: AppLanguage
@@ -121,6 +122,7 @@ class AppSettingsRepository private constructor(
             ),
             hapticEnabled = prefs.getBoolean(KEY_HAPTIC_ENABLED, true),
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
+            autoUpdateCheckEnabled = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK, true),
             languageCode = resolvedCode
         )
     }
@@ -168,6 +170,7 @@ class AppSettingsRepository private constructor(
             .putString(KEY_POPUP_DURATION, updated.popupDuration.id)
             .putBoolean(KEY_HAPTIC_ENABLED, updated.hapticEnabled)
             .putBoolean(KEY_SOUND_ENABLED, updated.soundEnabled)
+            .putBoolean(KEY_AUTO_UPDATE_CHECK, updated.autoUpdateCheckEnabled)
         if (clearLegacyLanguage) {
             editor.remove(KEY_LANGUAGE)
         } else {
@@ -207,6 +210,10 @@ class AppSettingsRepository private constructor(
 
     fun setSoundEnabled(enabled: Boolean) {
         update { it.copy(soundEnabled = enabled) }
+    }
+
+    fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        update { it.copy(autoUpdateCheckEnabled = enabled) }
     }
 
     fun setLanguage(language: AppLanguage) {
@@ -298,6 +305,7 @@ class AppSettingsRepository private constructor(
         private const val KEY_POPUP_DURATION = "popup_duration"
         private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
         private const val KEY_SOUND_ENABLED = "sound_enabled"
+        private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check_enabled"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_MANUAL_LANGUAGE = "manual_language_override"
 

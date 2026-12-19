@@ -60,6 +60,7 @@ import com.savagebuilder.app.viewmodel.RosterFolderFilter
 import com.savagebuilder.app.viewmodel.RosterViewModel
 import com.savagebuilder.app.viewmodel.UiEvent
 import com.savagebuilder.app.viewmodel.UiState
+import com.savagebuilder.app.viewmodel.UpdateSettingsSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,7 +72,9 @@ fun RosterScreen(
     onOpenSheet: (characterId: String) -> Unit,
     onCreateCharacterInFolder: ((preset: String?, folderId: String?) -> Unit)? = null,
     onOpenRaceConstructor: (moduleId: String?) -> Unit = {},
-    onOpenGearConstructor: (moduleId: String?) -> Unit = {}
+    onOpenGearConstructor: (moduleId: String?) -> Unit = {},
+    updateSummary: UpdateSettingsSummary? = null,
+    onCheckForUpdates: () -> Unit = {}
 ) {
     val state by viewModel.rosterState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -485,7 +488,9 @@ fun RosterScreen(
             characterToDelete = characterToDelete,
             onCharacterToDeleteChange = { characterToDelete = it },
             onOpenRaceConstructor = onOpenRaceConstructor,
-            onOpenGearConstructor = onOpenGearConstructor
+            onOpenGearConstructor = onOpenGearConstructor,
+            updateSummary = updateSummary,
+            onCheckForUpdates = onCheckForUpdates
         )
     }
 }

@@ -45,6 +45,7 @@ import com.savagebuilder.app.ui.components.SettingsDialog
 import com.savagebuilder.app.ui.theme.stringResource
 import com.savagebuilder.app.viewmodel.RosterUiContent
 import com.savagebuilder.app.viewmodel.RosterViewModel
+import com.savagebuilder.app.viewmodel.UpdateSettingsSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -100,7 +101,9 @@ internal fun RosterOverlayDialogs(
     characterToDelete: SwadeCharacter?,
     onCharacterToDeleteChange: (SwadeCharacter?) -> Unit,
     onOpenRaceConstructor: (moduleId: String?) -> Unit,
-    onOpenGearConstructor: (moduleId: String?) -> Unit
+    onOpenGearConstructor: (moduleId: String?) -> Unit,
+    updateSummary: UpdateSettingsSummary? = null,
+    onCheckForUpdates: () -> Unit = {}
 ) {
     val allFolders = successData?.allFolders.orEmpty()
 
@@ -260,6 +263,9 @@ internal fun RosterOverlayDialogs(
                 onShowSettingsChange(false)
                 onShowAboutChange(true)
             },
+            updateSummary = updateSummary,
+            onToggleAutoUpdateCheck = settingsRepository::setAutoUpdateCheckEnabled,
+            onCheckForUpdates = onCheckForUpdates,
             onDismiss = { onShowSettingsChange(false) }
         )
     }
@@ -287,6 +293,8 @@ internal fun RosterOverlayDialogs(
                 onShowAboutChange(false)
                 onShowLicenseChange(true)
             },
+            isCheckingUpdates = updateSummary?.isChecking == true,
+            onCheckForUpdates = onCheckForUpdates,
             onDismiss = { onShowAboutChange(false) }
         )
     }

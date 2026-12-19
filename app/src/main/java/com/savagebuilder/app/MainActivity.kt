@@ -1,6 +1,7 @@
 package com.savagebuilder.app
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,10 +12,15 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -29,7 +35,9 @@ import com.savagebuilder.app.data.AppThemeMode
 import com.savagebuilder.app.data.CharacterRepository
 import com.savagebuilder.app.data.CustomModuleRepository
 import com.savagebuilder.app.data.LocalizationCatalog
+import com.savagebuilder.app.data.UpdateErrorKind
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.ui.components.AppUpdateDialog
 import com.savagebuilder.app.ui.screens.BuilderScreen
 import com.savagebuilder.app.ui.screens.CharacterSheetScreen
 import com.savagebuilder.app.ui.screens.GearConstructorScreen
@@ -37,12 +45,15 @@ import com.savagebuilder.app.ui.screens.RaceConstructorScreen
 import com.savagebuilder.app.ui.screens.RosterScreen
 import com.savagebuilder.app.ui.theme.ProvideAppLocale
 import com.savagebuilder.app.ui.theme.SavageBuilderTheme
+import com.savagebuilder.app.viewmodel.AppUpdateViewModel
 import com.savagebuilder.app.viewmodel.BuilderStep
 import com.savagebuilder.app.viewmodel.BuilderViewModel
 import com.savagebuilder.app.viewmodel.CharacterSheetViewModel
 import com.savagebuilder.app.viewmodel.GearConstructorViewModel
 import com.savagebuilder.app.viewmodel.RaceConstructorViewModel
 import com.savagebuilder.app.viewmodel.RosterViewModel
+import com.savagebuilder.app.viewmodel.UpdateFeedbackEvent
+import com.savagebuilder.app.viewmodel.UpdateSettingsSummary
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,7 +82,70 @@ class MainActivity : ComponentActivity() {
                     languageCode = appSettings.languageCode,
                     revision = locState.revision
                 ) {
-                    AppNavigation()
+                    val updateViewModel: AppUpdateViewModel = viewModel()
+                    val updateDialogState by updateViewModel.dialogState.collectAsStateWithLifecycle()
+                    val updateSummary by updateViewModel.settingsSummary.collectAsStateWithLifecycle()
+                    val localizedContext = LocalContext.current
+                    val lifecycleOwner = LocalLifecycleOwner.current
+
+                    LaunchedEffect(updateViewModel, appSettings.autoUpdateCheckEnabled) {
+                        updateViewModel.checkOnStartupIfEnabled(appSettings.autoUpdateCheckEnabled)
+                    }
+
+                    DisposableEffect(lifecycleOwner, updateViewModel, this@MainActivity) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                updateViewModel.onHostResumed(this@MainActivity)
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+
+                    LaunchedEffect(updateViewModel, localizedContext) {
+                        updateViewModel.feedbackEvents.collect { event ->
+                            val message = when (event) {
+                                UpdateFeedbackEvent.UpToDate ->
+                                    localizedContext.getString(R.string.update_feedback_up_to_date)
+                                is UpdateFeedbackEvent.CheckError -> when (event.kind) {
+                                    UpdateErrorKind.NO_INTERNET ->
+                                        localizedContext.getString(R.string.update_error_no_internet)
+                                    UpdateErrorKind.RATE_LIMITED ->
+                                        localizedContext.getString(R.string.update_error_rate_limited)
+                                    UpdateErrorKind.FORBIDDEN ->
+                                        localizedContext.getString(R.string.update_error_forbidden)
+                                    UpdateErrorKind.NO_STABLE_RELEASE ->
+                                        localizedContext.getString(R.string.update_error_no_stable)
+                                    UpdateErrorKind.SERVER_ERROR ->
+                                        localizedContext.getString(R.string.update_error_server)
+                                    UpdateErrorKind.INVALID_RESPONSE ->
+                                        localizedContext.getString(R.string.update_error_invalid_response)
+                                    else ->
+                                        localizedContext.getString(R.string.update_status_error)
+                                }
+                            }
+                            Toast.makeText(localizedContext, message, Toast.LENGTH_LONG).show()
+                        }
+                    }
+
+                    AppNavigation(
+                        updateSummary = updateSummary,
+                        onCheckForUpdates = updateViewModel::checkManually
+                    )
+
+                    AppUpdateDialog(
+                        state = updateDialogState,
+                        onStartDownload = updateViewModel::startDownload,
+                        onRemindLater = updateViewModel::remindLater,
+                        onCancelDownload = updateViewModel::cancelDownload,
+                        onOpenPermissionSettings = {
+                            updateViewModel.openInstallPermissionSettings(this@MainActivity)
+                        },
+                        onInstallNow = {
+                            updateViewModel.triggerInstall(this@MainActivity)
+                        },
+                        onDismiss = updateViewModel::dismissDialog
+                    )
                 }
             }
         }
@@ -79,7 +153,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(
+    updateSummary: UpdateSettingsSummary? = null,
+    onCheckForUpdates: () -> Unit = {}
+) {
     val navController = rememberNavController()
 
     NavHost(
@@ -132,7 +209,9 @@ fun AppNavigation() {
                 onOpenGearConstructor = { moduleId ->
                     val param = android.net.Uri.encode(moduleId.orEmpty())
                     navController.navigate("gear_constructor?moduleId=$param")
-                }
+                },
+                updateSummary = updateSummary,
+                onCheckForUpdates = onCheckForUpdates
             )
         }
 

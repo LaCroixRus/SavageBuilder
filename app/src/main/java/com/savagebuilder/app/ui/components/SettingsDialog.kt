@@ -18,8 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +44,8 @@ import com.savagebuilder.app.data.AppThemeMode
 import com.savagebuilder.app.data.AvailableLanguageOption
 import com.savagebuilder.app.data.LocalizationCatalogState
 import com.savagebuilder.app.data.RollPopupDuration
+import com.savagebuilder.app.viewmodel.UpdateCheckStatus
+import com.savagebuilder.app.viewmodel.UpdateSettingsSummary
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -58,6 +62,9 @@ fun SettingsDialog(
     onSelectLanguageCode: (String) -> Unit = { code -> onSelectLanguage(AppLanguage.fromCode(code)) },
     onOpenModules: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    updateSummary: UpdateSettingsSummary? = null,
+    onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -236,6 +243,93 @@ fun SettingsDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.settings_about_button))
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                Text(
+                    text = stringResource(R.string.settings_updates_section),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_auto_update_title),
+                    subtitle = stringResource(R.string.settings_auto_update_desc),
+                    checked = settings.autoUpdateCheckEnabled,
+                    onCheckedChange = onToggleAutoUpdateCheck,
+                    switchTestTag = "settings_auto_update_switch"
+                )
+
+                if (updateSummary != null) {
+                    val lastCheckLine = if (updateSummary.lastCheckEpochMs > 0L) {
+                        stringResource(
+                            R.string.update_status_last_checked,
+                            formatUpdateTimestamp(updateSummary.lastCheckEpochMs)
+                        )
+                    } else {
+                        stringResource(R.string.update_status_never_checked)
+                    }
+                    Text(
+                        text = lastCheckLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val statusText = when (updateSummary.status) {
+                        UpdateCheckStatus.IDLE, UpdateCheckStatus.CHECKING -> null
+                        UpdateCheckStatus.UP_TO_DATE -> stringResource(R.string.update_status_up_to_date)
+                        UpdateCheckStatus.UPDATE_AVAILABLE -> stringResource(
+                            R.string.update_status_available,
+                            updateSummary.latestKnownVersion.orEmpty()
+                        )
+                        UpdateCheckStatus.NO_STABLE_RELEASE -> stringResource(R.string.update_status_no_stable)
+                        UpdateCheckStatus.RATE_LIMITED -> stringResource(R.string.update_status_rate_limited)
+                        UpdateCheckStatus.OFFLINE_OR_ERROR -> stringResource(R.string.update_status_error)
+                    }
+                    if (statusText != null) {
+                        val statusColor = when (updateSummary.status) {
+                            UpdateCheckStatus.UP_TO_DATE -> MaterialTheme.colorScheme.tertiary
+                            UpdateCheckStatus.UPDATE_AVAILABLE -> MaterialTheme.colorScheme.primary
+                            UpdateCheckStatus.RATE_LIMITED, UpdateCheckStatus.OFFLINE_OR_ERROR -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = statusColor
+                        )
+                    }
+                }
+
+                val isCheckingUpdates = updateSummary?.isChecking == true
+                OutlinedButton(
+                    onClick = onCheckForUpdates,
+                    enabled = !isCheckingUpdates,
+                    shape = CutCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("settings_check_updates_button")
+                ) {
+                    if (isCheckingUpdates) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_checking_updates))
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_check_updates_button))
+                    }
                 }
             }
         },

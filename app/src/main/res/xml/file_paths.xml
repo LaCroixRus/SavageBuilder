@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="shared_characters" path="shared_characters/" />
     <cache-path name="shared_modules" path="shared_modules/" />
+    <files-path name="apk_updates" path="updates/" />
 </paths>
