@@ -42,6 +42,50 @@ internal class SheetProgressionCoordinator(
         onRenamed()
     }
 
+    fun updateCharacterIdentity(
+        newName: String,
+        newConcept: String,
+        newBackground: String,
+        onSaved: () -> Unit = {}
+    ) {
+        val trimmedName = newName.trim().take(60)
+        if (trimmedName.isEmpty()) {
+            host.emitError(
+                LocalizationCatalog.tr(
+                    "model_sheet_vm_err_empty_name",
+                    "Character name cannot be empty",
+                    "Имя персонажа не может быть пустым"
+                )
+            )
+            return
+        }
+        val trimmedConcept = newConcept.trim().take(80)
+        val trimmedBackground = newBackground.trim().take(1000)
+        val current = host.currentCharacter
+        if (
+            trimmedName == current.name &&
+            trimmedConcept == current.concept &&
+            trimmedBackground == current.background
+        ) {
+            onSaved()
+            return
+        }
+        val message = LocalizationCatalog.tr(
+            "model_sheet_vm_msg_identity_updated",
+            "Character details updated",
+            "Данные персонажа обновлены"
+        )
+        host.persistUpdatedCharacter(
+            updated = current.copy(
+                name = trimmedName,
+                concept = trimmedConcept,
+                background = trimmedBackground
+            ),
+            toastMessage = message
+        )
+        onSaved()
+    }
+
     fun updatePortrait(croppedJpeg: ByteArray, fullJpeg: ByteArray) {
         val charId = host.currentCharacter.id.ifBlank { host.fallbackCharacterId }
         host.scope.launch {

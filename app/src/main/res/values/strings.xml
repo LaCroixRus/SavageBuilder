@@ -1009,4 +1009,38 @@
     <string name="item_mod_trademark_hint">+%1$d Attack (Athletics, Fighting, or Shooting) and +%1$d Parry while held.</string>
     <string name="weapon_trademark_badge">Trademark +%1$d</string>
     <string name="gear_badge_attack">ATK %1$+d</string>
+
+    <!-- Character Identity & Background -->
+    <string name="sheet_edit_identity_dialog_title">Edit Character</string>
+    <string name="sheet_edit_identity_cd">Edit name, concept, and background</string>
+    <string name="sheet_background_card_title">Background &amp; Appearance</string>
+    <string name="sheet_background_expand_cd">Show background</string>
+    <string name="sheet_background_collapse_cd">Hide background</string>
+
+    <!-- Ancestry Details Popup -->
+    <string name="ancestry_details_cd">View ancestry description and abilities</string>
+    <string name="ancestry_details_heritage_label">Heritage: %1$s</string>
+    <string name="ancestry_details_modifiers_title">Racial Modifiers</string>
+    <string name="ancestry_details_abilities_title">Racial Abilities</string>
+    <string name="ancestry_details_no_abilities">No special racial abilities listed.</string>
+    <string name="ancestry_details_missing_warning">The module for this ancestry is disabled or missing (%1$s).</string>
+    <string name="ancestry_mod_pace">Pace %1$+d</string>
+    <string name="ancestry_mod_parry">Parry %1$+d</string>
+    <string name="ancestry_mod_toughness">Toughness %1$+d</string>
+    <string name="ancestry_mod_armor">Armor +%1$d</string>
+    <string name="ancestry_mod_size">Size %1$+d</string>
+    <string name="ancestry_mod_persuasion">Persuasion %1$+d</string>
+    <string name="ancestry_mod_bonus_edges">Bonus Edges: %1$d</string>
+    <string name="ancestry_mod_running_die">Running Die %1$+d step</string>
+    <string name="ancestry_mod_attr_start">%1$s starts d%2$d</string>
+    <string name="ancestry_mod_attr_max">%1$s max d%2$d</string>
+    <string name="ancestry_mod_attr_penalty">%1$s %2$+d</string>
+    <string name="ancestry_mod_skill_start">%1$s starts d%2$d</string>
+    <string name="ancestry_mod_skill_mod">%1$s %2$+d</string>
+    <string name="ancestry_mod_racial_edge">Edge: %1$s</string>
+    <string name="ancestry_mod_racial_hindrance">Hindrance: %1$s</string>
+    <string name="ancestry_mod_racial_power">Power: %1$s</string>
+
+    <!-- Acknowledgements -->
+    <string name="about_acknowledgements_button">Acknowledgements</string>
 </resources>

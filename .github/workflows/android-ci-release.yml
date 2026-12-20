@@ -2,9 +2,9 @@ name: Android CI & Release
 
 on:
   push:
-    branches: [ production ]
+    branches: [ production, Develop ]
   pull_request:
-    branches: [ production ]
+    branches: [ production, Develop ]
   workflow_dispatch:
 
 permissions:
@@ -268,6 +268,57 @@ jobs:
             ${{ steps.release_notes.outputs.apk_path }}
             ${{ steps.release_notes.outputs.sha256_path }}
 
+      - name: Update README.md version for stable release
+        if: steps.meta.outputs.should_publish == 'true' && steps.meta.outputs.channel == 'stable' && github.ref_name == 'production'
+        env:
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin production
+          git checkout -B production origin/production
+
+          python3 - << 'PYEOF'
+          import os, re, sys
+
+          tag = os.environ["TAG_NAME"]
+          path = "README.md"
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          updated, c1 = re.subn(
+              r'(<p align="center">\s*<strong>)v[^<]+(</strong>\s*</p>)',
+              rf'\g<1>{tag}\g<2>',
+              content,
+              count=1
+          )
+          updated, c2 = re.subn(
+              r'(https://img\.shields\.io/badge/Download-)v[^-\s"]+(-D4AF37)',
+              rf'\g<1>{tag}\g<2>',
+              updated,
+              count=1
+          )
+
+          if c1 != 1 or c2 != 1:
+              print(f"::error::Expected to replace 1 version header (got {c1}) and 1 download badge (got {c2}) in README.md")
+              sys.exit(1)
+
+          if updated != content:
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(updated)
+          PYEOF
+
+          if git diff --quiet README.md; then
+            echo "README.md already points to ${TAG_NAME}"
+          else
+            git add README.md
+            git commit -m "chore(readme): update version to ${TAG_NAME} [skip ci]"
+            git push origin production
+          fi
+
       - name: Push APK to target branch (Develop or Releases)
         if: steps.meta.outputs.should_publish == 'true'
         env:
@@ -301,9 +352,9 @@ jobs:
             echo "No changes to commit on ${TARGET_BRANCH}"
           else
             if [ "$CHANNEL" = "unstable" ]; then
-              git commit -m "Add unstable debug APK ${APK_NAME} (${TAG_NAME}) - intermediate update"
+              git commit -m "Add unstable debug APK ${APK_NAME} (${TAG_NAME}) - intermediate update [skip ci]"
             else
-              git commit -m "Add stable release APK ${APK_NAME} (${TAG_NAME})"
+              git commit -m "Add stable release APK ${APK_NAME} (${TAG_NAME}) [skip ci]"
             fi
             git push origin "$TARGET_BRANCH"
           fi

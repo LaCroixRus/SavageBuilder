@@ -951,4 +951,38 @@
     <string name="item_mod_trademark_hint">+%1$d к попаданию (Атлетика, Драка или Стрельба) и +%1$d к защите, пока в руках.</string>
     <string name="weapon_trademark_badge">Именное +%1$d</string>
     <string name="gear_badge_attack">Попад. %1$+d</string>
+
+    <!-- Character Identity & Background -->
+    <string name="sheet_edit_identity_dialog_title">Редактировать персонажа</string>
+    <string name="sheet_edit_identity_cd">Изменить имя, концепцию и предысторию</string>
+    <string name="sheet_background_card_title">Предыстория и внешность</string>
+    <string name="sheet_background_expand_cd">Показать предысторию</string>
+    <string name="sheet_background_collapse_cd">Скрыть предысторию</string>
+
+    <!-- Ancestry Details Popup -->
+    <string name="ancestry_details_cd">Посмотреть описание и особенности расы</string>
+    <string name="ancestry_details_heritage_label">Наследие: %1$s</string>
+    <string name="ancestry_details_modifiers_title">Модификаторы расы</string>
+    <string name="ancestry_details_abilities_title">Особенности расы</string>
+    <string name="ancestry_details_no_abilities">Особые расовые способности не указаны.</string>
+    <string name="ancestry_details_missing_warning">Модуль для этой расы отключён или не найден (%1$s).</string>
+    <string name="ancestry_mod_pace">Шаг %1$+d</string>
+    <string name="ancestry_mod_parry">Защита %1$+d</string>
+    <string name="ancestry_mod_toughness">Стойкость %1$+d</string>
+    <string name="ancestry_mod_armor">Броня +%1$d</string>
+    <string name="ancestry_mod_size">Размер %1$+d</string>
+    <string name="ancestry_mod_persuasion">Убеждение %1$+d</string>
+    <string name="ancestry_mod_bonus_edges">Бонусные черты: %1$d</string>
+    <string name="ancestry_mod_running_die">Кубик бега %1$+d</string>
+    <string name="ancestry_mod_attr_start">%1$s старт d%2$d</string>
+    <string name="ancestry_mod_attr_max">%1$s макс. d%2$d</string>
+    <string name="ancestry_mod_attr_penalty">%1$s %2$+d</string>
+    <string name="ancestry_mod_skill_start">%1$s старт d%2$d</string>
+    <string name="ancestry_mod_skill_mod">%1$s %2$+d</string>
+    <string name="ancestry_mod_racial_edge">Черта: %1$s</string>
+    <string name="ancestry_mod_racial_hindrance">Изъян: %1$s</string>
+    <string name="ancestry_mod_racial_power">Сила: %1$s</string>
+
+    <!-- Acknowledgements -->
+    <string name="about_acknowledgements_button">Благодарности</string>
 </resources>

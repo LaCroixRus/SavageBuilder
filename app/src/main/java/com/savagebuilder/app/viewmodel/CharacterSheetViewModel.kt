@@ -270,6 +270,13 @@ class CharacterSheetViewModel(
     fun renameCharacter(newName: String, onRenamed: () -> Unit = {}) =
         progression.renameCharacter(newName, onRenamed)
 
+    fun updateCharacterIdentity(
+        newName: String,
+        newConcept: String,
+        newBackground: String,
+        onSaved: () -> Unit = {}
+    ) = progression.updateCharacterIdentity(newName, newConcept, newBackground, onSaved)
+
     fun rollDice(label: String, dieSides: Int, bonusModifier: Int = 0) =
         diceRolls.rollDice(label, dieSides, bonusModifier)
 

@@ -73,6 +73,7 @@ import com.savagebuilder.app.ui.components.AddContainerDialog
 import com.savagebuilder.app.ui.components.AdvanceInfoDialog
 import com.savagebuilder.app.ui.components.AdvancementRewardModal
 import com.savagebuilder.app.ui.components.AdvancementRibbonBar
+import com.savagebuilder.app.ui.components.AncestryDetailsDialog
 import com.savagebuilder.app.ui.components.ConfirmAdvanceDialog
 import com.savagebuilder.app.ui.components.CustomGearDialog
 import com.savagebuilder.app.ui.components.DiceRollFloatingPopup
@@ -157,6 +158,7 @@ fun CharacterSheetScreen(
     var showPowerPointsDialog by remember { mutableStateOf(false) }
     var showPortraitPreview by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+    var showAncestryDialog by remember { mutableStateOf(false) }
     var pendingCropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var selectedItemForActions by remember { mutableStateOf<InventoryEntry?>(null) }
     var modifyingItemEntry by remember { mutableStateOf<InventoryEntry?>(null) }
@@ -175,6 +177,7 @@ fun CharacterSheetScreen(
         showPowerPointsDialog ||
         showPortraitPreview ||
         showRenameDialog ||
+        showAncestryDialog ||
         pendingCropBitmap != null ||
         selectedItemForActions != null ||
         modifyingItemEntry != null ||
@@ -187,6 +190,7 @@ fun CharacterSheetScreen(
             modifyingItemEntry != null -> modifyingItemEntry = null
             selectedItemForActions != null -> selectedItemForActions = null
             selectedTraitForDetails != null -> selectedTraitForDetails = null
+            showAncestryDialog -> showAncestryDialog = false
             showNotesEditor -> showNotesEditor = false
             showPortraitPreview -> showPortraitPreview = false
             showRenameDialog -> showRenameDialog = false
@@ -515,6 +519,7 @@ fun CharacterSheetScreen(
                                     }
                                 },
                                 onRenameClick = { showRenameDialog = true },
+                                onAncestryClick = { showAncestryDialog = true },
                                 onShowPurseDialog = { showPurseDialog = true },
                                 onShowCatalogPicker = { showCatalogPicker = true },
                                 onShowCustomItemDialog = { showCustomItemDialog = true },
@@ -574,12 +579,27 @@ fun CharacterSheetScreen(
     if (showRenameDialog) {
         RenameCharacterDialog(
             currentName = character.name,
-            onConfirm = { updatedName ->
-                viewModel.renameCharacter(updatedName) {
+            currentConcept = character.concept,
+            currentBackground = character.background,
+            onConfirmIdentity = { updatedName, updatedConcept, updatedBackground ->
+                viewModel.updateCharacterIdentity(
+                    newName = updatedName,
+                    newConcept = updatedConcept,
+                    newBackground = updatedBackground
+                ) {
                     showRenameDialog = false
                 }
             },
             onDismiss = { showRenameDialog = false }
+        )
+    }
+
+    if (showAncestryDialog) {
+        AncestryDetailsDialog(
+            ancestry = ancestry,
+            ancestryId = character.ancestryId,
+            halfElfHeritage = character.halfElfHeritage,
+            onDismiss = { showAncestryDialog = false }
         )
     }
 

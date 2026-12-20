@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -94,6 +95,7 @@ fun CharacterOverviewPage(
     viewModel: CharacterSheetViewModel,
     onPortraitClick: () -> Unit,
     onRenameClick: () -> Unit,
+    onAncestryClick: () -> Unit = {},
     onShowPurseDialog: () -> Unit,
     onShowCatalogPicker: () -> Unit,
     onShowCustomItemDialog: () -> Unit,
@@ -155,7 +157,7 @@ fun CharacterOverviewPage(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Edit,
-                                        contentDescription = stringResource(R.string.sheet_rename_cd),
+                                        contentDescription = stringResource(R.string.sheet_edit_identity_cd),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -164,13 +166,44 @@ fun CharacterOverviewPage(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                Surface(
+                                    onClick = onAncestryClick,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = CutCornerShape(6.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                    ),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .align(Alignment.CenterVertically)
+                                        .testTag("overview_ancestry_chip")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = ancestryLabel,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.Info,
+                                            contentDescription = stringResource(R.string.ancestry_details_cd),
+                                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = buildString {
-                                        append("$ancestryLabel • ${rank.title(lang)}")
+                                        append(rank.title(lang))
                                         if (character.concept.isNotBlank()) append(" • ${character.concept}")
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.align(Alignment.CenterVertically)
                                 )
                                 when {
@@ -235,6 +268,70 @@ fun CharacterOverviewPage(
                                     text = stringResource(R.string.sheet_overload_banner),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (character.background.isNotBlank()) {
+            item(key = "overview_background_card") {
+                var backgroundExpanded by remember { mutableStateOf(false) }
+                ArtDecoFramedCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("overview_background_card")
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(CutCornerShape(6.dp))
+                                .clickable { backgroundExpanded = !backgroundExpanded }
+                                .padding(vertical = 4.dp)
+                                .testTag("overview_background_toggle")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.sheet_background_card_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = if (backgroundExpanded) {
+                                    Icons.Default.ExpandLess
+                                } else {
+                                    Icons.Default.ExpandMore
+                                },
+                                contentDescription = stringResource(
+                                    if (backgroundExpanded) {
+                                        R.string.sheet_background_collapse_cd
+                                    } else {
+                                        R.string.sheet_background_expand_cd
+                                    }
+                                ),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = backgroundExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column {
+                                ArtDecoChevronDivider()
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = character.background,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.testTag("overview_background_text")
                                 )
                             }
                         }
