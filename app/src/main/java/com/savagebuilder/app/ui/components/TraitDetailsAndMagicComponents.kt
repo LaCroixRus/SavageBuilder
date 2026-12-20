@@ -20,7 +20,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -56,7 +55,8 @@ fun TraitsInteractiveCard(
     character: SwadeCharacter,
     ancestry: SwadeAncestry?,
     onSelectTrait: (TraitDetailInfo) -> Unit,
-    onNotesChange: ((String) -> Unit)? = null
+    onNotesChange: ((String) -> Unit)? = null,
+    onOpenNotesEditor: (() -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
@@ -242,13 +242,10 @@ fun TraitsInteractiveCard(
             }
 
             if (onNotesChange != null) {
-                OutlinedTextField(
-                    value = character.notes,
-                    onValueChange = onNotesChange,
-                    label = { Text(stringResource(R.string.traits_notes_label)) },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth()
+                PlayerNotesPreviewCard(
+                    notes = character.notes,
+                    onNotesChange = onNotesChange,
+                    onOpenEditor = { onOpenNotesEditor?.invoke() }
                 )
             }
         }

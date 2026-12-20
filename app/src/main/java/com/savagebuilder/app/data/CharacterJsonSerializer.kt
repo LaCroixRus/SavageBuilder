@@ -572,6 +572,9 @@ object CharacterJsonSerializer {
         ov.parryOverride?.let { put("parryOverride", it) }
         ov.costOverride?.let { put("costOverride", it) }
         ov.weightOverrideKg?.let { put("weightOverrideKg", it) }
+        if (ov.isTrademarkWeapon) {
+            put("isTrademarkWeapon", true)
+        }
     }
 
     private fun readItemOverrides(obj: JSONObject?): ItemCustomOverrides? {
@@ -601,7 +604,8 @@ object CharacterJsonSerializer {
             armorOverride = optNullableInt("armorOverride"),
             parryOverride = optNullableInt("parryOverride"),
             costOverride = optNullableInt("costOverride"),
-            weightOverrideKg = optNullableDouble("weightOverrideKg")
+            weightOverrideKg = optNullableDouble("weightOverrideKg"),
+            isTrademarkWeapon = obj.optBoolean("isTrademarkWeapon", false)
         )
         return ov.takeIf { !it.isEmpty }
     }

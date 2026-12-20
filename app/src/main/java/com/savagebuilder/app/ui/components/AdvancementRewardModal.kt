@@ -15,13 +15,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -125,11 +133,15 @@ fun AdvancementRewardModal(
         stringResource(R.string.adv_tab_hindrance)
     )
 
+    val bottomOverlayInsets = WindowInsets.navigationBars
+        .union(WindowInsets.ime)
+        .union(WindowInsets.displayCutout)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = true
+            decorFitsSystemWindows = false
         )
     ) {
         Surface(
@@ -152,6 +164,9 @@ fun AdvancementRewardModal(
                         )
                 ) {
                     TopAppBar(
+                        windowInsets = WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                        ),
                         navigationIcon = {
                             IconButton(
                                 onClick = onDismiss,
@@ -210,7 +225,10 @@ fun AdvancementRewardModal(
                     PrimaryScrollableTabRow(
                         selectedTabIndex = selectedTab,
                         containerColor = Color.Transparent,
-                        edgePadding = 12.dp
+                        edgePadding = 12.dp,
+                        modifier = Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                        )
                     ) {
                         tabTitles.forEachIndexed { index, title ->
                             Tab(
@@ -237,44 +255,54 @@ fun AdvancementRewardModal(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                        )
                 ) {
-                    when (selectedTab) {
-                        0 -> EdgeRewardTab(
-                            evalChar = evalChar,
-                            targetStepIndex = targetStepIndex,
-                            selectedEdgeId = selectedEdgeId,
-                            onSelectEdge = { selectedEdgeId = it }
-                        )
-                        1 -> HighSkillRewardTab(
-                            evalChar = evalChar,
-                            selectedSkillId = selectedHighSkillId,
-                            onSelectSkill = { selectedHighSkillId = it }
-                        )
-                        2 -> TwoLowSkillsRewardTab(
-                            evalChar = evalChar,
-                            selectedSkillIds = selectedLowSkillIds,
-                            onToggleSkill = { skillId ->
-                                selectedLowSkillIds = when {
-                                    skillId in selectedLowSkillIds -> selectedLowSkillIds - skillId
-                                    selectedLowSkillIds.size < 2 -> selectedLowSkillIds + skillId
-                                    else -> listOf(selectedLowSkillIds.last(), skillId)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 720.dp)
+                            .align(Alignment.TopCenter)
+                    ) {
+                        when (selectedTab) {
+                            0 -> EdgeRewardTab(
+                                evalChar = evalChar,
+                                targetStepIndex = targetStepIndex,
+                                selectedEdgeId = selectedEdgeId,
+                                onSelectEdge = { selectedEdgeId = it }
+                            )
+                            1 -> HighSkillRewardTab(
+                                evalChar = evalChar,
+                                selectedSkillId = selectedHighSkillId,
+                                onSelectSkill = { selectedHighSkillId = it }
+                            )
+                            2 -> TwoLowSkillsRewardTab(
+                                evalChar = evalChar,
+                                selectedSkillIds = selectedLowSkillIds,
+                                onToggleSkill = { skillId ->
+                                    selectedLowSkillIds = when {
+                                        skillId in selectedLowSkillIds -> selectedLowSkillIds - skillId
+                                        selectedLowSkillIds.size < 2 -> selectedLowSkillIds + skillId
+                                        else -> listOf(selectedLowSkillIds.last(), skillId)
+                                    }
                                 }
-                            }
-                        )
-                        3 -> AttributeRewardTab(
-                            evalChar = evalChar,
-                            targetStepIndex = targetStepIndex,
-                            selectedAttr = selectedAttr,
-                            onSelectAttr = { selectedAttr = it }
-                        )
-                        else -> HindranceRewardTab(
-                            character = character,
-                            evalChar = evalChar,
-                            targetStepIndex = targetStepIndex,
-                            isNewStep = isNewStep,
-                            selectedAction = selectedHindranceAction,
-                            onSelectAction = { selectedHindranceAction = it }
-                        )
+                            )
+                            3 -> AttributeRewardTab(
+                                evalChar = evalChar,
+                                targetStepIndex = targetStepIndex,
+                                selectedAttr = selectedAttr,
+                                onSelectAttr = { selectedAttr = it }
+                            )
+                            else -> HindranceRewardTab(
+                                character = character,
+                                evalChar = evalChar,
+                                targetStepIndex = targetStepIndex,
+                                isNewStep = isNewStep,
+                                selectedAction = selectedHindranceAction,
+                                onSelectAction = { selectedHindranceAction = it }
+                            )
+                        }
                     }
 
                     androidx.compose.animation.AnimatedVisibility(
@@ -296,9 +324,10 @@ fun AdvancementRewardModal(
                         ),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                            .imePadding()
-                            .padding(end = 20.dp, bottom = 24.dp)
+                            .windowInsetsPadding(
+                                bottomOverlayInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
+                            )
+                            .padding(end = 20.dp, bottom = 36.dp)
                     ) {
                         FloatingActionButton(
                             onClick = { pendingAction?.let(onConfirmReward) },

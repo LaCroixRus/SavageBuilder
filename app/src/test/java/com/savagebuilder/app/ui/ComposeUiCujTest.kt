@@ -1965,6 +1965,10 @@ class ComposeUiCujTest {
         composeRule.onNodeWithTag("move_folder_dropdown_option_${createdFolder.id}").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("move_folder_confirm_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            val content = (rosterVm.rosterState.value as? com.savagebuilder.app.viewmodel.UiState.Success)?.data
+            content?.allCharacters?.firstOrNull { it.id == heroId }?.folderId == createdFolder.id
+        }
         composeRule.waitForIdle()
 
         // Select Deadlands via top dropdown and verify hero is inside
@@ -1979,6 +1983,14 @@ class ComposeUiCujTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("folder_delete_choice_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("folder_delete_move_confirm").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            val content = (rosterVm.rosterState.value as? com.savagebuilder.app.viewmodel.UiState.Success)?.data
+            val hero = content?.allCharacters?.firstOrNull { it.id == heroId }
+            content?.allFolders?.none { it.id == createdFolder.id } == true &&
+                content.filter == com.savagebuilder.app.viewmodel.RosterFolderFilter.All &&
+                hero != null &&
+                hero.folderId == null
+        }
         composeRule.waitForIdle()
 
         // Character survived in All with "Без папки" and folder was removed
@@ -2036,6 +2048,11 @@ class ComposeUiCujTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("folder_delete_choice_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("folder_delete_cascade_confirm").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            val content = (rosterVm.rosterState.value as? com.savagebuilder.app.viewmodel.UiState.Success)?.data
+            content?.allFolders?.isEmpty() == true &&
+                content.allCharacters.none { it.id == heroId }
+        }
         composeRule.waitForIdle()
 
         assertTrue(runBlocking { repository.observeFolders().first().isEmpty() })

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -79,6 +80,39 @@ fun ModifiedGearBadge(modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun TrademarkWeaponBadge(
+    bonus: Int = 1,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = CutCornerShape(4.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+        modifier = modifier.testTag("weapon_trademark_badge")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Star,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = stringResource(R.string.weapon_trademark_badge, bonus),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 internal fun StatMiniTag(text: String) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -97,8 +131,17 @@ internal fun StatMiniTag(text: String) {
 @Composable
 internal fun ItemModifierSummaryHeader(
     previewProfile: ResolvedGearProfile,
-    lang: AppLanguage
+    lang: AppLanguage,
+    trademarkWeaponBonus: Int = 0
 ) {
+    val activeTmBonus = if (previewProfile.isTrademarkWeapon && trademarkWeaponBonus > 0) {
+        trademarkWeaponBonus
+    } else {
+        0
+    }
+    val effectiveParry = previewProfile.parryBonus + activeTmBonus
+    val effectiveAttack = previewProfile.attackBonus + activeTmBonus
+
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = CutCornerShape(8.dp),
@@ -109,27 +152,39 @@ internal fun ItemModifierSummaryHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = previewProfile.displayName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
+                if (activeTmBonus > 0) {
+                    TrademarkWeaponBadge(
+                        bonus = activeTmBonus,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                }
                 if (previewProfile.isModified) {
-                    ModifiedGearBadge()
+                    ModifiedGearBadge(
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
                 }
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                if (effectiveAttack != 0) {
+                    StatMiniTag(text = stringResource(R.string.gear_badge_attack, effectiveAttack))
+                }
                 previewProfile.fullDamageText?.let { dmg ->
                     StatMiniTag(text = stringResource(R.string.gear_badge_damage, dmg))
                 }
@@ -145,8 +200,8 @@ internal fun ItemModifierSummaryHeader(
                 if (previewProfile.armorBonus > 0) {
                     StatMiniTag(text = stringResource(R.string.gear_badge_armor, previewProfile.armorBonus))
                 }
-                if (previewProfile.parryBonus != 0) {
-                    StatMiniTag(text = stringResource(R.string.gear_badge_parry, previewProfile.parryBonus))
+                if (effectiveParry != 0) {
+                    StatMiniTag(text = stringResource(R.string.gear_badge_parry, effectiveParry))
                 }
                 previewProfile.handedness?.let { h ->
                     StatMiniTag(text = h.shortLabel(lang))

@@ -922,4 +922,33 @@
     <string name="update_error_permission_denied">Разрешение на установку не предоставлено.</string>
     <string name="update_error_installer_not_found">На устройстве не найден системный установщик пакетов Android.</string>
     <string name="update_error_file_missing">Скачанный APK-файл недоступен. Пожалуйста, скачайте его снова.</string>
+
+    <!-- Portrait Decoding & File Picker Fallback -->
+    <string name="portrait_choose_file">Выбрать файл</string>
+    <string name="sheet_error_load_image_detail">Не удалось загрузить изображение: %1$s</string>
+    <string name="portrait_error_empty">файл пуст или недоступен для чтения</string>
+    <string name="portrait_error_permission">нет доступа к выбранному файлу</string>
+    <string name="portrait_error_format">неподдерживаемый или повреждённый формат изображения</string>
+    <string name="portrait_error_oom">изображение слишком велико для памяти устройства</string>
+    <string name="portrait_error_io">ошибка чтения при копировании файла</string>
+
+    <!-- Fullscreen Player Notes Editor -->
+    <string name="notes_open_editor_cd">Открыть заметки на весь экран</string>
+    <string name="notes_empty_hint">Нажмите, чтобы добавить заметки, чек-листы или списки…</string>
+    <string name="notes_preview_more_hint">Нажмите, чтобы открыть все заметки…</string>
+    <string name="notes_tab_edit">Правка</string>
+    <string name="notes_tab_preview">Просмотр</string>
+    <string name="notes_editor_placeholder">Введите заметки… Поддерживаются **жирный**, *курсив*, &lt;u&gt;подчёркнутый&lt;/u&gt;, ~~зачёркнутый~~, 1. списки и - [ ] чекбоксы.</string>
+    <string name="notes_fmt_bold">Жирный</string>
+    <string name="notes_fmt_italic">Курсив</string>
+    <string name="notes_fmt_underline">Подчёркнутый</string>
+    <string name="notes_fmt_strikethrough">Зачёркнутый</string>
+    <string name="notes_fmt_numbered_list">Нумерованный список</string>
+    <string name="notes_fmt_checkbox_list">Пункт с чекбоксом</string>
+
+    <!-- Trademark Weapon -->
+    <string name="item_mod_trademark_title">Именное оружие</string>
+    <string name="item_mod_trademark_hint">+%1$d к попаданию (Атлетика, Драка или Стрельба) и +%1$d к защите, пока в руках.</string>
+    <string name="weapon_trademark_badge">Именное +%1$d</string>
+    <string name="gear_badge_attack">Попад. %1$+d</string>
 </resources>

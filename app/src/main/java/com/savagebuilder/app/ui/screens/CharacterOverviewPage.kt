@@ -100,6 +100,7 @@ fun CharacterOverviewPage(
     onShowAddContainerDialog: () -> Unit,
     onSelectItemActions: (InventoryEntry) -> Unit,
     onSelectTraitDetails: (TraitDetailInfo) -> Unit,
+    onOpenNotesEditor: () -> Unit = {},
     listState: LazyListState = rememberLazyListState()
 ) {
     val lang = LocalAppLanguage.current
@@ -471,7 +472,8 @@ fun CharacterOverviewPage(
                 character = character,
                 ancestry = ancestry,
                 onSelectTrait = onSelectTraitDetails,
-                onNotesChange = viewModel::updateNotes
+                onNotesChange = viewModel::updateNotes,
+                onOpenNotesEditor = onOpenNotesEditor
             )
             Spacer(modifier = Modifier.height(16.dp))
         }

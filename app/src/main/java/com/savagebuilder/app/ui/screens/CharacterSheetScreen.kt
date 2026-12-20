@@ -29,8 +29,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -78,7 +80,10 @@ import com.savagebuilder.app.ui.components.DiceRollPresentationHost
 import com.savagebuilder.app.ui.components.FullscreenGearShopDialog
 import com.savagebuilder.app.ui.components.ItemActionsDialog
 import com.savagebuilder.app.ui.components.ItemModifierDialog
+import com.savagebuilder.app.ui.components.PlayerNotesEditorDialog
 import com.savagebuilder.app.ui.components.PortraitCropDialog
+import com.savagebuilder.app.ui.components.PortraitDecodeError
+import com.savagebuilder.app.ui.components.PortraitDecodeResult
 import com.savagebuilder.app.ui.components.PortraitImageProcessor
 import com.savagebuilder.app.ui.components.PortraitPreviewDialog
 import com.savagebuilder.app.ui.components.PowerPointsManageDialog
@@ -156,6 +161,7 @@ fun CharacterSheetScreen(
     var selectedItemForActions by remember { mutableStateOf<InventoryEntry?>(null) }
     var modifyingItemEntry by remember { mutableStateOf<InventoryEntry?>(null) }
     var selectedTraitForDetails by remember { mutableStateOf<TraitDetailInfo?>(null) }
+    var showNotesEditor by remember { mutableStateOf(false) }
 
     val hasOpenModal = showPurseDialog ||
         showAddContainerDialog ||
@@ -172,7 +178,8 @@ fun CharacterSheetScreen(
         pendingCropBitmap != null ||
         selectedItemForActions != null ||
         modifyingItemEntry != null ||
-        selectedTraitForDetails != null
+        selectedTraitForDetails != null ||
+        showNotesEditor
 
     BackHandler(enabled = hasOpenModal) {
         when {
@@ -180,6 +187,7 @@ fun CharacterSheetScreen(
             modifyingItemEntry != null -> modifyingItemEntry = null
             selectedItemForActions != null -> selectedItemForActions = null
             selectedTraitForDetails != null -> selectedTraitForDetails = null
+            showNotesEditor -> showNotesEditor = false
             showPortraitPreview -> showPortraitPreview = false
             showRenameDialog -> showRenameDialog = false
             showCatalogPicker -> showCatalogPicker = false
@@ -195,22 +203,62 @@ fun CharacterSheetScreen(
         }
     }
 
+    var handlePickedPortraitUri by remember { mutableStateOf<(android.net.Uri) -> Unit>({}) }
+
+    val openDocumentPortraitLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            handlePickedPortraitUri(uri)
+        }
+    }
+
+    handlePickedPortraitUri = { uri ->
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                PortraitImageProcessor.decodeBitmapResultFromUri(baseContext, uri)
+            }
+            when (result) {
+                is PortraitDecodeResult.Success -> {
+                    pendingCropBitmap = result.bitmap
+                }
+                is PortraitDecodeResult.Failure -> {
+                    val reason = when (result.error) {
+                        PortraitDecodeError.EMPTY_OR_UNREADABLE ->
+                            context.getString(R.string.portrait_error_empty)
+                        PortraitDecodeError.PERMISSION_DENIED ->
+                            context.getString(R.string.portrait_error_permission)
+                        PortraitDecodeError.UNSUPPORTED_FORMAT ->
+                            context.getString(R.string.portrait_error_format)
+                        PortraitDecodeError.OUT_OF_MEMORY ->
+                            context.getString(R.string.portrait_error_oom)
+                        PortraitDecodeError.IO_ERROR ->
+                            context.getString(R.string.portrait_error_io)
+                    }
+                    val message = if (result.detail.isNotBlank()) {
+                        context.getString(R.string.sheet_error_load_image_detail, "$reason (${result.detail.take(80)})")
+                    } else {
+                        context.getString(R.string.sheet_error_load_image_detail, reason)
+                    }
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val snackResult = snackbarHostState.showSnackbar(
+                        message = message,
+                        actionLabel = context.getString(R.string.portrait_choose_file),
+                        duration = SnackbarDuration.Long
+                    )
+                    if (snackResult == SnackbarResult.ActionPerformed) {
+                        openDocumentPortraitLauncher.launch(arrayOf("image/*"))
+                    }
+                }
+            }
+        }
+    }
+
     val portraitPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            coroutineScope.launch {
-                val decoded = withContext(Dispatchers.IO) {
-                    PortraitImageProcessor.decodeSampledBitmapFromUri(context, uri)
-                }
-                if (decoded != null) {
-                    pendingCropBitmap = decoded
-                } else {
-                    snackbarHostState.showSnackbar(
-                        context.getString(R.string.sheet_error_load_image)
-                    )
-                }
-            }
+            handlePickedPortraitUri(uri)
         }
     }
 
@@ -473,6 +521,7 @@ fun CharacterSheetScreen(
                                 onShowAddContainerDialog = { showAddContainerDialog = true },
                                 onSelectItemActions = { entry -> selectedItemForActions = entry },
                                 onSelectTraitDetails = { trait -> selectedTraitForDetails = trait },
+                                onOpenNotesEditor = { showNotesEditor = true },
                                 listState = overviewListState
                             )
                             1 -> CharacterCombatPage(
@@ -546,6 +595,10 @@ fun CharacterSheetScreen(
                 portraitPickerLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
+            },
+            onUploadFromFiles = {
+                showPortraitPreview = false
+                openDocumentPortraitLauncher.launch(arrayOf("image/*"))
             },
             onRemove = {
                 viewModel.removePortrait()
@@ -625,6 +678,7 @@ fun CharacterSheetScreen(
     if (modTarget != null) {
         ItemModifierDialog(
             entry = modTarget,
+            trademarkWeaponBonus = SwadeCalculator.trademarkWeaponBonus(character),
             onSave = { overrides, upgrades, splitSingle, newCost, newWeight ->
                 viewModel.modifyInventoryItem(
                     targetUid = modTarget.uid,
@@ -703,6 +757,15 @@ fun CharacterSheetScreen(
         TraitDetailDialog(
             trait = selectedTraitForDetails!!,
             onDismiss = { selectedTraitForDetails = null }
+        )
+    }
+
+    if (showNotesEditor) {
+        PlayerNotesEditorDialog(
+            characterName = character.name,
+            notes = character.notes,
+            onNotesChange = viewModel::updateNotes,
+            onDismiss = { showNotesEditor = false }
         )
     }
 

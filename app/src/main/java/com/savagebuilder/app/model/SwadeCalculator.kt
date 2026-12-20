@@ -290,6 +290,20 @@ object SwadeCalculator {
         return Triple(totalWeight, loadLimit, totalWeight > loadLimit)
     }
 
+    const val TRADEMARK_WEAPON_EDGE_ID = "swade_core:edge_trademark_weapon"
+    const val IMPROVED_TRADEMARK_WEAPON_EDGE_ID = "swade_core:edge_improved_trademark_weapon"
+
+    fun trademarkWeaponBonus(character: SwadeCharacter): Int {
+        val effectiveEdges = effectiveEdgeIds(character)
+        if (TRADEMARK_WEAPON_EDGE_ID !in effectiveEdges) return 0
+        return if (IMPROVED_TRADEMARK_WEAPON_EDGE_ID in effectiveEdges) 2 else 1
+    }
+
+    fun trademarkBonusForEntry(character: SwadeCharacter, entry: InventoryEntry): Int {
+        if (!entry.isWeapon() || entry.overrides?.isTrademarkWeapon != true) return 0
+        return trademarkWeaponBonus(character)
+    }
+
     fun calculateDerivedStats(character: SwadeCharacter): DerivedStats {
         val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
         val purchasedGear = character.gearIds.mapNotNull { SwadeCatalog.gearById(it) }
@@ -379,9 +393,13 @@ object SwadeCalculator {
             purchasedGear.filter { it.category == GearCategory.SHIELD }
                 .maxOfOrNull { it.parryBonus } ?: 0
         }
-        val meleeParry = if (useStructuredWorn) {
-            wornItems.filter { it.resolvedCategory() == GearCategory.MELEE && it.isHeldInHand() }
-                .maxOfOrNull { it.resolvedParryBonus() } ?: 0
+        val trademarkBonus = trademarkWeaponBonus(character)
+        val weaponParry = if (useStructuredWorn) {
+            wornItems.filter { it.isWeapon() && it.isHeldInHand() }
+                .maxOfOrNull { entry ->
+                    entry.resolvedParryBonus() +
+                        if (entry.overrides?.isTrademarkWeapon == true) trademarkBonus else 0
+                } ?: 0
         } else {
             purchasedGear.filter { it.category == GearCategory.MELEE }
                 .maxOfOrNull { it.parryBonus } ?: 0
@@ -393,7 +411,7 @@ object SwadeCalculator {
             purchasedGear.filter { it.category == GearCategory.ARMOR }
                 .maxOfOrNull { it.parryBonus } ?: 0
         }
-        val parry = (2 + (fightingDie / 2) + ancestry.parryModifier + edgeParryBonus + shieldParry + meleeParry + armorParry)
+        val parry = (2 + (fightingDie / 2) + ancestry.parryModifier + edgeParryBonus + shieldParry + weaponParry + armorParry)
             .coerceAtLeast(1)
 
         val vigorHalf = character.vigorDie.toInt() / 2

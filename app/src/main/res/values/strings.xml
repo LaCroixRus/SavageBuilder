@@ -980,4 +980,33 @@
     <string name="update_error_permission_denied">Install permission was not granted.</string>
     <string name="update_error_installer_not_found">No Android package installer was found on this device.</string>
     <string name="update_error_file_missing">The downloaded APK file is no longer available. Please download it again.</string>
+
+    <!-- Portrait Decoding & File Picker Fallback -->
+    <string name="portrait_choose_file">Choose file</string>
+    <string name="sheet_error_load_image_detail">Failed to load image: %1$s</string>
+    <string name="portrait_error_empty">file is empty or unreadable</string>
+    <string name="portrait_error_permission">no permission to read the selected file</string>
+    <string name="portrait_error_format">unsupported or corrupted image format</string>
+    <string name="portrait_error_oom">image is too large for available memory</string>
+    <string name="portrait_error_io">read error while copying the file</string>
+
+    <!-- Fullscreen Player Notes Editor -->
+    <string name="notes_open_editor_cd">Open full-screen notes editor</string>
+    <string name="notes_empty_hint">Tap to add notes, checklists, or numbered lists…</string>
+    <string name="notes_preview_more_hint">Tap to view and edit all notes…</string>
+    <string name="notes_tab_edit">Edit</string>
+    <string name="notes_tab_preview">Preview</string>
+    <string name="notes_editor_placeholder">Write notes… Supports **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, ~~strikethrough~~, 1. lists and - [ ] checkboxes.</string>
+    <string name="notes_fmt_bold">Bold</string>
+    <string name="notes_fmt_italic">Italic</string>
+    <string name="notes_fmt_underline">Underline</string>
+    <string name="notes_fmt_strikethrough">Strikethrough</string>
+    <string name="notes_fmt_numbered_list">Numbered list</string>
+    <string name="notes_fmt_checkbox_list">Checklist item</string>
+
+    <!-- Trademark Weapon -->
+    <string name="item_mod_trademark_title">Trademark Weapon</string>
+    <string name="item_mod_trademark_hint">+%1$d Attack (Athletics, Fighting, or Shooting) and +%1$d Parry while held.</string>
+    <string name="weapon_trademark_badge">Trademark +%1$d</string>
+    <string name="gear_badge_attack">ATK %1$+d</string>
 </resources>

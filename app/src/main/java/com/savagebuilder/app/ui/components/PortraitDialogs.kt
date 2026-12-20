@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -131,6 +132,7 @@ fun PortraitPreviewDialog(
     fullBase64: String? = null,
     croppedBase64: String? = null,
     onUploadNew: () -> Unit,
+    onUploadFromFiles: (() -> Unit)? = null,
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -203,6 +205,19 @@ fun PortraitPreviewDialog(
                         Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.portrait_remove), maxLines = 1)
+                    }
+                }
+                if (onUploadFromFiles != null) {
+                    OutlinedButton(
+                        onClick = onUploadFromFiles,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("portrait_upload_file_btn")
+                    ) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.portrait_choose_file), maxLines = 1)
                     }
                 }
             }

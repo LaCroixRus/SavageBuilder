@@ -42,6 +42,7 @@ import com.savagebuilder.app.model.EquippedHandState
 import com.savagebuilder.app.model.InventoryContainers
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.SwadeAmmoRules
+import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeDiceRoller
@@ -120,9 +121,9 @@ internal fun EquippedWeaponCombatCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
@@ -131,10 +132,21 @@ internal fun EquippedWeaponCombatCard(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
+                        val tmBadgeBonus = remember(character.edgeIds, character.ancestryId, entry, catalogState.revision) {
+                            SwadeCalculator.trademarkBonusForEntry(character, entry)
+                        }
+                        if (tmBadgeBonus > 0) {
+                            TrademarkWeaponBadge(
+                                bonus = tmBadgeBonus,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
                         if (profile.isModified) {
-                            ModifiedGearBadge()
+                            ModifiedGearBadge(
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
                         }
                         when {
                             weaponBadge != null -> ModuleSourceBadge(badge = weaponBadge)
@@ -228,7 +240,10 @@ internal fun EquippedWeaponCombatCard(
                     val skillName = skillDef?.name(lang) ?: stringResource(R.string.combat_skill_default_name)
                     val skillDie = remember(character.skills, skillId) { character.skillDie(skillId) }
                     val offPenalty = SwadeHandRules.offHandAttackPenalty(character, entry)
-                    val skillMod = (derived.skillModifiers[skillId] ?: 0) + profile.attackBonus + offPenalty
+                    val trademarkBonus = remember(character.edgeIds, character.ancestryId, entry, catalogState.revision) {
+                        SwadeCalculator.trademarkBonusForEntry(character, entry)
+                    }
+                    val skillMod = (derived.skillModifiers[skillId] ?: 0) + profile.attackBonus + trademarkBonus + offPenalty
                     val skillText = if (skillDie < 4) {
                         val modStr = when {
                             skillMod > 0 -> " +$skillMod"

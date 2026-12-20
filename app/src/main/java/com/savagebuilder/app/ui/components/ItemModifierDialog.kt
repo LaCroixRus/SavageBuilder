@@ -75,7 +75,8 @@ fun ItemModifierDialog(
         newWeightKg: Double?
     ) -> Unit,
     onReset: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    trademarkWeaponBonus: Int = 0
 ) {
     val lang = LocalAppLanguage.current
     val langCode = LocalAppLanguageCode.current
@@ -120,6 +121,9 @@ fun ItemModifierDialog(
     }
     var attackSkillSelected by remember(entry.uid) {
         mutableStateOf(entry.overrides?.attackSkillOverride ?: WeaponAttackSkillOverride.AUTO)
+    }
+    var isTrademarkWeaponSelected by remember(entry.uid) {
+        mutableStateOf(entry.overrides?.isTrademarkWeapon == true)
     }
     var armorInput by remember(entry.uid) {
         mutableStateOf((entry.overrides?.armorOverride ?: catalogGear?.armorBonus ?: entry.armorBonus).toString())
@@ -179,6 +183,7 @@ fun ItemModifierDialog(
         minStrSelected,
         handednessSelected,
         attackSkillSelected,
+        isTrademarkWeaponSelected,
         armorInput,
         parryInput,
         coverageZones,
@@ -254,7 +259,8 @@ fun ItemModifierDialog(
             armorOverride = armorOverride,
             parryOverride = parryOverride,
             costOverride = costOverride,
-            weightOverrideKg = weightOverride
+            weightOverrideKg = weightOverride,
+            isTrademarkWeapon = isTrademarkWeaponSelected
         ).takeIf { !it.isEmpty }
     }
 
@@ -312,7 +318,11 @@ fun ItemModifierDialog(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
-                ItemModifierSummaryHeader(previewProfile = previewProfile, lang = lang)
+                ItemModifierSummaryHeader(
+                    previewProfile = previewProfile,
+                    lang = lang,
+                    trademarkWeaponBonus = trademarkWeaponBonus
+                )
 
                 if (entry.quantity > 1) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -410,7 +420,11 @@ fun ItemModifierDialog(
                             handednessSelected = handednessSelected,
                             onHandednessSelect = { handednessSelected = it },
                             minStrSelected = minStrSelected,
-                            onMinStrSelect = { minStrSelected = it }
+                            onMinStrSelect = { minStrSelected = it },
+                            showTrademarkWeaponToggle = trademarkWeaponBonus > 0,
+                            isTrademarkWeapon = isTrademarkWeaponSelected,
+                            trademarkWeaponBonus = trademarkWeaponBonus.coerceAtLeast(1),
+                            onTrademarkWeaponChange = { isTrademarkWeaponSelected = it }
                         )
                     } else {
                         Button(

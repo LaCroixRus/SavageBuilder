@@ -158,7 +158,8 @@ data class ItemCustomOverrides(
     val armorOverride: Int? = null,
     val parryOverride: Int? = null,
     val costOverride: Int? = null,
-    val weightOverrideKg: Double? = null
+    val weightOverrideKg: Double? = null,
+    val isTrademarkWeapon: Boolean = false
 ) {
     val isEmpty: Boolean
         get() = displayNameOverride.isNullOrBlank() &&
@@ -176,7 +177,8 @@ data class ItemCustomOverrides(
             armorOverride == null &&
             parryOverride == null &&
             costOverride == null &&
-            weightOverrideKg == null
+            weightOverrideKg == null &&
+            !isTrademarkWeapon
 }
 
 data class ExtraDamageDieSpec(
@@ -216,7 +218,8 @@ data class ResolvedGearProfile(
     val coverageEn: String?,
     val isModified: Boolean,
     val activeUpgrades: List<GearUpgradeModifier>,
-    val coverageLocalized: String? = null
+    val coverageLocalized: String? = null,
+    val isTrademarkWeapon: Boolean = false
 ) {
     fun coverage(lang: AppLanguage = AppLanguageHolder.current): String? =
         coverageLocalized?.takeIf { it.isNotBlank() }
@@ -354,7 +357,8 @@ object SwadeGearModifier {
             coverageEn = covEn,
             isModified = isModified,
             activeUpgrades = activeUpgrades,
-            coverageLocalized = covLocalized
+            coverageLocalized = covLocalized,
+            isTrademarkWeapon = ov?.isTrademarkWeapon == true
         )
     }
 

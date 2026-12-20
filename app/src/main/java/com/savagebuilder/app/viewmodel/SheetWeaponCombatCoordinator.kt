@@ -296,6 +296,7 @@ internal class SheetWeaponCombatCoordinator(
         val untrainedPenalty = if (isUntrained) -2 else 0
         val skillMod = derived.skillModifiers[skillId] ?: 0
         val weaponAttackMod = profile.attackBonus
+        val trademarkAttackBonus = SwadeCalculator.trademarkBonusForEntry(workingChar, liveEntry)
         val offHandPenalty = SwadeHandRules.offHandAttackPenalty(workingChar, liveEntry)
         val woundPenalty = SwadeCalculator.woundPenalty(workingChar)
         val fatiguePenalty = -workingChar.fatigue.toInt().coerceAtMost(2)
@@ -364,12 +365,13 @@ internal class SheetWeaponCombatCoordinator(
             rangePenalty = appliedRange.penalty,
             offHandPenalty = offHandPenalty,
             isOffHand = liveEntry.handState == EquippedHandState.OFF_HAND,
-            itemBonus = weaponAttackMod
+            itemBonus = weaponAttackMod,
+            trademarkBonus = trademarkAttackBonus
         )
         val result = SwadeDiceRoller.rollTrait(
             label = "${profile.displayName} — $attackVerb ($skillLabel)",
             dieSides = dieToRoll,
-            modifier = untrainedPenalty + skillMod + weaponAttackMod + offHandPenalty +
+            modifier = untrainedPenalty + skillMod + weaponAttackMod + trademarkAttackBonus + offHandPenalty +
                 woundPenalty + fatiguePenalty + distractedPenalty + appliedRange.penalty
         ).copy(
             rollKind = RollKind.ATTACK,

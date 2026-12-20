@@ -45,7 +45,8 @@ internal fun buildRollModifierBreakdown(
     rangePenalty: Int = 0,
     offHandPenalty: Int = 0,
     isOffHand: Boolean = false,
-    itemBonus: Int = 0
+    itemBonus: Int = 0,
+    trademarkBonus: Int = 0
 ): String? {
     fun fmt(value: Int): String = if (value > 0) "+$value" else "−${-value}"
     val parts = mutableListOf<String>()
@@ -75,6 +76,17 @@ internal fun buildRollModifierBreakdown(
                 "Улучш. %s",
                 lang,
                 fmt(itemBonus)
+            )
+        )
+    }
+    if (trademarkBonus != 0) {
+        parts.add(
+            LocalizationCatalog.tr(
+                "model_sheet_vm_mod_trademark",
+                "Trademark %s",
+                "Именное %s",
+                lang,
+                fmt(trademarkBonus)
             )
         )
     }

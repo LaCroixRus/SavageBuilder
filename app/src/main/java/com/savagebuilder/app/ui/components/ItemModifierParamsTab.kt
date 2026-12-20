@@ -1,20 +1,32 @@
 package com.savagebuilder.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.savagebuilder.app.R
@@ -61,7 +73,11 @@ internal fun ColumnScope.ItemModifierParamsTab(
     handednessSelected: GearHandedness?,
     onHandednessSelect: (GearHandedness?) -> Unit,
     minStrSelected: String?,
-    onMinStrSelect: (String?) -> Unit
+    onMinStrSelect: (String?) -> Unit,
+    showTrademarkWeaponToggle: Boolean = false,
+    isTrademarkWeapon: Boolean = false,
+    trademarkWeaponBonus: Int = 1,
+    onTrademarkWeaponChange: (Boolean) -> Unit = {}
 ) {
     val lang = LocalAppLanguage.current
 
@@ -114,6 +130,67 @@ internal fun ColumnScope.ItemModifierParamsTab(
     }
 
     if (isWeapon) {
+        if (showTrademarkWeaponToggle) {
+            Surface(
+                color = if (isTrademarkWeapon) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                shape = CutCornerShape(8.dp),
+                border = BorderStroke(
+                    width = if (isTrademarkWeapon) 1.5.dp else 1.dp,
+                    color = if (isTrademarkWeapon) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                    }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("item_mod_trademark_card")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.item_mod_trademark_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.item_mod_trademark_hint,
+                                trademarkWeaponBonus
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = isTrademarkWeapon,
+                        onCheckedChange = onTrademarkWeaponChange,
+                        modifier = Modifier.testTag("item_mod_trademark_switch")
+                    )
+                }
+            }
+        }
+
         OutlinedTextField(
             value = damageInput,
             onValueChange = onDamageChange,
