@@ -24,7 +24,7 @@
 
 ---
 
-## Fan Product Disclaimer / Уведомление фанатского продукта
+## Fan Product Disclaimer / Уведомление о фанатском продукте
 
 > **EN:** This application references the Savage Worlds game system, available from Pinnacle Entertainment Group at [www.peginc.com](https://www.peginc.com). Savage Worlds and all associated logos and trademarks are copyrights of Pinnacle Entertainment Group. Used with permission. Pinnacle makes no representation or warranty as to the quality, viability, or suitability for purpose of this product.
 >
@@ -40,7 +40,7 @@
 - **Interactive Character Sheet**: Derived stats (Pace, Parry, Toughness, Armor, Power Points, Bennies), Wounds/Fatigue/Status trackers, Advancement progression ribbon & rollback, and persistent player notes.
 - **Combat & Inventory**: Two-hand loadout management, weapon range bands, raise damage, ammo & magazine reloading, worn vs. backpack containers, and custom item/weapon modification.
 - **Powers & Grimoire**: Arcane Backgrounds, custom traditions, Power Point management, and combat/utility power casting.
-- **Dice Roller & History**: Exploding dice, Wild Die, critical failures, optional fullscreen Art Deco overlay, and per-character roll history.
+- **Dice Roller & History**: Exploding dice, Wild Die, critical failures and per-character roll history.
 - **Folders, Portraits & JSON Portability**: Multi-level hero folders, portrait cropping/storage, and full character JSON import/export/share.
 - **Custom Rule & Localization Modules**: Import JSON/JSONC content packages, built-in Race & Gear constructors, and pluggable UI/catalog localization (English default + built-in Russian module + template export).
 
@@ -50,15 +50,15 @@
 - **Интерактивный лист персонажа**: производные характеристики (шаг, защита, стойкость, броня, очки силы, фишки), трекеры ранений/усталости/состояний, лента прогресса повышений с откатом и постоянные заметки игрока.
 - **Бой и инвентарь**: управление двуручной экипировкой, диапазоны дистанции оружия, урон с подъёмом, перезарядка и магазины, носимые и рюкзачные контейнеры, кастомизация предметов и оружия.
 - **Силы и гримуар**: мистические дары, кастомные традиции, управление очками силы и применение сил в бою и вне боя.
-- **Броски кубов и история**: взрывающиеся кубы, Wild Die, критические провалы, опциональный полноэкранный оверлей в стиле ар-деко и история бросков по каждому персонажу.
+- **Броски кубов и история**: взрывающиеся кубы, Wild Die, критические провалы и история бросков по каждому персонажу.
 - **Папки, портреты и JSON-переносимость**: многоуровневые папки героев, обрезка и хранение портретов, полный импорт/экспорт/шеринг персонажа в JSON.
 - **Пользовательские модули правил и локализации**: импорт контент-пакетов JSON/JSONC, встроенные конструкторы рас и снаряжения, подключаемая локализация UI и каталога (английский по умолчанию + встроенный русский модуль + экспорт шаблонов).
 
 ---
 
-> **Open Beta Notice:** Version `1.0.0` is an active public beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
+> **Open Beta Notice:** Versions `1.x.x` is an beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
 
-> **Примечание об открытой бете:** версия `1.0.0` — это активная публичная бета-версия. Пожалуйста, экспортируйте JSON-резервные копии важных персонажей перед обновлением или тестированием экспериментальных пользовательских модулей.
+> **Примечание об открытой бете:** Версии `1.x.x` — это бета-версии. Пожалуйста, экспортируйте JSON-резервные копии важных персонажей перед обновлением или тестированием экспериментальных пользовательских модулей.
 
 ---
 
