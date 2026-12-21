@@ -303,6 +303,16 @@ fun CharacterRosterCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val hasPortrait = !character.portraitCroppedPath.isNullOrBlank() ||
+                    !character.portraitCroppedBase64.isNullOrBlank()
+                if (hasPortrait) {
+                    CharacterPortraitThumbnail(
+                        portraitPath = character.portraitCroppedPath,
+                        croppedBase64 = character.portraitCroppedBase64,
+                        characterId = character.id
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = character.name.ifBlank { stringResource(R.string.common_unnamed_hero) },

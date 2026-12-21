@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.model.SwadeCharacter
@@ -97,8 +98,8 @@ class NotesAndPortraitBugfixTest {
     }
 
     @Test
-    fun playerNotesPreviewCard_togglesCheckboxAndOpensEditor() {
-        var latestNotes = "- [ ] Find map\n- [x] Meet contact"
+    fun playerNotesPreviewCard_rendersHeadingTogglesCheckboxAndOpensEditor() {
+        var latestNotes = "# Quest Log\n- [ ] Find map\n- [x] Meet contact"
         var openCalls = 0
 
         composeRule.setContent {
@@ -115,15 +116,20 @@ class NotesAndPortraitBugfixTest {
             }
         }
 
-        composeRule.onNodeWithTag("notes_preview_checkbox_0").performClick()
-        assertEquals("- [x] Find map\n- [x] Meet contact", latestNotes)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("notes_preview_heading_1_0", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Quest Log", useUnmergedTree = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("notes_preview_checkbox_1").performClick()
+        assertEquals("# Quest Log\n- [x] Find map\n- [x] Meet contact", latestNotes)
 
         composeRule.onNodeWithTag("notes_open_editor_btn").performClick()
         assertEquals(1, openCalls)
     }
 
     @Test
-    fun playerNotesEditorDialog_formatsAutoSavesAndTogglesInPreviewTab() {
+    fun playerNotesEditorDialog_usesSinglePaneLivePreviewAndTwoRowToolbar() {
         var savedNotes = ""
 
         composeRule.setContent {
@@ -141,18 +147,37 @@ class NotesAndPortraitBugfixTest {
             }
         }
 
-        composeRule.onNodeWithTag("notes_editor_input").performTextReplacement("Bring torch")
+        composeRule.onNodeWithTag("notes_tab_preview").assertDoesNotExist()
+        composeRule.onNodeWithTag("notes_formatting_toolbar").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_bold_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_italic_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_underline_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_strike_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_h1_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_h2_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_h3_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_numbered_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_checkbox_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_fmt_toggle_checkbox_btn").assertDoesNotExist()
+
+        val editor = composeRule.onNodeWithTag("notes_editor_input")
+        editor.performTextReplacement("Bring torch")
+        assertEquals("Bring torch", savedNotes)
+
+        composeRule.onNodeWithTag("notes_fmt_h1_btn").performClick()
+        assertEquals("# Bring torch", savedNotes)
+        composeRule.onNodeWithTag("notes_fmt_h1_btn").performClick()
         assertEquals("Bring torch", savedNotes)
 
         composeRule.onNodeWithTag("notes_fmt_checkbox_btn").performClick()
         assertEquals("- [ ] Bring torch", savedNotes)
 
-        composeRule.onNodeWithTag("notes_tab_preview").performClick()
-        composeRule.onNodeWithTag("notes_editor_preview").assertIsDisplayed()
-        composeRule.onNodeWithText("Bring torch").assertIsDisplayed()
+        editor.performTextInput("\n")
+        assertEquals("- [ ] Bring torch\n- [ ] ", savedNotes)
 
-        composeRule.onNodeWithTag("notes_editor_preview_checkbox_0").performClick()
-        assertEquals("- [x] Bring torch", savedNotes)
+        editor.performTextReplacement("1. First step")
+        editor.performTextInput("\n")
+        assertEquals("1. First step\n2. ", savedNotes)
     }
 
     @Test

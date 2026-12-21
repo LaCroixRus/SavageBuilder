@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -125,6 +126,43 @@ fun CharacterPortraitSlot(
 }
 
 @Composable
+fun CharacterPortraitThumbnail(
+    portraitPath: String?,
+    croppedBase64: String? = null,
+    characterId: String = "",
+    modifier: Modifier = Modifier
+) {
+    val hasPortrait = !portraitPath.isNullOrBlank() || !croppedBase64.isNullOrBlank()
+    if (!hasPortrait) return
+
+    val bitmap by produceState<Bitmap?>(initialValue = null, portraitPath, croppedBase64) {
+        value = withContext(Dispatchers.IO) {
+            PortraitImageProcessor.decodeFileBitmap(portraitPath, maxDimension = 160)
+                ?: PortraitImageProcessor.decodeBase64Bitmap(croppedBase64, maxDimension = 160)
+        }
+    }
+
+    if (bitmap != null) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = ArtDecoOctagonShape,
+            border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
+            modifier = modifier
+                .size(52.dp)
+                .clip(ArtDecoOctagonShape)
+                .testTag("roster_portrait_$characterId")
+        ) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = stringResource(R.string.portrait_slot_cd),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Composable
 fun PortraitPreviewDialog(
     characterName: String,
     fullPath: String?,
@@ -177,34 +215,53 @@ fun PortraitPreviewDialog(
                             )
                     )
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Button(
-                        onClick = onUploadNew,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("portrait_upload_new_btn")
-                    ) {
-                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.portrait_replace), maxLines = 1)
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val useStacked = maxWidth < 290.dp
+                    val replaceButton: @Composable (Modifier) -> Unit = { btnMod ->
+                        Button(
+                            onClick = onUploadNew,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = btnMod
+                                .height(48.dp)
+                                .testTag("portrait_upload_new_btn")
+                        ) {
+                            Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.portrait_replace), maxLines = 1)
+                        }
                     }
-                    OutlinedButton(
-                        onClick = onRemove,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("portrait_remove_btn")
-                    ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.portrait_remove), maxLines = 1)
+                    val removeButton: @Composable (Modifier) -> Unit = { btnMod ->
+                        OutlinedButton(
+                            onClick = onRemove,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            modifier = btnMod
+                                .height(48.dp)
+                                .testTag("portrait_remove_btn")
+                        ) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.portrait_remove), maxLines = 1)
+                        }
+                    }
+                    if (useStacked) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            replaceButton(Modifier.fillMaxWidth())
+                            removeButton(Modifier.fillMaxWidth())
+                        }
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            replaceButton(Modifier.weight(1f))
+                            removeButton(Modifier.weight(1f))
+                        }
                     }
                 }
                 if (onUploadFromFiles != null) {

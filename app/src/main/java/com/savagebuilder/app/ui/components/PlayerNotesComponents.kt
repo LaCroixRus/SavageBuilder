@@ -3,10 +3,14 @@ package com.savagebuilder.app.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -45,18 +49,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,13 +66,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.savagebuilder.app.R
@@ -179,7 +188,6 @@ fun PlayerNotesEditorDialog(
     onNotesChange: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var activeTab by remember { mutableIntStateOf(0) }
     var fieldValue by remember {
         mutableStateOf(
             TextFieldValue(
@@ -188,8 +196,8 @@ fun PlayerNotesEditorDialog(
             )
         )
     }
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-    // Keep editor synchronized when external updates happen (e.g., checkbox toggled from Preview tab).
     LaunchedEffect(notes) {
         if (notes != fieldValue.text) {
             val safeStart = fieldValue.selection.start.coerceIn(0, notes.length)
@@ -205,6 +213,41 @@ fun PlayerNotesEditorDialog(
             onNotesChange(updated.text)
         }
     }
+
+    val headingColor = MaterialTheme.colorScheme.primary
+    val markerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.58f)
+    val checkboxColor = MaterialTheme.colorScheme.primary
+    val checkedTaskColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+    val numberedPrefixColor = MaterialTheme.colorScheme.primary
+
+    // Re-create transformation whenever selection, IME composition, or theme colors change
+    // so BasicTextField always reveals/hides markers accurately as the cursor moves.
+    val livePreviewTransformation = remember(
+        fieldValue.selection,
+        fieldValue.composition,
+        headingColor,
+        markerColor,
+        checkboxColor,
+        checkedTaskColor,
+        numberedPrefixColor
+    ) {
+        MarkdownLivePreviewTransformation(
+            selection = fieldValue.selection,
+            composition = fieldValue.composition,
+            headingColor = headingColor,
+            markerColor = markerColor,
+            checkboxColor = checkboxColor,
+            checkedTaskColor = checkedTaskColor,
+            numberedPrefixColor = numberedPrefixColor
+        )
+    }
+
+    val latestValue by rememberUpdatedState(fieldValue)
+    val latestTransformation by rememberUpdatedState(livePreviewTransformation)
+    val latestLayout by rememberUpdatedState(textLayoutResult)
+    val latestOnNotesChange by rememberUpdatedState(onNotesChange)
+    val density = LocalDensity.current
+    val hitPadPx = remember(density) { with(density) { 12.dp.toPx() } }
 
     val bottomOverlayInsets = WindowInsets.navigationBars
         .union(WindowInsets.ime)
@@ -273,240 +316,229 @@ fun PlayerNotesEditorDialog(
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                     )
-
-                    PrimaryTabRow(
-                        selectedTabIndex = activeTab,
-                        containerColor = Color.Transparent,
-                        modifier = Modifier.windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-                        )
-                    ) {
-                        Tab(
-                            selected = activeTab == 0,
-                            onClick = { activeTab = 0 },
-                            text = { Text(stringResource(R.string.notes_tab_edit), maxLines = 1) },
-                            modifier = Modifier.testTag("notes_tab_edit")
-                        )
-                        Tab(
-                            selected = activeTab == 1,
-                            onClick = { activeTab = 1 },
-                            text = { Text(stringResource(R.string.notes_tab_preview), maxLines = 1) },
-                            modifier = Modifier.testTag("notes_tab_preview")
-                        )
-                    }
                     HorizontalDivider(
                         thickness = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
                     )
                 }
 
-                Box(
+                val editScrollState = rememberScrollState()
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .widthIn(max = 760.dp)
+                        .align(Alignment.CenterHorizontally)
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                         )
+                        .windowInsetsPadding(bottomOverlayInsets.only(WindowInsetsSides.Bottom))
                 ) {
-                    if (activeTab == 0) {
-                        val editScrollState = rememberScrollState()
-                        Column(
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(editScrollState)
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        if (fieldValue.text.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.notes_editor_placeholder),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                            )
+                        }
+                        BasicTextField(
+                            value = fieldValue,
+                            onValueChange = { next ->
+                                applyValue(NotesMarkdownCodec.handleNewlineContinuation(fieldValue, next))
+                            },
+                            visualTransformation = livePreviewTransformation,
+                            onTextLayout = { layout -> textLayoutResult = layout },
+                            textStyle = LocalTextStyle.current.copy(
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier
-                                .fillMaxSize()
-                                .widthIn(max = 760.dp)
-                                .align(Alignment.TopCenter)
-                                .windowInsetsPadding(bottomOverlayInsets.only(WindowInsetsSides.Bottom))
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .verticalScroll(editScrollState)
-                                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                            ) {
-                                if (fieldValue.text.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.notes_editor_placeholder),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                                    )
-                                }
-                                BasicTextField(
-                                    value = fieldValue,
-                                    onValueChange = { next -> applyValue(next) },
-                                    textStyle = LocalTextStyle.current.copy(
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                                        lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-                                    ),
-                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 240.dp)
-                                        .testTag("notes_editor_input")
-                                )
-                            }
+                                .fillMaxWidth()
+                                .heightIn(min = 260.dp)
+                                .pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial
+                                        )
+                                        val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                                            ?: return@awaitEachGesture
+                                        val moveDist = (up.position - down.position).getDistance()
+                                        if (moveDist > viewConfiguration.touchSlop) return@awaitEachGesture
 
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                            )
-                            NotesFormattingToolbar(
-                                onBold = {
-                                    applyValue(
-                                        NotesMarkdownCodec.applyInlineFormat(
-                                            fieldValue,
-                                            InlineNoteStyle.BOLD
+                                        val layout = latestLayout ?: return@awaitEachGesture
+                                        val currentVal = latestValue
+                                        val rawText = currentVal.text
+                                        if (rawText.isEmpty()) return@awaitEachGesture
+
+                                        val mapping = latestTransformation.buildOffsetMapping(rawText)
+                                        val tappedLine = layout.getLineForVerticalPosition(up.position.y)
+                                        val transOffset = layout.getOffsetForPosition(up.position)
+                                        val origOffset = mapping.transformedToOriginal(transOffset)
+                                        val lineIndex = NotesMarkdownCodec.lineIndexAtOffset(rawText, origOffset)
+                                        val cbRange = NotesMarkdownCodec.findCheckboxPrefixRange(rawText, lineIndex)
+                                            ?: return@awaitEachGesture
+
+                                        val transStart = mapping.originalToTransformed(cbRange.first)
+                                        val transEnd = mapping.originalToTransformed(
+                                            (cbRange.last + 1).coerceAtMost(rawText.length)
                                         )
-                                    )
-                                },
-                                onItalic = {
-                                    applyValue(
-                                        NotesMarkdownCodec.applyInlineFormat(
-                                            fieldValue,
-                                            InlineNoteStyle.ITALIC
-                                        )
-                                    )
-                                },
-                                onUnderline = {
-                                    applyValue(
-                                        NotesMarkdownCodec.applyInlineFormat(
-                                            fieldValue,
-                                            InlineNoteStyle.UNDERLINE
-                                        )
-                                    )
-                                },
-                                onStrikethrough = {
-                                    applyValue(
-                                        NotesMarkdownCodec.applyInlineFormat(
-                                            fieldValue,
-                                            InlineNoteStyle.STRIKETHROUGH
-                                        )
-                                    )
-                                },
-                                onNumberedList = {
-                                    applyValue(NotesMarkdownCodec.insertNumberedListLine(fieldValue))
-                                },
-                                onCheckboxList = {
-                                    applyValue(NotesMarkdownCodec.insertCheckboxLine(fieldValue))
-                                }
-                            )
-                        }
-                    } else {
-                        val previewBlocks = remember(fieldValue.text) {
-                            NotesMarkdownCodec.parseBlocks(fieldValue.text)
-                        }
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .widthIn(max = 760.dp)
-                                .align(Alignment.TopCenter)
-                                .verticalScroll(rememberScrollState())
-                                .windowInsetsPadding(
-                                    WindowInsets.navigationBars
-                                        .union(WindowInsets.displayCutout)
-                                        .only(WindowInsetsSides.Bottom)
-                                )
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                                .testTag("notes_editor_preview")
-                        ) {
-                            if (fieldValue.text.isBlank()) {
-                                Text(
-                                    text = stringResource(R.string.notes_empty_hint),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                previewBlocks.forEach { block ->
-                                    NoteBlockView(
-                                        block = block,
-                                        onToggleCheckbox = { lineIndex ->
-                                            val toggled = NotesMarkdownCodec.toggleCheckboxAtLine(
-                                                fieldValue.text,
-                                                lineIndex
-                                            )
-                                            fieldValue = fieldValue.copy(
-                                                text = toggled,
-                                                selection = TextRange(
-                                                    fieldValue.selection.start.coerceIn(0, toggled.length),
-                                                    fieldValue.selection.end.coerceIn(0, toggled.length)
+                                        if (tappedLine != layout.getLineForOffset(transStart)) {
+                                            return@awaitEachGesture
+                                        }
+                                        val left = layout.getHorizontalPosition(transStart, usePrimaryDirection = true)
+                                        val right = layout.getHorizontalPosition(transEnd, usePrimaryDirection = true)
+                                        val hitMin = minOf(left, right) - hitPadPx
+                                        val hitMax = maxOf(left, right) + hitPadPx
+                                        if (up.position.x in hitMin..hitMax) {
+                                            up.consume()
+                                            val toggled = NotesMarkdownCodec.toggleCheckboxAtLine(rawText, lineIndex)
+                                            if (toggled != rawText) {
+                                                val safeStart = currentVal.selection.start.coerceIn(0, toggled.length)
+                                                val safeEnd = currentVal.selection.end.coerceIn(0, toggled.length)
+                                                fieldValue = currentVal.copy(
+                                                    text = toggled,
+                                                    selection = TextRange(safeStart, safeEnd)
                                                 )
-                                            )
-                                            onNotesChange(toggled)
-                                        },
-                                        testTagPrefix = "notes_editor_preview"
-                                    )
+                                                latestOnNotesChange(toggled)
+                                            }
+                                        }
+                                    }
                                 }
-                            }
-                        }
+                                .testTag("notes_editor_input")
+                        )
                     }
+
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    )
+                    NotesFormattingToolbar(
+                        onBold = {
+                            applyValue(
+                                NotesMarkdownCodec.applyInlineFormat(fieldValue, InlineNoteStyle.BOLD)
+                            )
+                        },
+                        onItalic = {
+                            applyValue(
+                                NotesMarkdownCodec.applyInlineFormat(fieldValue, InlineNoteStyle.ITALIC)
+                            )
+                        },
+                        onUnderline = {
+                            applyValue(
+                                NotesMarkdownCodec.applyInlineFormat(fieldValue, InlineNoteStyle.UNDERLINE)
+                            )
+                        },
+                        onStrikethrough = {
+                            applyValue(
+                                NotesMarkdownCodec.applyInlineFormat(fieldValue, InlineNoteStyle.STRIKETHROUGH)
+                            )
+                        },
+                        onHeading = { level ->
+                            applyValue(NotesMarkdownCodec.toggleHeadingLevel(fieldValue, level))
+                        },
+                        onNumberedList = {
+                            applyValue(NotesMarkdownCodec.insertNumberedListLine(fieldValue))
+                        },
+                        onAddCheckbox = {
+                            applyValue(NotesMarkdownCodec.insertCheckboxLine(fieldValue))
+                        }
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NotesFormattingToolbar(
     onBold: () -> Unit,
     onItalic: () -> Unit,
     onUnderline: () -> Unit,
     onStrikethrough: () -> Unit,
+    onHeading: (Int) -> Unit,
     onNumberedList: () -> Unit,
-    onCheckboxList: () -> Unit
+    onAddCheckbox: () -> Unit
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+        maxItemsInEachRow = 5,
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp)
             .testTag("notes_formatting_toolbar")
     ) {
-        NotesFormatButton(
+        NotesFormatIconButton(
             icon = Icons.Default.FormatBold,
             contentDescription = stringResource(R.string.notes_fmt_bold),
             tag = "notes_fmt_bold_btn",
             onClick = onBold
         )
-        NotesFormatButton(
+        NotesFormatIconButton(
             icon = Icons.Default.FormatItalic,
             contentDescription = stringResource(R.string.notes_fmt_italic),
             tag = "notes_fmt_italic_btn",
             onClick = onItalic
         )
-        NotesFormatButton(
+        NotesFormatIconButton(
             icon = Icons.Default.FormatUnderlined,
             contentDescription = stringResource(R.string.notes_fmt_underline),
             tag = "notes_fmt_underline_btn",
             onClick = onUnderline
         )
-        NotesFormatButton(
+        NotesFormatIconButton(
             icon = Icons.Default.FormatStrikethrough,
             contentDescription = stringResource(R.string.notes_fmt_strikethrough),
             tag = "notes_fmt_strike_btn",
             onClick = onStrikethrough
         )
-        NotesFormatButton(
+        NotesFormatLabelButton(
+            label = "H1",
+            contentDescription = stringResource(R.string.notes_fmt_h1),
+            tag = "notes_fmt_h1_btn",
+            onClick = { onHeading(1) }
+        )
+        NotesFormatLabelButton(
+            label = "H2",
+            contentDescription = stringResource(R.string.notes_fmt_h2),
+            tag = "notes_fmt_h2_btn",
+            onClick = { onHeading(2) }
+        )
+        NotesFormatLabelButton(
+            label = "H3",
+            contentDescription = stringResource(R.string.notes_fmt_h3),
+            tag = "notes_fmt_h3_btn",
+            onClick = { onHeading(3) }
+        )
+        NotesFormatIconButton(
             icon = Icons.Default.FormatListNumbered,
             contentDescription = stringResource(R.string.notes_fmt_numbered_list),
             tag = "notes_fmt_numbered_btn",
             onClick = onNumberedList
         )
-        NotesFormatButton(
+        NotesFormatIconButton(
             icon = Icons.Default.CheckBox,
             contentDescription = stringResource(R.string.notes_fmt_checkbox_list),
             tag = "notes_fmt_checkbox_btn",
-            onClick = onCheckboxList
+            onClick = onAddCheckbox
         )
     }
 }
 
 @Composable
-private fun NotesFormatButton(
+private fun NotesFormatIconButton(
     icon: ImageVector,
     contentDescription: String,
     tag: String,
@@ -525,6 +557,28 @@ private fun NotesFormatButton(
 }
 
 @Composable
+private fun NotesFormatLabelButton(
+    label: String,
+    contentDescription: String,
+    tag: String,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .semantics { this.contentDescription = contentDescription }
+            .testTag(tag)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
 private fun NoteBlockView(
     block: NoteBlock,
     onToggleCheckbox: (Int) -> Unit,
@@ -532,6 +586,28 @@ private fun NoteBlockView(
 ) {
     when (block) {
         is NoteBlock.Blank -> Spacer(modifier = Modifier.height(6.dp))
+        is NoteBlock.Heading -> {
+            val formatted = remember(block.rawText) {
+                NotesMarkdownCodec.parseInlineSpans(block.rawText)
+            }
+            val (fontSize, color) = when (block.level) {
+                1 -> 20.sp to MaterialTheme.colorScheme.primary
+                2 -> 18.sp to MaterialTheme.colorScheme.primary
+                else -> 16.sp to MaterialTheme.colorScheme.onSurface
+            }
+            Text(
+                text = formatted,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = color,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 3.dp)
+                    .testTag("${testTagPrefix}_heading_${block.level}_${block.lineIndex}")
+            )
+        }
         is NoteBlock.Checkbox -> {
             val formatted = remember(block.rawText) {
                 NotesMarkdownCodec.parseInlineSpans(block.rawText)

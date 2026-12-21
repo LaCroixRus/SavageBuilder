@@ -234,13 +234,6 @@ fun TraitsInteractiveCard(
                 }
             }
 
-            if (character.background.isNotBlank()) {
-                SheetSummaryRow(
-                    label = stringResource(R.string.traits_background_label),
-                    value = character.background
-                )
-            }
-
             if (onNotesChange != null) {
                 PlayerNotesPreviewCard(
                     notes = character.notes,

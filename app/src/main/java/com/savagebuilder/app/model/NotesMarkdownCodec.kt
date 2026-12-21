@@ -18,6 +18,12 @@ enum class InlineNoteStyle(val openTag: String, val closeTag: String) {
 sealed interface NoteBlock {
     val lineIndex: Int
 
+    data class Heading(
+        override val lineIndex: Int,
+        val level: Int,
+        val rawText: String
+    ) : NoteBlock
+
     data class Checkbox(
         override val lineIndex: Int,
         val checked: Boolean,
@@ -42,9 +48,82 @@ sealed interface NoteBlock {
 
 object NotesMarkdownCodec {
 
+    private val HEADING_REGEX = Regex("^(#{1,3})\\s+(.*)$")
     private val CHECKBOX_REGEX = Regex("^(\\s*[-*]\\s\\[)([ xX])(\\]\\s*)(.*)$")
     private val NUMBERED_REGEX = Regex("^(\\s*)(\\d+)\\.\\s+(.*)$")
     private val NUMBERED_PREFIX_ONLY_REGEX = Regex("^\\s*(\\d+)\\.\\s*$")
+
+    internal data class HeadingLineMatch(val level: Int, val prefixLength: Int, val content: String)
+    internal data class CheckboxLineMatch(val checked: Boolean, val prefixLength: Int, val content: String)
+    internal data class NumberedLineMatch(val indentLength: Int, val prefixLength: Int, val number: Int, val content: String)
+
+    internal fun matchHeading(line: String): HeadingLineMatch? {
+        val m = HEADING_REGEX.matchEntire(line) ?: return null
+        val hashes = m.groupValues[1]
+        val content = m.groupValues[2]
+        val prefixLen = line.length - content.length
+        return HeadingLineMatch(level = hashes.length, prefixLength = prefixLen, content = content)
+    }
+
+    internal fun matchCheckbox(line: String): CheckboxLineMatch? {
+        val m = CHECKBOX_REGEX.matchEntire(line) ?: return null
+        val checked = m.groupValues[2].equals("x", ignoreCase = true)
+        val content = m.groupValues[4]
+        val prefixLen = line.length - content.length
+        return CheckboxLineMatch(checked = checked, prefixLength = prefixLen, content = content)
+    }
+
+    internal fun matchNumbered(line: String): NumberedLineMatch? {
+        val m = NUMBERED_REGEX.matchEntire(line) ?: return null
+        val indent = m.groupValues[1]
+        val num = m.groupValues[2].toIntOrNull() ?: 1
+        val content = m.groupValues[3]
+        val prefixLen = line.length - content.length
+        return NumberedLineMatch(
+            indentLength = indent.length,
+            prefixLength = prefixLen,
+            number = num,
+            content = content
+        )
+    }
+
+    internal fun findClosingDouble(raw: String, marker: String, from: Int, to: Int): Int =
+        findClosingDoubleMarker(raw, marker, from, to)
+
+    internal fun findClosingBold(raw: String, from: Int, to: Int): Int =
+        findClosingBoldMarker(raw, from, to)
+
+    internal fun findClosingItalic(raw: String, from: Int, to: Int): Int =
+        findClosingItalicMarker(raw, from, to)
+
+    internal fun findClosingIgnoreCase(raw: String, needle: String, from: Int, to: Int): Int =
+        indexOfIgnoreCase(raw, needle, from, to)
+
+    fun lineIndexAtOffset(text: String, offset: Int): Int {
+        val clamped = offset.coerceIn(0, text.length)
+        var line = 0
+        for (i in 0 until clamped) {
+            if (text[i] == '\n') line++
+        }
+        return line
+    }
+
+    fun findCheckboxPrefixRange(text: String, lineIndex: Int): IntRange? {
+        if (lineIndex < 0) return null
+        var currentLine = 0
+        var lineStart = 0
+        while (currentLine < lineIndex) {
+            val nl = text.indexOf('\n', lineStart)
+            if (nl == -1) return null
+            lineStart = nl + 1
+            currentLine++
+        }
+        val lineEnd = text.indexOf('\n', lineStart).let { if (it == -1) text.length else it }
+        val line = text.substring(lineStart, lineEnd)
+        val match = matchCheckbox(line) ?: return null
+        val prefixEnd = (lineStart + match.prefixLength).coerceAtMost(lineEnd)
+        return lineStart until prefixEnd
+    }
 
     fun applyInlineFormat(value: TextFieldValue, style: InlineNoteStyle): TextFieldValue {
         val text = value.text
@@ -165,6 +244,104 @@ object NotesMarkdownCodec {
         }
     }
 
+    /**
+     * Continues numbered lists (`1. ` -> `2. `) and checkbox lists (`- [ ] ` / `- [x] ` -> `- [ ] `)
+     * when the user inserts a single newline. Pressing Enter on an empty list item exits the list.
+     */
+    fun handleNewlineContinuation(
+        previous: TextFieldValue,
+        next: TextFieldValue
+    ): TextFieldValue {
+        if (!next.selection.collapsed) return next
+        val cursor = next.selection.start
+        if (cursor <= 0 || cursor > next.text.length || next.text[cursor - 1] != '\n') return next
+
+        val prevMin = previous.selection.min.coerceIn(0, previous.text.length)
+        val prevMax = previous.selection.max.coerceIn(0, previous.text.length)
+        if (cursor - 1 != prevMin) return next
+        val expectedText = previous.text.replaceRange(prevMin, prevMax, "\n")
+        if (next.text != expectedText) return next
+
+        val prevLineEnd = cursor - 1
+        val prevLineStart = next.text.lastIndexOf('\n', (prevLineEnd - 1).coerceAtLeast(0)).let { idx ->
+            if (prevLineEnd == 0 || idx == -1) 0 else idx + 1
+        }
+        val prevLine = next.text.substring(prevLineStart, prevLineEnd)
+        val afterNewlineEnd = next.text.indexOf('\n', cursor).let { if (it == -1) next.text.length else it }
+        val newLineContent = next.text.substring(cursor, afterNewlineEnd)
+
+        val checkbox = matchCheckbox(prevLine)
+        val numbered = if (checkbox == null) matchNumbered(prevLine) else null
+        val (isEmptyItem, prefix) = when {
+            checkbox != null -> {
+                val indent = prevLine.takeWhile { it == ' ' || it == '\t' }
+                val bullet = prevLine.getOrNull(indent.length)?.takeIf { it == '*' || it == '-' } ?: '-'
+                checkbox.content.isBlank() to "$indent$bullet [ ] "
+            }
+            numbered != null -> {
+                val indent = prevLine.substring(0, numbered.indentLength)
+                numbered.content.isBlank() to "$indent${numbered.number + 1}. "
+            }
+            else -> return next
+        }
+
+        if (isEmptyItem && newLineContent.isEmpty()) {
+            val newText = next.text.removeRange(prevLineStart, cursor)
+            return next.copy(
+                text = newText,
+                selection = TextRange(prevLineStart, prevLineStart),
+                composition = null
+            )
+        }
+        val newText = next.text.replaceRange(cursor, cursor, prefix)
+        val nextCursor = cursor + prefix.length
+        return next.copy(
+            text = newText,
+            selection = TextRange(nextCursor, nextCursor),
+            composition = null
+        )
+    }
+
+    fun toggleHeadingLevel(value: TextFieldValue, level: Int): TextFieldValue {
+        val safeLevel = level.coerceIn(1, 3)
+        val text = value.text
+        val cursor = value.selection.start.coerceIn(0, text.length)
+        val lineStart = text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)).let { idx ->
+            if (cursor == 0 || idx == -1) 0 else idx + 1
+        }
+        val lineEnd = text.indexOf('\n', cursor).let { if (it == -1) text.length else it }
+        val currentLine = text.substring(lineStart, lineEnd)
+        val existing = matchHeading(currentLine)
+        val desiredPrefix = "#".repeat(safeLevel) + " "
+
+        val (newLine, delta) = when {
+            existing != null && existing.level == safeLevel -> {
+                existing.content to -existing.prefixLength
+            }
+            existing != null -> {
+                (desiredPrefix + existing.content) to (desiredPrefix.length - existing.prefixLength)
+            }
+            else -> {
+                (desiredPrefix + currentLine) to desiredPrefix.length
+            }
+        }
+        val newText = text.replaceRange(lineStart, lineEnd, newLine)
+        val nextStart = (value.selection.start + delta).coerceIn(lineStart, newText.length)
+        val nextEnd = (value.selection.end + delta).coerceIn(lineStart, newText.length)
+        return value.copy(text = newText, selection = TextRange(nextStart, nextEnd))
+    }
+
+    fun toggleCheckboxAtCursor(value: TextFieldValue): TextFieldValue {
+        val lineIndex = lineIndexAtOffset(value.text, value.selection.start)
+        val toggled = toggleCheckboxAtLine(value.text, lineIndex)
+        if (toggled != value.text) {
+            val safeStart = value.selection.start.coerceIn(0, toggled.length)
+            val safeEnd = value.selection.end.coerceIn(0, toggled.length)
+            return value.copy(text = toggled, selection = TextRange(safeStart, safeEnd))
+        }
+        return insertCheckboxLine(value)
+    }
+
     fun toggleCheckboxAtLine(text: String, lineIndex: Int): String {
         val lines = text.split('\n').toMutableList()
         if (lineIndex !in lines.indices) return text
@@ -181,6 +358,14 @@ object NotesMarkdownCodec {
     fun parseBlocks(text: String): List<NoteBlock> {
         if (text.isEmpty()) return emptyList()
         return text.split('\n').mapIndexed { index, line ->
+            val headingMatch = matchHeading(line)
+            if (headingMatch != null) {
+                return@mapIndexed NoteBlock.Heading(
+                    lineIndex = index,
+                    level = headingMatch.level,
+                    rawText = headingMatch.content
+                )
+            }
             val cbMatch = CHECKBOX_REGEX.matchEntire(line)
             if (cbMatch != null) {
                 val checked = cbMatch.groupValues[2].equals("x", ignoreCase = true)
@@ -234,10 +419,7 @@ object NotesMarkdownCodec {
         builder: AnnotatedString.Builder
     ) {
         var i = from
-        val plainStart = { pos: Int ->
-            pos
-        }
-        var runStart = plainStart(i)
+        var runStart = i
 
         fun flushPlain(end: Int) {
             if (end <= runStart) return

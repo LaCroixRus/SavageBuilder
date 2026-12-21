@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -83,15 +84,15 @@ internal fun WeaponAttackDamageControls(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clickable { onRollAttack(entry, CombatRangeBand.SHORT) }
-                                .padding(start = 10.dp, end = 4.dp)
+                                .padding(start = 8.dp, end = 2.dp)
                                 .testTag("weapon_attack_${entry.uid}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MyLocation,
                                 contentDescription = null,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.combat_attack_button),
                                 style = MaterialTheme.typography.labelLarge,
@@ -161,14 +162,19 @@ internal fun WeaponAttackDamageControls(
         } else {
             Button(
                 onClick = { onRollAttack(entry, CombatRangeBand.SHORT) },
+                contentPadding = PaddingValues(horizontal = 10.dp),
                 modifier = ctrlMod
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("weapon_attack_${entry.uid}")
             ) {
-                Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(17.dp))
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(stringResource(R.string.combat_attack_button), maxLines = 1)
+                Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.combat_attack_button),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -194,15 +200,15 @@ internal fun WeaponAttackDamageControls(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clickable { onRollDamage(entry, false) }
-                                .padding(start = 10.dp, end = 4.dp)
+                                .padding(start = 8.dp, end = 2.dp)
                                 .testTag("weapon_damage_${entry.uid}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
                                 text = stringResource(R.string.combat_damage_button),
                                 style = MaterialTheme.typography.labelLarge,
@@ -257,13 +263,14 @@ internal fun WeaponAttackDamageControls(
             OutlinedButton(
                 onClick = {},
                 enabled = false,
+                contentPadding = PaddingValues(horizontal = 10.dp),
                 modifier = ctrlMod
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("weapon_damage_${entry.uid}")
             ) {
-                Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(17.dp))
-                Spacer(modifier = Modifier.width(5.dp))
+                Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = damageSpec ?: stringResource(R.string.combat_no_damage),
                     maxLines = 1,

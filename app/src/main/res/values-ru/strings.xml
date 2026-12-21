@@ -260,7 +260,7 @@
     <string name="combat_weapons_empty">В инвентаре пока нет оружия. Добавьте оружие через «Магазин» или «Вручную».</string>
     <string name="combat_skill_default_name">Навык</string>
     <string name="combat_skill_untrained_label">%1$s: d4-2 (неизуч.)</string>
-    <string name="combat_attack_button">Попадание</string>
+    <string name="combat_attack_button">Атака</string>
     <string name="combat_range_menu_cd">Выбрать дистанцию стрельбы</string>
     <string name="combat_range_short_hint">до %1$d</string>
     <string name="combat_range_medium_hint">%1$d–%2$d</string>
@@ -575,7 +575,7 @@
     <string name="modules_hex_label">Свой HEX (#RRGGBB)</string>
     <string name="modules_hex_invalid">Введите цвет в формате #RRGGBB</string>
     <string name="modules_preview_label">Предпросмотр бейджа:</string>
-    <string name="modules_preview_sample_item">Звёздный клинок</string>
+    <string name="modules_preview_sample_item">Пример элемента</string>
     <string name="modules_category_label">Категория файла</string>
     <string name="modules_format_package">Единый пакет модуля</string>
     <string name="modules_format_single">Отдельный файл категории</string>
@@ -938,13 +938,16 @@
     <string name="notes_preview_more_hint">Нажмите, чтобы открыть все заметки…</string>
     <string name="notes_tab_edit">Правка</string>
     <string name="notes_tab_preview">Просмотр</string>
-    <string name="notes_editor_placeholder">Введите заметки… Поддерживаются **жирный**, *курсив*, &lt;u&gt;подчёркнутый&lt;/u&gt;, ~~зачёркнутый~~, 1. списки и - [ ] чекбоксы.</string>
+    <string name="notes_editor_placeholder">Введите заметки… Поддерживаются # заголовки, **жирный**, *курсив*, &lt;u&gt;подчёркнутый&lt;/u&gt;, ~~зачёркнутый~~, 1. списки и - [ ] чекбоксы.</string>
     <string name="notes_fmt_bold">Жирный</string>
     <string name="notes_fmt_italic">Курсив</string>
     <string name="notes_fmt_underline">Подчёркнутый</string>
     <string name="notes_fmt_strikethrough">Зачёркнутый</string>
+    <string name="notes_fmt_h1">Заголовок 1</string>
+    <string name="notes_fmt_h2">Заголовок 2</string>
+    <string name="notes_fmt_h3">Заголовок 3</string>
     <string name="notes_fmt_numbered_list">Нумерованный список</string>
-    <string name="notes_fmt_checkbox_list">Пункт с чекбоксом</string>
+    <string name="notes_fmt_checkbox_list">Добавить чекбокс</string>
 
     <!-- Trademark Weapon -->
     <string name="item_mod_trademark_title">Именное оружие</string>

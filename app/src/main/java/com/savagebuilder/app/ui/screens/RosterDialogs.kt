@@ -293,8 +293,6 @@ internal fun RosterOverlayDialogs(
                 onShowAboutChange(false)
                 onShowLicenseChange(true)
             },
-            isCheckingUpdates = updateSummary?.isChecking == true,
-            onCheckForUpdates = onCheckForUpdates,
             onDismiss = { onShowAboutChange(false) }
         )
     }

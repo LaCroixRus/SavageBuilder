@@ -611,7 +611,7 @@
     <string name="modules_hex_label">Custom HEX (#RRGGBB)</string>
     <string name="modules_hex_invalid">Enter color in #RRGGBB format</string>
     <string name="modules_preview_label">Badge preview:</string>
-    <string name="modules_preview_sample_item">Starforged Blade</string>
+    <string name="modules_preview_sample_item">Sample item</string>
     <string name="modules_category_label">File category</string>
     <string name="modules_format_package">Unified module package</string>
     <string name="modules_format_single">Standalone category file</string>
@@ -996,13 +996,16 @@
     <string name="notes_preview_more_hint">Tap to view and edit all notes…</string>
     <string name="notes_tab_edit">Edit</string>
     <string name="notes_tab_preview">Preview</string>
-    <string name="notes_editor_placeholder">Write notes… Supports **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, ~~strikethrough~~, 1. lists and - [ ] checkboxes.</string>
+    <string name="notes_editor_placeholder">Write notes… Supports # headings, **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, ~~strikethrough~~, 1. lists and - [ ] checkboxes.</string>
     <string name="notes_fmt_bold">Bold</string>
     <string name="notes_fmt_italic">Italic</string>
     <string name="notes_fmt_underline">Underline</string>
     <string name="notes_fmt_strikethrough">Strikethrough</string>
+    <string name="notes_fmt_h1">Heading 1</string>
+    <string name="notes_fmt_h2">Heading 2</string>
+    <string name="notes_fmt_h3">Heading 3</string>
     <string name="notes_fmt_numbered_list">Numbered list</string>
-    <string name="notes_fmt_checkbox_list">Checklist item</string>
+    <string name="notes_fmt_checkbox_list">Add checklist item</string>
 
     <!-- Trademark Weapon -->
     <string name="item_mod_trademark_title">Trademark Weapon</string>
