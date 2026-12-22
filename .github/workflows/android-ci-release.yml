@@ -6,11 +6,13 @@ on:
     paths-ignore:
       - 'README.md'
       - 'LICENSE'
+      - '.github/workflows/test-reports/**'
   pull_request:
     branches: [ Develop, Production ]
     paths-ignore:
       - 'README.md'
       - 'LICENSE'
+      - '.github/workflows/test-reports/**'
   workflow_dispatch:
 
 concurrency:
@@ -213,8 +215,18 @@ jobs:
 
       - name: Publish detailed test summary
         if: always()
+        env:
+          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          REPOSITORY: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
         run: |
           python3 - << 'PYEOF'
+          import datetime
           import glob
           import os
           import xml.etree.ElementTree as ET
@@ -222,6 +234,19 @@ jobs:
           xml_dir = "app/build/test-results/testDebugUnitTest"
           xml_files = sorted(glob.glob(os.path.join(xml_dir, "TEST-*.xml")))
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          runner_temp = os.environ.get("RUNNER_TEMP", "/tmp")
+          report_path = os.path.join(runner_temp, "test-failure-report.md")
+
+          tests_outcome = os.environ.get("TESTS_OUTCOME", "unknown")
+          tag_name = os.environ.get("TAG_NAME", "")
+          ref_name = os.environ.get("REF_NAME", "")
+          commit_sha = os.environ.get("COMMIT_SHA", "")
+          run_id = os.environ.get("RUN_ID", "")
+          run_number = os.environ.get("RUN_NUMBER", "")
+          repository = os.environ.get("REPOSITORY", "")
+          server_url = os.environ.get("SERVER_URL", "https://github.com")
+          run_url = f"{server_url}/{repository}/actions/runs/{run_id}" if repository and run_id else ""
+          now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
           if not xml_files:
               msg = "No JUnit XML test results found (compilation may have failed before tests ran)."
@@ -229,6 +254,19 @@ jobs:
               if summary_path:
                   with open(summary_path, "a", encoding="utf-8") as s:
                       s.write(f"### Test Results\n\n> {msg}\n\n")
+              if tests_outcome == "failure":
+                  with open(report_path, "w", encoding="utf-8") as r:
+                      r.write("\n".join([
+                          f"# Test Failure Report — `{tag_name or f'run-{run_number}'}`",
+                          "",
+                          f"- **Date (UTC):** {now_utc}",
+                          f"- **Branch:** `{ref_name}`",
+                          f"- **Commit:** `{commit_sha}`",
+                          f"- **Workflow Run:** {run_url or f'run #{run_number}'}",
+                          "",
+                          f"> {msg}",
+                          "",
+                      ]))
               raise SystemExit(0)
 
           total = 0
@@ -252,20 +290,28 @@ jobs:
               skipped += int(root.attrib.get("skipped", 0))
               total_time += float(root.attrib.get("time", 0.0))
 
+              suite_stdout = (root.findtext("system-out") or "").strip()
+              suite_stderr = (root.findtext("system-err") or "").strip()
+
               for case in root.findall("testcase"):
                   cls = case.attrib.get("classname", "unknown")
                   name = case.attrib.get("name", "unknown")
+                  case_time = case.attrib.get("time", "")
+                  case_stdout = (case.findtext("system-out") or "").strip()
+                  case_stderr = (case.findtext("system-err") or "").strip()
                   for node in list(case.findall("failure")) + list(case.findall("error")):
                       exc_type = node.attrib.get("type", node.tag)
                       message = (node.attrib.get("message") or "").strip()
                       body = (node.text or "").strip()
-                      failed_cases.append((cls, name, exc_type, message, body))
+                      out_text = case_stdout or suite_stdout
+                      err_text = case_stderr or suite_stderr
+                      failed_cases.append((cls, name, case_time, exc_type, message, body, out_text, err_text))
 
           passed = max(0, total - failures - errors - skipped)
 
           # Emit GitHub annotations for failed tests (cap annotations to keep UI readable)
           max_annotations = 25
-          for cls, name, exc_type, message, body in failed_cases[:max_annotations]:
+          for cls, name, case_time, exc_type, message, body, _, _ in failed_cases[:max_annotations]:
               short_msg = (message or body.splitlines()[0] if (message or body) else exc_type)
               short_msg = " ".join(short_msg.replace("\r", " ").replace("\n", " ").split())
               if len(short_msg) > 400:
@@ -275,8 +321,24 @@ jobs:
           if len(failed_cases) > max_annotations:
               print(
                   f"::warning::{len(failed_cases) - max_annotations} additional test failures "
-                  "omitted from annotations; see Job Summary and uploaded test report artifact."
+                  "omitted from annotations; see Job Summary, workflow report file, and uploaded artifact."
               )
+
+          if failed_cases:
+              print("::group::Detailed failed test errors")
+              for cls, name, case_time, exc_type, message, body, out_text, err_text in failed_cases:
+                  print(f"\n=== FAIL: {cls}.{name} ({exc_type}) ===")
+                  if message:
+                      print(f"Message: {message}")
+                  if body:
+                      print(body)
+                  if err_text:
+                      print("--- stderr ---")
+                      print(err_text[:4000])
+                  if out_text:
+                      print("--- stdout ---")
+                      print(out_text[:4000])
+              print("::endgroup::")
 
           lines = [
               "### Test Results (`:app:testDebugUnitTest`)",
@@ -290,8 +352,8 @@ jobs:
           if failed_cases:
               lines.append("#### Failed Tests")
               lines.append("")
-              for cls, name, exc_type, message, body in failed_cases:
-                  lines.append(f"<details>")
+              for cls, name, case_time, exc_type, message, body, out_text, err_text in failed_cases:
+                  lines.append("<details>")
                   lines.append(f"<summary><strong>{cls}.{name}</strong> — <code>{exc_type}</code></summary>")
                   lines.append("")
                   if message:
@@ -300,7 +362,7 @@ jobs:
                   if body:
                       snippet = body[:4000]
                       if len(body) > 4000:
-                          snippet += "\n... (truncated; see uploaded HTML/XML report artifact)"
+                          snippet += "\n... (truncated; see `.github/workflows/test-reports/latest-failure-report.md` or uploaded artifact)"
                       lines.append("```text")
                       lines.append(snippet)
                       lines.append("```")
@@ -314,18 +376,110 @@ jobs:
               with open(summary_path, "a", encoding="utf-8") as s:
                   s.write("\n".join(lines))
 
+          if failed_cases:
+              report_lines = [
+                  f"# Test Failure Report — `{tag_name or f'run-{run_number}'}`",
+                  "",
+                  f"- **Date (UTC):** {now_utc}",
+                  f"- **Branch:** `{ref_name}`",
+                  f"- **Commit:** `{commit_sha}`",
+                  f"- **Workflow Run:** {run_url or f'run #{run_number}'}",
+                  "",
+                  "| Total | Passed | Failed | Errors | Skipped | Duration |",
+                  "| ---: | ---: | ---: | ---: | ---: | ---: |",
+                  f"| {total} | {passed} | {failures} | {errors} | {skipped} | {total_time:.2f}s |",
+                  "",
+                  "## Failed Tests",
+                  "",
+              ]
+              for idx, (cls, name, case_time, exc_type, message, body, out_text, err_text) in enumerate(failed_cases, 1):
+                  report_lines.append(f"### {idx}. `{cls}.{name}`")
+                  report_lines.append("")
+                  report_lines.append(f"- **Type:** `{exc_type}`")
+                  if case_time:
+                      report_lines.append(f"- **Duration:** {case_time}s")
+                  if message:
+                      report_lines.append(f"- **Message:** `{message}`")
+                  report_lines.append("")
+                  if body:
+                      report_lines.append("**Stack trace:**")
+                      report_lines.append("```text")
+                      report_lines.append(body[:20000])
+                      if len(body) > 20000:
+                          report_lines.append("... (truncated; see full HTML/XML artifact)")
+                      report_lines.append("```")
+                      report_lines.append("")
+                  if err_text:
+                      report_lines.append("**stderr:**")
+                      report_lines.append("```text")
+                      report_lines.append(err_text[:6000])
+                      if len(err_text) > 6000:
+                          report_lines.append("... (truncated)")
+                      report_lines.append("```")
+                      report_lines.append("")
+                  if out_text:
+                      report_lines.append("**stdout:**")
+                      report_lines.append("```text")
+                      report_lines.append(out_text[:6000])
+                      if len(out_text) > 6000:
+                          report_lines.append("... (truncated)")
+                      report_lines.append("```")
+                      report_lines.append("")
+
+              with open(report_path, "w", encoding="utf-8") as r:
+                  r.write("\n".join(report_lines))
+              print(f"Generated detailed failure report at {report_path}")
+
           print(
               f"Test summary: total={total}, passed={passed}, failures={failures}, "
               f"errors={errors}, skipped={skipped}, duration={total_time:.2f}s"
           )
           PYEOF
 
-      - name: Upload test reports (HTML & XML)
+      - name: Save test failure report to workflow folder
+        if: always() && steps.tests.outcome == 'failure' && github.event_name == 'push'
+        continue-on-error: true
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+
+          REPORT_SRC="${RUNNER_TEMP}/test-failure-report.md"
+          if [ ! -f "$REPORT_SRC" ]; then
+            echo "::warning::No failure report generated at ${REPORT_SRC}; skipping commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin "$REF_NAME"
+          git checkout -B "$REF_NAME" "origin/${REF_NAME}"
+
+          REPORT_DIR=".github/workflows/test-reports"
+          REPORT_DST="${REPORT_DIR}/latest-failure-report.md"
+          mkdir -p "$REPORT_DIR"
+          cp "$REPORT_SRC" "$REPORT_DST"
+
+          if git diff --quiet -- "$REPORT_DST" && [ -z "$(git status --porcelain -- "$REPORT_DST")" ]; then
+            echo "Failure report is already up to date."
+            exit 0
+          fi
+
+          git add "$REPORT_DST"
+          LABEL="${TAG_NAME:-run-${RUN_NUMBER}}"
+          git commit -m "ci: save test failure report (${LABEL}) [skip ci]"
+          git push origin "HEAD:refs/heads/${REF_NAME}"
+
+      - name: Upload test reports (Markdown, HTML & XML)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-reports-${{ steps.meta.outputs.tag_name || github.run_number }}
           path: |
+            ${{ runner.temp }}/test-failure-report.md
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
           if-no-files-found: warn
