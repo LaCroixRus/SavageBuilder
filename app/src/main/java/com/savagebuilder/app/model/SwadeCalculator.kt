@@ -6,8 +6,15 @@ import com.savagebuilder.app.data.LocalizationCatalog
 
 object SwadeCalculator {
 
-    fun minAttributeDie(character: SwadeCharacter, attr: SwadeAttribute): Int =
-        minAttributeDie(character.ancestryId, attr, character.halfElfHeritage)
+    fun minAttributeDie(character: SwadeCharacter, attr: SwadeAttribute): Int {
+        val ancestry = SwadeCatalog.resolveAncestry(character)
+        val base = ancestry.attributeStarts[attr] ?: 4
+        return if (ancestry.hasHeritageChoice && character.halfElfHeritage == "elven" && attr == SwadeAttribute.AGILITY) {
+            maxOf(base, 6)
+        } else {
+            base
+        }
+    }
 
     fun minAttributeDie(
         ancestryId: String,
@@ -23,8 +30,15 @@ object SwadeCalculator {
         }
     }
 
-    fun maxAttributeDie(character: SwadeCharacter, attr: SwadeAttribute): Int =
-        maxAttributeDie(character.ancestryId, attr, character.halfElfHeritage)
+    fun maxAttributeDie(character: SwadeCharacter, attr: SwadeAttribute): Int {
+        val ancestry = SwadeCatalog.resolveAncestry(character)
+        val base = ancestry.attributeMaxOverrides[attr] ?: 12
+        return if (ancestry.hasHeritageChoice && character.halfElfHeritage == "elven" && attr == SwadeAttribute.AGILITY) {
+            maxOf(base, 13)
+        } else {
+            base
+        }
+    }
 
     fun maxAttributeDie(
         ancestryId: String,
@@ -41,8 +55,12 @@ object SwadeCalculator {
     }
 
     fun minSkillDie(character: SwadeCharacter, skillId: String, isCore: Boolean? = null): Int {
-        val base = minSkillDie(character.ancestryId, skillId, isCore)
-        val arcaneUnlocked = SwadeMagicRules.traditionForSkill(skillId)?.let { tradition ->
+        val ancestry = SwadeCatalog.resolveAncestry(character)
+        val core = isCore ?: (SwadeCatalog.resolveSkill(character, skillId)?.isCore == true)
+        val coreStart = if (core && skillId !in ancestry.disabledCoreSkillIds) 4 else 0
+        val racialStart = ancestry.skillStarts[skillId] ?: 0
+        val base = maxOf(coreStart, racialStart)
+        val arcaneUnlocked = SwadeMagicRules.traditionForSkill(character, skillId)?.let { tradition ->
             tradition.edgeId in effectiveEdgeIds(character)
         } == true
         return if (arcaneUnlocked) maxOf(base, 4) else base
@@ -56,13 +74,18 @@ object SwadeCalculator {
         return maxOf(coreStart, racialStart)
     }
 
+    fun maxSkillDie(character: SwadeCharacter, skillId: String): Int {
+        val ancestry = SwadeCatalog.resolveAncestry(character)
+        return ancestry.skillMaxOverrides[skillId] ?: 12
+    }
+
     fun maxSkillDie(ancestryId: String, skillId: String): Int {
         val ancestry = SwadeCatalog.ancestryById(ancestryId)
         return ancestry.skillMaxOverrides[skillId] ?: 12
     }
 
     fun effectiveEdgeIds(character: SwadeCharacter): Set<String> {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val result = linkedSetOf<String>()
         result.addAll(ancestry.racialEdgeIds)
         result.addAll(character.edgeIds)
@@ -73,7 +96,7 @@ object SwadeCalculator {
     }
 
     fun autoGrantedEdgeIds(character: SwadeCharacter): Set<String> {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val result = linkedSetOf<String>()
         result.addAll(ancestry.racialEdgeIds)
         if ("swade_core:edge_arcane_background_weird_science" in character.edgeIds ||
@@ -85,7 +108,7 @@ object SwadeCalculator {
     }
 
     fun effectiveHindranceIds(character: SwadeCharacter): Set<String> {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val result = linkedSetOf<String>()
         result.addAll(ancestry.racialHindranceIds)
         result.addAll(character.hindrances)
@@ -96,7 +119,7 @@ object SwadeCalculator {
         val rawWounds = character.wounds.toInt().coerceAtLeast(0)
         if (rawWounds == 0) return 0
         val effectiveEdges = effectiveEdgeIds(character)
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val edgeReduction = when {
             "swade_core:edge_improved_nerves_of_steel" in effectiveEdges -> 2
             "swade_core:edge_nerves_of_steel" in effectiveEdges -> 1
@@ -157,7 +180,21 @@ object SwadeCalculator {
     fun calculateSkillSpentRaw(character: SwadeCharacter): Pair<Int, Int> {
         var totalCost = 0
         var smartsCost = 0
-        for (def in SwadeCatalog.skills) {
+        val catalogSkills = SwadeCatalog.skills
+        val seenIds = HashSet<String>(catalogSkills.size)
+        for (def in catalogSkills) {
+            seenIds += def.id
+            val resolved = SwadeCatalog.resolveSkill(character, def.id) ?: def
+            val cost = calculateSkillCost(character, resolved, character.skillDie(resolved.id))
+            totalCost += cost
+            if (resolved.linkedAttribute == SwadeAttribute.SMARTS) {
+                smartsCost += cost
+            }
+        }
+        character.traitSnapshots?.skills.orEmpty().forEach { entry ->
+            val def = entry.item
+            if (def.id in seenIds) return@forEach
+            if (!SwadeCatalog.isUsingEmbeddedSkill(character, def.id)) return@forEach
             val cost = calculateSkillCost(character, def, character.skillDie(def.id))
             totalCost += cost
             if (def.linkedAttribute == SwadeAttribute.SMARTS) {
@@ -193,7 +230,7 @@ object SwadeCalculator {
     }
 
     fun calculateBudget(character: SwadeCharacter): CharacterBudgetSummary {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val effectiveEdges = effectiveEdgeIds(character)
         val effectiveHindrances = effectiveHindranceIds(character)
         val parsedHindrances = character.parsedHindrances()
@@ -305,12 +342,12 @@ object SwadeCalculator {
     }
 
     fun calculateDerivedStats(character: SwadeCharacter): DerivedStats {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val purchasedGear = character.gearIds.mapNotNull { SwadeCatalog.gearById(it) }
         val effectiveEdges = effectiveEdgeIds(character)
         val effectiveHindrances = effectiveHindranceIds(character)
-        val edgeDefs = effectiveEdges.mapNotNull { SwadeCatalog.edgeById(it) }
-        val hindranceDefs = effectiveHindrances.mapNotNull { SwadeCatalog.hindranceById(it) }
+        val edgeDefs = effectiveEdges.mapNotNull { SwadeCatalog.resolveEdge(character, it) }
+        val hindranceDefs = effectiveHindrances.mapNotNull { SwadeCatalog.resolveHindrance(character, it) }
         val (_, _, isOverloaded) = calculateWeightAndLoad(
             character = character,
             effectiveEdges = effectiveEdges,
@@ -605,7 +642,7 @@ object SwadeCalculator {
 
         list.add(edge.id)
         val updatedSkills = character.skills.toMutableMap()
-        val tradition = SwadeMagicRules.traditionForEdge(edge.id)
+        val tradition = SwadeMagicRules.traditionForEdge(character, edge.id)
         if (tradition != null && (updatedSkills[tradition.skillId]?.toInt() ?: 0) < 4) {
             updatedSkills[tradition.skillId] = 4L
         }
@@ -645,6 +682,10 @@ object SwadeCalculator {
     fun derivedStatsCacheKey(character: SwadeCharacter): Any = DerivedStatsCacheKey(
         ancestryId = character.ancestryId,
         halfElfHeritage = character.halfElfHeritage,
+        ancestrySnapshotHash = character.ancestrySnapshot?.contentHash.orEmpty(),
+        useEmbeddedAncestrySnapshot = character.useEmbeddedAncestrySnapshot,
+        traitSnapshotsHash = character.traitSnapshots?.contentHash.orEmpty(),
+        useEmbeddedTraitIds = character.traitSnapshots?.useEmbeddedIds.orEmpty(),
         strengthDie = character.strengthDie,
         vigorDie = character.vigorDie,
         skills = character.skills,
@@ -658,6 +699,10 @@ object SwadeCalculator {
     fun budgetCacheKey(character: SwadeCharacter): Any = BudgetCacheKey(
         ancestryId = character.ancestryId,
         halfElfHeritage = character.halfElfHeritage,
+        ancestrySnapshotHash = character.ancestrySnapshot?.contentHash.orEmpty(),
+        useEmbeddedAncestrySnapshot = character.useEmbeddedAncestrySnapshot,
+        traitSnapshotsHash = character.traitSnapshots?.contentHash.orEmpty(),
+        useEmbeddedTraitIds = character.traitSnapshots?.useEmbeddedIds.orEmpty(),
         agilityDie = character.agilityDie,
         smartsDie = character.smartsDie,
         spiritDie = character.spiritDie,
@@ -678,6 +723,10 @@ object SwadeCalculator {
     private data class DerivedStatsCacheKey(
         val ancestryId: String,
         val halfElfHeritage: String,
+        val ancestrySnapshotHash: String,
+        val useEmbeddedAncestrySnapshot: Boolean,
+        val traitSnapshotsHash: String,
+        val useEmbeddedTraitIds: Set<String>,
         val strengthDie: Long,
         val vigorDie: Long,
         val skills: Map<String, Long>,
@@ -691,6 +740,10 @@ object SwadeCalculator {
     private data class BudgetCacheKey(
         val ancestryId: String,
         val halfElfHeritage: String,
+        val ancestrySnapshotHash: String,
+        val useEmbeddedAncestrySnapshot: Boolean,
+        val traitSnapshotsHash: String,
+        val useEmbeddedTraitIds: Set<String>,
         val agilityDie: Long,
         val smartsDie: Long,
         val spiritDie: Long,

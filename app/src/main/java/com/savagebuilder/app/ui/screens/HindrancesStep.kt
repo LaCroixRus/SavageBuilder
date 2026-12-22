@@ -95,8 +95,8 @@ fun HindrancesStep(
     var hindranceQuery by remember { mutableStateOf("") }
     var sortOption by remember { mutableStateOf(HindranceSortOption.DEFAULT) }
     var showCreateHindranceDialog by remember { mutableStateOf(false) }
-    val ancestry = remember(character.ancestryId, catalogState.revision) {
-        SwadeCatalog.ancestryById(character.ancestryId)
+    val ancestry = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.resolveAncestry(character)
     }
     val racialHindranceIds = remember(ancestry) { ancestry.racialHindranceIds.toSet() }
     val racialGroupIds = remember(ancestry, catalogState.revision) {

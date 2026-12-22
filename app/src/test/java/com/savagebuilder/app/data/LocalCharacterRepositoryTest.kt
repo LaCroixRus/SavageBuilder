@@ -95,7 +95,7 @@ class LocalCharacterRepositoryTest {
     }
 
     @Test
-    fun `serializer sanitizes unknown items, ancestry, and dice`() {
+    fun `serializer preserves unknown ancestry with warning and sanitizes unknown items and dice`() {
         val raw = """
             {
               "system": "SWADE",
@@ -111,8 +111,10 @@ class LocalCharacterRepositoryTest {
             }
         """.trimIndent()
 
-        val parsed = CharacterJsonSerializer.fromJson(raw).getOrThrow()
-        assertEquals("swade_core:race_human", parsed.ancestryId)
+        val result = CharacterJsonSerializer.fromJsonWithWarnings(raw).getOrThrow()
+        val parsed = result.character
+        assertEquals("unknown_race", parsed.ancestryId)
+        assertTrue(result.warnings.isNotEmpty())
         assertEquals(6L, parsed.agilityDie)
         assertEquals(mapOf("swade_core:skill_fighting" to 8L), parsed.skills)
         assertEquals(listOf("swade_core:edge_luck"), parsed.edgeIds)

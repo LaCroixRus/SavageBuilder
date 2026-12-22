@@ -29,8 +29,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,11 +63,14 @@ import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.SwadeAmmoRules
 import com.savagebuilder.app.model.SwadeAncestry
 import com.savagebuilder.app.model.SwadeAttribute
+import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeDie
+import com.savagebuilder.app.model.MissingEmbeddedBundle
 import com.savagebuilder.app.model.SwadeMagicRules
 import com.savagebuilder.app.model.SwadeRank
+import com.savagebuilder.app.model.TraitSnapshotsHelper
 import com.savagebuilder.app.ui.components.ArtDecoChevronDivider
 import com.savagebuilder.app.ui.components.ArtDecoFramedCard
 import com.savagebuilder.app.ui.components.ArtDecoSectionHeader
@@ -73,6 +78,8 @@ import com.savagebuilder.app.ui.components.CharacterPortraitSlot
 import com.savagebuilder.app.ui.components.DerivedStatTile
 import com.savagebuilder.app.ui.components.DieBadge
 import com.savagebuilder.app.ui.components.DisabledModuleBadge
+import com.savagebuilder.app.ui.components.EmbeddedAncestryBadge
+import com.savagebuilder.app.ui.components.EmbeddedTraitBadge
 import com.savagebuilder.app.ui.components.InventoryContainerCard
 import com.savagebuilder.app.ui.components.ModuleSourceBadge
 import com.savagebuilder.app.ui.components.PaceWithRunTile
@@ -103,6 +110,7 @@ fun CharacterOverviewPage(
     onSelectItemActions: (InventoryEntry) -> Unit,
     onSelectTraitDetails: (TraitDetailInfo) -> Unit,
     onOpenNotesEditor: () -> Unit = {},
+    onSaveBundleClick: (MissingEmbeddedBundle) -> Unit = {},
     listState: LazyListState = rememberLazyListState()
 ) {
     val lang = LocalAppLanguage.current
@@ -113,7 +121,30 @@ fun CharacterOverviewPage(
         R.string.module_ancestry_missing_title,
         character.ancestryId.substringAfter(':')
     )
-    val ancestryBadge = catalogState.itemBadges[character.ancestryId]
+    val isAncestryEmbedded = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.isUsingEmbeddedAncestry(character)
+    }
+    val snapHash = character.traitSnapshots?.contentHash
+    val useEmbeddedIds = character.traitSnapshots?.useEmbeddedIds
+    val missingBundle = remember(
+        character.ancestryId,
+        character.ancestrySnapshot?.contentHash,
+        character.useEmbeddedAncestrySnapshot,
+        snapHash,
+        useEmbeddedIds,
+        catalogState.revision
+    ) {
+        TraitSnapshotsHelper.collectMissingEmbeddedBundle(character)
+    }
+    val showBundleBanner = missingBundle.totalCount >= 2 ||
+        missingBundle.skills.isNotEmpty() ||
+        missingBundle.hindrances.isNotEmpty() ||
+        missingBundle.edges.isNotEmpty()
+    val ancestryBadge = if (isAncestryEmbedded) {
+        character.ancestrySnapshot?.toModuleBadgeInfo()
+    } else {
+        catalogState.itemBadges[character.ancestryId]
+    }
 
     LazyColumn(
         state = listState,
@@ -207,6 +238,9 @@ fun CharacterOverviewPage(
                                     modifier = Modifier.align(Alignment.CenterVertically)
                                 )
                                 when {
+                                    isAncestryEmbedded -> EmbeddedAncestryBadge(
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    )
                                     ancestryBadge != null -> ModuleSourceBadge(
                                         badge = ancestryBadge,
                                         modifier = Modifier.align(Alignment.CenterVertically)
@@ -270,6 +304,59 @@ fun CharacterOverviewPage(
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showBundleBanner) {
+            item(key = "overview_embedded_bundle_banner") {
+                ArtDecoFramedCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sheet_embedded_bundle_banner")
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Extension,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.trait_embedded_bundle_banner_title,
+                                    missingBundle.totalCount
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.trait_embedded_bundle_banner_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = { onSaveBundleClick(missingBundle) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("sheet_save_all_embedded_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Extension,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .padding(end = 4.dp)
+                            )
+                            Text(stringResource(R.string.trait_save_all_as_module_button))
                         }
                     }
                 }
@@ -387,19 +474,42 @@ fun CharacterOverviewPage(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    val learnedSkills = remember(character.skills, catalogState.revision) {
-                        catalogState.skills.filter { character.skillDie(it.id) >= 4 }
+                    val learnedSkills = remember(character.skills, snapHash, useEmbeddedIds, catalogState.revision) {
+                        val merged = LinkedHashMap<String, com.savagebuilder.app.model.SwadeSkillDef>()
+                        catalogState.skills.forEach { s ->
+                            val resolved = SwadeCatalog.resolveSkill(character, s.id) ?: s
+                            if (character.skillDie(resolved.id) >= 4) {
+                                merged[resolved.id] = resolved
+                            }
+                        }
+                        character.traitSnapshots?.skills.orEmpty().forEach { entry ->
+                            val s = entry.item
+                            if (s.id !in merged && character.skillDie(s.id) >= 4) {
+                                merged[s.id] = s
+                            }
+                        }
+                        merged.values.toList()
                     }
                     val untrainedSkills = remember(
                         character.skills,
                         character.edgeIds,
                         character.ancestryId,
+                        snapHash,
+                        useEmbeddedIds,
                         catalogState.revision
                     ) {
+                        val embeddedArcaneIds = SwadeMagicRules.embeddedArcaneSkillIds(character)
+                        val effectiveEdges = SwadeCalculator.effectiveEdgeIds(character)
+                        val allArcaneIds = SwadeMagicRules.ALL_ARCANE_SKILL_IDS
                         catalogState.skills.filter { skill ->
                             character.skillDie(skill.id) < 4 &&
-                                (skill.id !in SwadeMagicRules.ALL_ARCANE_SKILL_IDS ||
-                                    SwadeMagicRules.isArcaneSkillUnlocked(character, skill.id))
+                                (skill.id !in allArcaneIds ||
+                                    SwadeMagicRules.isArcaneSkillUnlocked(
+                                        character = character,
+                                        skillId = skill.id,
+                                        precomputedEmbeddedSkillIds = embeddedArcaneIds,
+                                        precomputedEffectiveEdges = effectiveEdges
+                                    ))
                         }
                     }
                     var showUntrainedSkills by remember { mutableStateOf(false) }
@@ -416,24 +526,71 @@ fun CharacterOverviewPage(
                                 mod < 0 -> " $mod"
                                 else -> ""
                             }
+                            val isEmbedded = SwadeCatalog.isUsingEmbeddedSkill(character, skill.id)
+                            val sourceBadge = if (isEmbedded) null else SwadeCatalog.badgeForCharacterItem(character, skill.id)
+                            val skillEntry = if (isEmbedded) character.traitSnapshots?.skillEntry(skill.id) else null
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = CutCornerShape(6.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isEmbedded) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                ),
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CutCornerShape(6.dp))
                                     .clickable { viewModel.rollDice(skill.name(lang), die, mod) }
                                     .testTag("overview_skill_${skill.id}")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(
+                                        start = 10.dp,
+                                        end = if (isEmbedded && skillEntry != null) 2.dp else 10.dp,
+                                        top = if (isEmbedded && skillEntry != null) 0.dp else 6.dp,
+                                        bottom = if (isEmbedded && skillEntry != null) 0.dp else 6.dp
+                                    )
                                 ) {
                                     Text("${skill.name(lang)}$modLabel", style = MaterialTheme.typography.bodyMedium)
-                                    catalogState.itemBadges[skill.id]?.let { badge ->
-                                        ModuleSourceBadge(badge = badge)
+                                    if (isEmbedded) {
+                                        EmbeddedTraitBadge()
+                                    } else if (sourceBadge != null) {
+                                        ModuleSourceBadge(badge = sourceBadge)
                                     }
                                     DieBadge(dieSides = die)
+                                    if (isEmbedded && skillEntry != null) {
+                                        val skillAttrLabel = skill.linkedAttribute.title(lang)
+                                        val skillBadgeTitle = stringResource(R.string.trait_category_skill)
+                                        val skillMeta = "${stringResource(R.string.custom_skill_attr_label)}: $skillAttrLabel"
+                                        IconButton(
+                                            onClick = {
+                                                onSelectTraitDetails(
+                                                    TraitDetailInfo(
+                                                        title = skill.name(lang),
+                                                        badge = skillBadgeTitle,
+                                                        meta = skillMeta,
+                                                        description = skill.description(lang),
+                                                        sourceBadge = skillEntry.toModuleBadgeInfo(),
+                                                        itemId = skill.id,
+                                                        isEmbedded = true,
+                                                        saveBundle = MissingEmbeddedBundle(skills = listOf(skillEntry))
+                                                    )
+                                                )
+                                            },
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("overview_skill_info_${skill.id}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Info,
+                                                contentDescription = stringResource(R.string.traits_show_desc_cd, skill.name(lang)),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

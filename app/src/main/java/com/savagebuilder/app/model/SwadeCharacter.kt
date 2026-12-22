@@ -7,6 +7,9 @@ data class SwadeCharacter(
     val background: String = "",
     val ancestryId: String = "swade_core:race_human",
     val halfElfHeritage: String = "human",
+    val ancestrySnapshot: AncestrySnapshot? = null,
+    val useEmbeddedAncestrySnapshot: Boolean = false,
+    val traitSnapshots: TraitSnapshots? = null,
     val rank: String = "novice",
     val advances: Long = 0L,
     val agilityDie: Long = 4L,
@@ -54,7 +57,7 @@ data class SwadeCharacter(
     }
 
     fun skillDie(skillId: String): Int {
-        val def = SwadeCatalog.skillById(skillId)
+        val def = SwadeCatalog.resolveSkill(this, skillId)
         val raw = skills[skillId]?.toInt() ?: 0
         val minStart = SwadeCalculator.minSkillDie(this, skillId, def?.isCore == true)
         return maxOf(raw, minStart)
@@ -62,13 +65,13 @@ data class SwadeCharacter(
 
     fun parsedHindrances(): List<Pair<SwadeHindranceDef, HindranceSeverity>> {
         return hindrances.mapNotNull { entry ->
-            SwadeCatalog.hindranceById(entry)?.let { return@mapNotNull it to it.level }
+            SwadeCatalog.resolveHindrance(this, entry)?.let { return@mapNotNull it to it.level }
             if (":" in entry) {
                 val parts = entry.split(":")
                 val legacyId = parts.getOrNull(0) ?: return@mapNotNull null
                 val sevStr = parts.getOrNull(1) ?: "minor"
                 val canonicalId = "swade_core:hindrance_${legacyId}_$sevStr"
-                SwadeCatalog.hindranceById(canonicalId)?.let { return@mapNotNull it to it.level }
+                SwadeCatalog.resolveHindrance(this, canonicalId)?.let { return@mapNotNull it to it.level }
             }
             null
         }

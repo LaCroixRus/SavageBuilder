@@ -440,6 +440,92 @@ class CharacterSheetViewModel(
     fun revertLatestAdvance(onReverted: () -> Unit = {}) =
         progression.revertLatestAdvance(onReverted)
 
+    fun linkExtractedAncestryModule(
+        newAncestryId: String,
+        moduleName: String
+    ) {
+        val current = _uiState.value.character
+        val updated = current.copy(
+            ancestryId = newAncestryId,
+            ancestrySnapshot = null,
+            useEmbeddedAncestrySnapshot = false
+        )
+        val msg = LocalizationCatalog.tr(
+            key = "ancestry_save_module_success",
+            defaultEn = "Saved \"%1\$s\" as a custom module",
+            legacyRu = "Раса «%1\$s» сохранена как пользовательский модуль",
+            args = arrayOf(moduleName)
+        )
+        persistUpdatedCharacter(updated, toastMessage = msg)
+    }
+
+    fun linkExtractedBundleModule(
+        result: com.savagebuilder.app.model.ExtractedModuleResult
+    ) {
+        val current = _uiState.value.character
+        val newAncestryId = result.ancestryIdMap[current.ancestryId]
+        val remappedSkills = if (result.skillIdMap.isEmpty()) {
+            current.skills
+        } else {
+            val merged = linkedMapOf<String, Long>()
+            current.skills.forEach { (k, v) ->
+                val targetKey = result.skillIdMap[k] ?: k
+                val existingDie = merged[targetKey]
+                merged[targetKey] = if (existingDie == null) v else maxOf(existingDie, v)
+            }
+            merged
+        }
+        val remappedHindrances = if (result.hindranceIdMap.isEmpty()) {
+            current.hindrances
+        } else {
+            current.hindrances.map { result.hindranceIdMap[it] ?: it }.distinct()
+        }
+        val remappedEdges = if (result.edgeIdMap.isEmpty()) {
+            current.edgeIds
+        } else {
+            current.edgeIds.map { result.edgeIdMap[it] ?: it }.distinct()
+        }
+        val resolvedIds = result.skillIdMap.keys + result.hindranceIdMap.keys + result.edgeIdMap.keys
+        val updatedSnaps = current.traitSnapshots?.let { snaps ->
+            val nextSkills = snaps.skills.filterNot { it.item.id in result.skillIdMap.keys }
+            val nextHindrances = snaps.hindrances.filterNot { it.item.id in result.hindranceIdMap.keys }
+            val nextEdges = snaps.edges.filterNot { it.item.id in result.edgeIdMap.keys }
+            val nextUseEmbedded = snaps.useEmbeddedIds - resolvedIds
+            if (nextSkills.isEmpty() && nextHindrances.isEmpty() && nextEdges.isEmpty()) null
+            else snaps.copy(
+                skills = nextSkills,
+                hindrances = nextHindrances,
+                edges = nextEdges,
+                useEmbeddedIds = nextUseEmbedded
+            ).withComputedHash()
+        }
+        val updated = current.copy(
+            ancestryId = newAncestryId ?: current.ancestryId,
+            ancestrySnapshot = if (newAncestryId != null) null else current.ancestrySnapshot,
+            useEmbeddedAncestrySnapshot = if (newAncestryId != null) false else current.useEmbeddedAncestrySnapshot,
+            skills = remappedSkills,
+            hindrances = remappedHindrances,
+            edgeIds = remappedEdges,
+            traitSnapshots = updatedSnaps
+        )
+        val msg = LocalizationCatalog.tr(
+            key = "module_save_success",
+            defaultEn = "Saved module \"%1\$s\"",
+            legacyRu = "Модуль «%1\$s» сохранён",
+            args = arrayOf(result.metadata.name)
+        )
+        persistUpdatedCharacter(updated, toastMessage = msg)
+    }
+
+    fun showSaveModuleError(detail: String?) {
+        val fallback = LocalizationCatalog.tr(
+            key = "ancestry_save_module_error",
+            defaultEn = "Failed to save custom module",
+            legacyRu = "Не удалось сохранить пользовательский модуль"
+        )
+        emitError(detail?.takeIf { it.isNotBlank() } ?: fallback)
+    }
+
     fun exportCharacterJson(): String =
         repository.exportToJson(_uiState.value.character)
 

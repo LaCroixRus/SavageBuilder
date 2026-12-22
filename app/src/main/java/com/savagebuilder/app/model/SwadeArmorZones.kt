@@ -60,7 +60,7 @@ object SwadeArmorZones {
         character: SwadeCharacter,
         lang: AppLanguage = AppLanguageHolder.current
     ): ArmorZoneBreakdown {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val natural = ancestry.naturalArmor.coerceAtLeast(0)
 
         val useStructuredWorn = character.isFinalized || character.inventoryItems.isNotEmpty()

@@ -360,6 +360,76 @@ object SwadeCatalog {
     fun ancestryById(id: String): SwadeAncestry =
         current.ancestryMap[id] ?: current.ancestries.firstOrNull() ?: fallbackAncestry
 
+    fun effectiveAncestryOrNull(character: SwadeCharacter): SwadeAncestry? {
+        val snapshot = character.ancestrySnapshot?.ancestry
+        if (character.useEmbeddedAncestrySnapshot && snapshot != null) return snapshot
+        return current.ancestryMap[character.ancestryId] ?: snapshot
+    }
+
+    fun resolveAncestry(character: SwadeCharacter): SwadeAncestry =
+        effectiveAncestryOrNull(character) ?: current.ancestries.firstOrNull() ?: fallbackAncestry
+
+    fun isUsingEmbeddedAncestry(character: SwadeCharacter): Boolean {
+        val snapshot = character.ancestrySnapshot ?: return false
+        return character.useEmbeddedAncestrySnapshot || current.ancestryMap[character.ancestryId] == null
+    }
+
+    fun resolveAbilityForCharacter(character: SwadeCharacter, abilityId: String): SwadeAbilityDef? {
+        val fromSnapshot = character.ancestrySnapshot?.customAbilities?.firstOrNull { it.id == abilityId }
+        if (isUsingEmbeddedAncestry(character) && fromSnapshot != null) return fromSnapshot
+        return current.abilityMap[abilityId] ?: fromSnapshot
+    }
+
+    fun isUsingEmbeddedSkill(character: SwadeCharacter, skillId: String): Boolean {
+        val snaps = character.traitSnapshots ?: return false
+        snaps.skillEntry(skillId) ?: return false
+        return skillId in snaps.useEmbeddedIds || current.skillMap[skillId] == null
+    }
+
+    fun isUsingEmbeddedHindrance(character: SwadeCharacter, hindranceId: String): Boolean {
+        val snaps = character.traitSnapshots ?: return false
+        snaps.hindranceEntry(hindranceId) ?: return false
+        return hindranceId in snaps.useEmbeddedIds || current.hindranceMap[hindranceId] == null
+    }
+
+    fun isUsingEmbeddedEdge(character: SwadeCharacter, edgeId: String): Boolean {
+        val snaps = character.traitSnapshots ?: return false
+        snaps.edgeEntry(edgeId) ?: return false
+        return edgeId in snaps.useEmbeddedIds || current.edgeMap[edgeId] == null
+    }
+
+    fun isUsingEmbeddedTrait(character: SwadeCharacter, itemId: String): Boolean =
+        isUsingEmbeddedSkill(character, itemId) ||
+            isUsingEmbeddedHindrance(character, itemId) ||
+            isUsingEmbeddedEdge(character, itemId)
+
+    fun resolveSkill(character: SwadeCharacter, skillId: String): SwadeSkillDef? {
+        val snap = character.traitSnapshots?.skillEntry(skillId)?.item
+        if (snap != null && skillId in character.traitSnapshots.useEmbeddedIds) return snap
+        return current.skillMap[skillId] ?: snap
+    }
+
+    fun resolveHindrance(character: SwadeCharacter, hindranceId: String): SwadeHindranceDef? {
+        val snap = character.traitSnapshots?.hindranceEntry(hindranceId)?.item
+        if (snap != null && hindranceId in character.traitSnapshots.useEmbeddedIds) return snap
+        return current.hindranceMap[hindranceId] ?: snap
+    }
+
+    fun resolveEdge(character: SwadeCharacter, edgeId: String): SwadeEdgeDef? {
+        val snap = character.traitSnapshots?.edgeEntry(edgeId)?.item
+        if (snap != null && edgeId in character.traitSnapshots.useEmbeddedIds) return snap
+        return current.edgeMap[edgeId] ?: snap
+    }
+
+    fun badgeForCharacterItem(character: SwadeCharacter, itemId: String): ModuleBadgeInfo? {
+        current.itemBadges[itemId]?.let { if (!isUsingEmbeddedTrait(character, itemId)) return it }
+        val snaps = character.traitSnapshots ?: return current.itemBadges[itemId]
+        snaps.skillEntry(itemId)?.toModuleBadgeInfo()?.let { return it }
+        snaps.hindranceEntry(itemId)?.toModuleBadgeInfo()?.let { return it }
+        snaps.edgeEntry(itemId)?.toModuleBadgeInfo()?.let { return it }
+        return current.itemBadges[itemId]
+    }
+
     fun skillById(id: String): SwadeSkillDef? = current.skillMap[id]
     fun hindranceById(id: String): SwadeHindranceDef? = current.hindranceMap[id]
     fun edgeById(id: String): SwadeEdgeDef? = current.edgeMap[id]

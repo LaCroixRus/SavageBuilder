@@ -1046,4 +1046,51 @@
 
     <!-- Acknowledgements -->
     <string name="about_acknowledgements_button">Acknowledgements</string>
+
+    <!-- Embedded Ancestry Snapshot -->
+    <string name="ancestry_embedded_badge">Embedded</string>
+    <string name="ancestry_embedded_readonly_banner">Read-only snapshot embedded in this character file. Save it as a custom module to edit or reuse it for other heroes.</string>
+    <string name="ancestry_save_as_module_button">Save as Module</string>
+    <string name="ancestry_save_module_dialog_title">Save Ancestry as Module</string>
+    <string name="ancestry_save_module_name_label">Module name</string>
+    <string name="ancestry_save_module_badge_label">Short badge (up to 6 chars)</string>
+    <string name="ancestry_save_module_success">Saved \"%1$s\" as a custom module</string>
+    <string name="module_save_success">Saved module \"%1$s\"</string>
+    <string name="module_imported_suffix">Imported</string>
+    <string name="trait_default_module_name">Custom Module</string>
+    <string name="ancestry_save_module_error">Failed to save custom module</string>
+    <string name="ancestry_conflict_title">Ancestry Conflict</string>
+    <string name="ancestry_conflict_subtitle">An ancestry with ID \"%1$s\" already exists on this device, but differs from the imported character file.</string>
+    <string name="ancestry_conflict_local_label">On device</string>
+    <string name="ancestry_conflict_imported_label">In file</string>
+    <string name="ancestry_conflict_keep_local">Keep local version</string>
+    <string name="ancestry_conflict_use_snapshot">Use file snapshot (read-only)</string>
+    <string name="ancestry_conflict_save_new_module">Save file version as new module</string>
+    <string name="ancestry_conflict_diff_toggle">Differences (%1$d)</string>
+    <string name="ancestry_missing_snapshot_banner">Ancestry \"%1$s\" is not installed on this device and this file has no embedded snapshot.</string>
+    <string name="ancestry_embedded_imported_hint">Embedded ancestry \"%1$s\" preserved (read-only). Open the ancestry card to save it as a module.</string>
+
+    <!-- Embedded Custom Traits (Skills, Hindrances, Edges) -->
+    <string name="trait_embedded_badge">Embedded</string>
+    <string name="trait_embedded_readonly_banner">Read-only snapshot from the character file. Save it as a module to edit or reuse it for other heroes.</string>
+    <string name="trait_embedded_bundle_banner_title">Embedded custom content (%1$d)</string>
+    <string name="trait_embedded_bundle_banner_desc">This character uses custom items not installed on this device. They work in read-only mode. Save them all as one module or open any card to save individually.</string>
+    <string name="trait_save_all_as_module_button">Save All as Module</string>
+    <string name="trait_save_bundle_dialog_title">Save Custom Content as Module</string>
+    <string name="trait_save_bundle_summary_ancestry">Ancestry: %1$s</string>
+    <string name="trait_save_bundle_summary_skills">Skills: %1$d</string>
+    <string name="trait_save_bundle_summary_hindrances">Hindrances: %1$d</string>
+    <string name="trait_save_bundle_summary_edges">Edges: %1$d</string>
+    <string name="trait_embedded_imported_count_hint">%1$d embedded custom item(s) preserved (read-only). Open the character sheet to save them as a module.</string>
+    <string name="trait_conflict_unified_title">Custom Content Conflicts (%1$d)</string>
+    <string name="trait_conflict_unified_subtitle">These items already exist on this device with different definitions. Choose how to resolve each one.</string>
+    <string name="trait_conflict_apply_all_label">Apply to all:</string>
+    <string name="trait_conflict_apply_all_local">Local</string>
+    <string name="trait_conflict_apply_all_snapshot">File</string>
+    <string name="trait_conflict_apply_all_new">New module</string>
+    <string name="trait_conflict_confirm_import">Import with choices</string>
+    <string name="trait_category_ancestry">Ancestry</string>
+    <string name="trait_category_skill">Skill</string>
+    <string name="trait_category_hindrance">Hindrance</string>
+    <string name="trait_category_edge">Edge</string>
 </resources>

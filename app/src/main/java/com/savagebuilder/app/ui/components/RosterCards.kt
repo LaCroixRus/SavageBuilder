@@ -275,10 +275,17 @@ fun CharacterRosterCard(
 ) {
     val lang = LocalAppLanguage.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
-    val ancestry = remember(character.ancestryId, catalogState.revision) {
-        SwadeCatalog.ancestryByIdOrNull(character.ancestryId)
+    val ancestry = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.effectiveAncestryOrNull(character)
     }
-    val ancestryBadge = catalogState.itemBadges[character.ancestryId]
+    val isAncestryEmbedded = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.isUsingEmbeddedAncestry(character)
+    }
+    val ancestryBadge = if (isAncestryEmbedded) {
+        character.ancestrySnapshot?.toModuleBadgeInfo()
+    } else {
+        catalogState.itemBadges[character.ancestryId]
+    }
     val ancestryLabel = ancestry?.name(lang) ?: stringResource(
         R.string.module_ancestry_missing_title,
         character.ancestryId.substringAfter(':')
@@ -466,6 +473,7 @@ fun CharacterRosterCard(
                     )
                 }
                 when {
+                    isAncestryEmbedded -> EmbeddedAncestryBadge()
                     ancestryBadge != null -> ModuleSourceBadge(badge = ancestryBadge)
                     ancestry == null -> DisabledModuleBadge()
                 }

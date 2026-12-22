@@ -55,7 +55,7 @@ internal object SwadeEdgePrerequisites {
             is EdgeRequirement.SkillReq -> {
                 if (character.skillDie(req.skillId) >= req.minDie) true to null
                 else {
-                    val skillName = SwadeCatalog.skillById(req.skillId)?.name(lang) ?: req.skillId
+                    val skillName = SwadeCatalog.resolveSkill(character, req.skillId)?.name(lang) ?: req.skillId
                     false to LocalizationCatalog.tr(
                         key = "model_prereq_skill",
                         defaultEn = "Requires skill \"%1\$s\" %2\$s+",
@@ -69,7 +69,7 @@ internal object SwadeEdgePrerequisites {
             is EdgeRequirement.EdgeReq -> {
                 if (req.edgeId in SwadeCalculator.effectiveEdgeIds(character)) true to null
                 else {
-                    val edgeName = SwadeCatalog.edgeById(req.edgeId)?.name(lang) ?: req.edgeId
+                    val edgeName = SwadeCatalog.resolveEdge(character, req.edgeId)?.name(lang) ?: req.edgeId
                     false to LocalizationCatalog.tr(
                         key = "model_prereq_edge",
                         defaultEn = "Requires Edge \"%1\$s\"",
@@ -82,7 +82,7 @@ internal object SwadeEdgePrerequisites {
             is EdgeRequirement.HindranceReq -> {
                 if (req.hindranceId in SwadeCalculator.effectiveHindranceIds(character)) true to null
                 else {
-                    val hindName = SwadeCatalog.hindranceById(req.hindranceId)?.name(lang)
+                    val hindName = SwadeCatalog.resolveHindrance(character, req.hindranceId)?.name(lang)
                         ?: req.hindranceId
                     false to LocalizationCatalog.tr(
                         key = "model_prereq_hindrance",
@@ -98,7 +98,7 @@ internal object SwadeEdgePrerequisites {
                 if (results.any { it.first }) true to null
                 else {
                     val orSep = LocalizationCatalog.tr("model_prereq_or_sep", " or ", " или ", lang)
-                    val joined = req.children.joinToString(orSep) { describeCondition(it, lang) }
+                    val joined = req.children.joinToString(orSep) { describeCondition(it, character, lang) }
                     false to LocalizationCatalog.tr(
                         key = "model_prereq_requires_colon",
                         defaultEn = "Requires: %1\$s",
@@ -111,7 +111,7 @@ internal object SwadeEdgePrerequisites {
         }
     }
 
-    private fun describeCondition(req: EdgeRequirement, lang: AppLanguage): String = when (req) {
+    private fun describeCondition(req: EdgeRequirement, character: SwadeCharacter, lang: AppLanguage): String = when (req) {
         EdgeRequirement.WildCardReq -> LocalizationCatalog.tr(
             key = "model_trait_wildcard",
             defaultEn = "Wild Card",
@@ -121,14 +121,14 @@ internal object SwadeEdgePrerequisites {
         is EdgeRequirement.RankReq -> req.minRank.title(lang)
         is EdgeRequirement.AttrReq -> "${req.attr.title(lang)} ${SwadeDie.formatSides(req.minDie)}+"
         is EdgeRequirement.SkillReq -> {
-            val skillName = SwadeCatalog.skillById(req.skillId)?.name(lang) ?: req.skillId
+            val skillName = SwadeCatalog.resolveSkill(character, req.skillId)?.name(lang) ?: req.skillId
             "«$skillName» ${SwadeDie.formatSides(req.minDie)}+"
         }
-        is EdgeRequirement.EdgeReq -> SwadeCatalog.edgeById(req.edgeId)?.name(lang) ?: req.edgeId
-        is EdgeRequirement.HindranceReq -> SwadeCatalog.hindranceById(req.hindranceId)?.name(lang) ?: req.hindranceId
+        is EdgeRequirement.EdgeReq -> SwadeCatalog.resolveEdge(character, req.edgeId)?.name(lang) ?: req.edgeId
+        is EdgeRequirement.HindranceReq -> SwadeCatalog.resolveHindrance(character, req.hindranceId)?.name(lang) ?: req.hindranceId
         is EdgeRequirement.OrReq -> {
             val orSep = LocalizationCatalog.tr("model_prereq_or_sep", " or ", " или ", lang)
-            req.children.joinToString(orSep) { describeCondition(it, lang) }
+            req.children.joinToString(orSep) { describeCondition(it, character, lang) }
         }
     }
 }

@@ -138,12 +138,14 @@ fun RosterScreen(
                 coroutineScope.launch {
                     CharacterFileActions.readJsonFromUri(context, uri)
                         .onSuccess { rawJson ->
-                            viewModel.parseImportPreview(rawJson)
+                            viewModel.parseImportPreviewAsync(rawJson)
                                 .onSuccess { parsed ->
                                     pendingImport = PendingImportPayload(
                                         rawJson = rawJson,
-                                        heroName = parsed.name,
-                                        targetFolderId = viewModel.activeCreateFolderId()
+                                        heroName = parsed.character.name,
+                                        targetFolderId = viewModel.activeCreateFolderId(),
+                                        ancestryResolution = parsed.ancestryResolution,
+                                        importResolution = parsed.importResolution
                                     )
                                 }
                                 .onFailure { err ->

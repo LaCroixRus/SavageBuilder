@@ -67,6 +67,7 @@ import com.savagebuilder.app.model.InventoryContainers
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.data.CustomModuleRepository
 import com.savagebuilder.app.model.SwadeMagicRules
 import com.savagebuilder.app.model.SwadeRank
 import com.savagebuilder.app.ui.components.AddContainerDialog
@@ -79,6 +80,9 @@ import com.savagebuilder.app.ui.components.CustomGearDialog
 import com.savagebuilder.app.ui.components.DiceRollFloatingPopup
 import com.savagebuilder.app.ui.components.DiceRollPresentationHost
 import com.savagebuilder.app.ui.components.FullscreenGearShopDialog
+import com.savagebuilder.app.model.MissingEmbeddedBundle
+import com.savagebuilder.app.ui.components.SaveAncestryAsModuleDialog
+import com.savagebuilder.app.ui.components.SaveBundleAsModuleDialog
 import com.savagebuilder.app.ui.components.ItemActionsDialog
 import com.savagebuilder.app.ui.components.ItemModifierDialog
 import com.savagebuilder.app.ui.components.PlayerNotesEditorDialog
@@ -159,6 +163,8 @@ fun CharacterSheetScreen(
     var showPortraitPreview by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showAncestryDialog by remember { mutableStateOf(false) }
+    var showSaveAncestryModuleDialog by remember { mutableStateOf(false) }
+    var activeSaveBundle by remember { mutableStateOf<MissingEmbeddedBundle?>(null) }
     var pendingCropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var selectedItemForActions by remember { mutableStateOf<InventoryEntry?>(null) }
     var modifyingItemEntry by remember { mutableStateOf<InventoryEntry?>(null) }
@@ -178,6 +184,8 @@ fun CharacterSheetScreen(
         showPortraitPreview ||
         showRenameDialog ||
         showAncestryDialog ||
+        showSaveAncestryModuleDialog ||
+        activeSaveBundle != null ||
         pendingCropBitmap != null ||
         selectedItemForActions != null ||
         modifyingItemEntry != null ||
@@ -190,6 +198,8 @@ fun CharacterSheetScreen(
             modifyingItemEntry != null -> modifyingItemEntry = null
             selectedItemForActions != null -> selectedItemForActions = null
             selectedTraitForDetails != null -> selectedTraitForDetails = null
+            activeSaveBundle != null -> activeSaveBundle = null
+            showSaveAncestryModuleDialog -> showSaveAncestryModuleDialog = false
             showAncestryDialog -> showAncestryDialog = false
             showNotesEditor -> showNotesEditor = false
             showPortraitPreview -> showPortraitPreview = false
@@ -282,8 +292,11 @@ fun CharacterSheetScreen(
     }
 
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
-    val ancestry = remember(character.ancestryId, catalogState.revision) {
-        SwadeCatalog.ancestryByIdOrNull(character.ancestryId)
+    val ancestry = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.effectiveAncestryOrNull(character)
+    }
+    val isAncestryEmbedded = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.isUsingEmbeddedAncestry(character)
     }
     val ancestrySubtitle = ancestry?.name(lang) ?: stringResource(
         R.string.module_ancestry_missing_title,
@@ -527,6 +540,7 @@ fun CharacterSheetScreen(
                                 onSelectItemActions = { entry -> selectedItemForActions = entry },
                                 onSelectTraitDetails = { trait -> selectedTraitForDetails = trait },
                                 onOpenNotesEditor = { showNotesEditor = true },
+                                onSaveBundleClick = { bundle -> activeSaveBundle = bundle },
                                 listState = overviewListState
                             )
                             1 -> CharacterCombatPage(
@@ -599,7 +613,89 @@ fun CharacterSheetScreen(
             ancestry = ancestry,
             ancestryId = character.ancestryId,
             halfElfHeritage = character.halfElfHeritage,
+            isEmbedded = isAncestryEmbedded,
+            snapshot = character.ancestrySnapshot,
+            onSaveAsModule = if (isAncestryEmbedded && character.ancestrySnapshot != null) {
+                {
+                    showAncestryDialog = false
+                    showSaveAncestryModuleDialog = true
+                }
+            } else null,
             onDismiss = { showAncestryDialog = false }
+        )
+    }
+
+    val embeddedSnapshot = character.ancestrySnapshot
+    if (showSaveAncestryModuleDialog && embeddedSnapshot != null) {
+        SaveAncestryAsModuleDialog(
+            snapshot = embeddedSnapshot,
+            onConfirmSave = { modName, badgeText, badgeColorHex ->
+                showSaveAncestryModuleDialog = false
+                val moduleRepo = CustomModuleRepository.getInstance(context)
+                val forceNewIds = SwadeCatalog.ancestryByIdOrNull(character.ancestryId) != null
+                coroutineScope.launch {
+                    moduleRepo.saveExtractedBundleModule(
+                        bundle = MissingEmbeddedBundle(ancestry = embeddedSnapshot),
+                        name = modName,
+                        badgeText = badgeText,
+                        badgeColorHex = badgeColorHex,
+                        forceNewIds = forceNewIds
+                    ).onSuccess { savedResult ->
+                        viewModel.linkExtractedBundleModule(savedResult)
+                    }.onFailure { err ->
+                        viewModel.showSaveModuleError(err.localizedMessage)
+                    }
+                }
+            },
+            onDismiss = { showSaveAncestryModuleDialog = false }
+        )
+    }
+
+    val bundleToSave = activeSaveBundle
+    if (bundleToSave != null) {
+        val defaultModuleFallback = stringResource(R.string.trait_default_module_name)
+        val defaultBundleTitle = remember(bundleToSave, character.name, lang, defaultModuleFallback) {
+            if (bundleToSave.totalCount == 1) {
+                bundleToSave.ancestry?.let { it.sourceModuleName ?: it.ancestry.name(lang) }
+                    ?: bundleToSave.edges.firstOrNull()?.let { it.sourceModuleName ?: it.item.name(lang) }
+                    ?: bundleToSave.hindrances.firstOrNull()?.let { it.sourceModuleName ?: it.item.name(lang) }
+                    ?: bundleToSave.skills.firstOrNull()?.let { it.sourceModuleName ?: it.item.name(lang) }
+                    ?: character.name.ifBlank { defaultModuleFallback }
+            } else {
+                val hintSource = bundleToSave.ancestry?.sourceModuleName
+                    ?: bundleToSave.edges.firstOrNull()?.sourceModuleName
+                    ?: bundleToSave.hindrances.firstOrNull()?.sourceModuleName
+                    ?: bundleToSave.skills.firstOrNull()?.sourceModuleName
+                hintSource?.takeIf { it.isNotBlank() }
+                    ?: character.name.takeIf { it.isNotBlank() }
+                    ?: defaultModuleFallback
+            }
+        }
+        SaveBundleAsModuleDialog(
+            bundle = bundleToSave,
+            defaultTitle = defaultBundleTitle,
+            onConfirm = { modName, badgeText, badgeColorHex ->
+                activeSaveBundle = null
+                val moduleRepo = CustomModuleRepository.getInstance(context)
+                val hasLocalCollision = (bundleToSave.ancestry != null && SwadeCatalog.ancestryByIdOrNull(bundleToSave.ancestry.ancestry.id) != null) ||
+                    bundleToSave.skills.any { SwadeCatalog.skillById(it.item.id) != null } ||
+                    bundleToSave.hindrances.any { SwadeCatalog.hindranceById(it.item.id) != null } ||
+                    bundleToSave.edges.any { SwadeCatalog.edgeById(it.item.id) != null }
+                coroutineScope.launch {
+                    moduleRepo.saveExtractedBundleModule(
+                        bundle = bundleToSave,
+                        name = modName,
+                        badgeText = badgeText,
+                        badgeColorHex = badgeColorHex,
+                        forceNewIds = hasLocalCollision
+                    ).onSuccess { savedResult ->
+                        viewModel.linkExtractedBundleModule(savedResult)
+                    }.onFailure { err ->
+                        viewModel.showSaveModuleError(err.localizedMessage)
+                    }
+                }
+            },
+            onDismiss = { activeSaveBundle = null }
         )
     }
 
@@ -776,6 +872,10 @@ fun CharacterSheetScreen(
     if (selectedTraitForDetails != null) {
         TraitDetailDialog(
             trait = selectedTraitForDetails!!,
+            onSaveAsModule = { bundle ->
+                selectedTraitForDetails = null
+                activeSaveBundle = bundle
+            },
             onDismiss = { selectedTraitForDetails = null }
         )
     }

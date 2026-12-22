@@ -190,7 +190,7 @@ internal class SheetDiceRollCoordinator(
         val char = host.currentCharacter
         val derived = SwadeCalculator.calculateDerivedStats(char)
         val skillId = "swade_core:skill_fighting"
-        val skillDef = SwadeCatalog.skillById(skillId)
+        val skillDef = SwadeCatalog.resolveSkill(char, skillId)
         val rawSkillDie = char.skillDie(skillId)
         val isUntrained = rawSkillDie < 4
         val dieToRoll = if (isUntrained) 4 else rawSkillDie

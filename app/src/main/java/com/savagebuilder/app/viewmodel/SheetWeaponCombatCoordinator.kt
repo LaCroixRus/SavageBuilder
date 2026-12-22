@@ -289,7 +289,7 @@ internal class SheetWeaponCombatCoordinator(
         }
 
         val skillId = profile.attackSkillId
-        val skillDef = SwadeCatalog.skillById(skillId)
+        val skillDef = SwadeCatalog.resolveSkill(workingChar, skillId)
         val rawSkillDie = workingChar.skillDie(skillId)
         val isUntrained = rawSkillDie < 4
         val dieToRoll = if (isUntrained) 4 else rawSkillDie

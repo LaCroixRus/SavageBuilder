@@ -211,6 +211,41 @@ object SwadeConflictRules {
     fun conflictingEdgeIdsForEdge(edgeId: String): Set<String> =
         conflictIndex().edgeToEdges[edgeId].orEmpty()
 
+    private fun extraConflictPair(
+        character: SwadeCharacter,
+        sourceId: String,
+        effectiveHindrances: Set<String>,
+        effectiveEdges: Set<String>
+    ): Pair<String?, String?> {
+        if (character.traitSnapshots == null) return null to null
+        val sourceHind = SwadeCatalog.resolveHindrance(character, sourceId)
+        val sourceEdge = SwadeCatalog.resolveEdge(character, sourceId)
+        val declaredTargets = buildSet {
+            sourceHind?.conflictsWithIds?.let(::addAll)
+            sourceEdge?.conflictsWithIds?.let(::addAll)
+        }
+        for (target in declaredTargets) {
+            if (target == sourceId) continue
+            if (target in effectiveHindrances) return target to null
+            if (target in effectiveEdges) return null to target
+        }
+        for (hId in effectiveHindrances) {
+            if (hId == sourceId) continue
+            val h = SwadeCatalog.resolveHindrance(character, hId) ?: continue
+            if (sourceId in h.conflictsWithIds) {
+                return hId to null
+            }
+        }
+        for (eId in effectiveEdges) {
+            if (eId == sourceId) continue
+            val e = SwadeCatalog.resolveEdge(character, eId) ?: continue
+            if (sourceId in e.conflictsWithIds) {
+                return null to eId
+            }
+        }
+        return null to null
+    }
+
     fun hindranceConflictReason(
         hindranceId: String,
         character: SwadeCharacter,
@@ -222,7 +257,7 @@ object SwadeConflictRules {
         val matchedHindranceId = conflictingHindranceIdsForHindrance(hindranceId)
             .firstOrNull { it != hindranceId && it in effectiveHindrances }
         if (matchedHindranceId != null) {
-            val otherName = SwadeCatalog.hindranceById(matchedHindranceId)?.name(lang)
+            val otherName = SwadeCatalog.resolveHindrance(character, matchedHindranceId)?.name(lang)
                 ?: matchedHindranceId
             return LocalizationCatalog.tr(
                 key = "model_conflict_hindrance",
@@ -236,8 +271,30 @@ object SwadeConflictRules {
         val matchedEdgeId = conflictingEdgeIdsForHindrance(hindranceId)
             .firstOrNull { it in effectiveEdges }
         if (matchedEdgeId != null) {
-            val otherName = SwadeCatalog.edgeById(matchedEdgeId)?.name(lang)
+            val otherName = SwadeCatalog.resolveEdge(character, matchedEdgeId)?.name(lang)
                 ?: matchedEdgeId
+            return LocalizationCatalog.tr(
+                key = "model_conflict_edge",
+                defaultEn = "Incompatible with Edge \"%1\$s\"",
+                legacyRu = "Несовместимо с чертой «%1\$s»",
+                lang = lang,
+                otherName
+            )
+        }
+
+        val (extraHind, extraEdge) = extraConflictPair(character, hindranceId, effectiveHindrances, effectiveEdges)
+        if (extraHind != null) {
+            val otherName = SwadeCatalog.resolveHindrance(character, extraHind)?.name(lang) ?: extraHind
+            return LocalizationCatalog.tr(
+                key = "model_conflict_hindrance",
+                defaultEn = "Incompatible with Hindrance \"%1\$s\"",
+                legacyRu = "Несовместимо с изъяном «%1\$s»",
+                lang = lang,
+                otherName
+            )
+        }
+        if (extraEdge != null) {
+            val otherName = SwadeCatalog.resolveEdge(character, extraEdge)?.name(lang) ?: extraEdge
             return LocalizationCatalog.tr(
                 key = "model_conflict_edge",
                 defaultEn = "Incompatible with Edge \"%1\$s\"",
@@ -259,7 +316,7 @@ object SwadeConflictRules {
         val matchedHindranceId = conflictingHindranceIdsForEdge(edgeId)
             .firstOrNull { it in effectiveHindrances }
         if (matchedHindranceId != null) {
-            val hindName = SwadeCatalog.hindranceById(matchedHindranceId)?.name(lang)
+            val hindName = SwadeCatalog.resolveHindrance(character, matchedHindranceId)?.name(lang)
                 ?: matchedHindranceId
             return LocalizationCatalog.tr(
                 key = "model_conflict_hindrance",
@@ -273,7 +330,7 @@ object SwadeConflictRules {
         val matchedEdgeId = conflictingEdgeIdsForEdge(edgeId)
             .firstOrNull { it in effectiveEdges }
         if (matchedEdgeId != null) {
-            val edgeName = SwadeCatalog.edgeById(matchedEdgeId)?.name(lang)
+            val edgeName = SwadeCatalog.resolveEdge(character, matchedEdgeId)?.name(lang)
                 ?: matchedEdgeId
             return LocalizationCatalog.tr(
                 key = "model_conflict_edge",
@@ -283,6 +340,27 @@ object SwadeConflictRules {
                 edgeName
             )
         }
+        val (extraHind, extraEdge) = extraConflictPair(character, edgeId, effectiveHindrances, effectiveEdges)
+        if (extraHind != null) {
+            val otherName = SwadeCatalog.resolveHindrance(character, extraHind)?.name(lang) ?: extraHind
+            return LocalizationCatalog.tr(
+                key = "model_conflict_hindrance",
+                defaultEn = "Incompatible with Hindrance \"%1\$s\"",
+                legacyRu = "Несовместимо с изъяном «%1\$s»",
+                lang = lang,
+                otherName
+            )
+        }
+        if (extraEdge != null) {
+            val otherName = SwadeCatalog.resolveEdge(character, extraEdge)?.name(lang) ?: extraEdge
+            return LocalizationCatalog.tr(
+                key = "model_conflict_edge",
+                defaultEn = "Incompatible with Edge \"%1\$s\"",
+                legacyRu = "Несовместимо с чертой «%1\$s»",
+                lang = lang,
+                otherName
+            )
+        }
         return null
     }
 
@@ -290,7 +368,7 @@ object SwadeConflictRules {
         character: SwadeCharacter,
         lang: AppLanguage = AppLanguageHolder.current
     ): AncestryConflictCleanup {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val racialHindrances = ancestry.racialHindranceIds.toSet()
         val racialEdges = SwadeCalculator.autoGrantedEdgeIds(character)
         val messages = mutableListOf<String>()
@@ -306,7 +384,7 @@ object SwadeConflictRules {
         val removedHindrances = character.hindrances.filter { it in conflictingHindrances }
         var updated = if (removedHindrances.isNotEmpty()) {
             removedHindrances.forEach { id ->
-                val name = SwadeCatalog.hindranceById(id)?.name(lang) ?: id
+                val name = SwadeCatalog.resolveHindrance(character, id)?.name(lang) ?: id
                 messages.add(
                     LocalizationCatalog.tr(
                         key = "model_cleanup_hindrance_removed",
@@ -329,7 +407,7 @@ object SwadeConflictRules {
         val removedEdges = updated.edgeIds.filter { it in conflictingEdges }
         if (removedEdges.isNotEmpty()) {
             removedEdges.forEach { id ->
-                val name = SwadeCatalog.edgeById(id)?.name(lang) ?: id
+                val name = SwadeCatalog.resolveEdge(character, id)?.name(lang) ?: id
                 messages.add(
                     LocalizationCatalog.tr(
                         key = "model_cleanup_edge_removed",

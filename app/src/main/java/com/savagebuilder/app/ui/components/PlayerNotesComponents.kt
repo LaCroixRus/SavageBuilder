@@ -9,13 +9,12 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -53,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -323,7 +324,7 @@ fun PlayerNotesEditorDialog(
                 }
 
                 val editScrollState = rememberScrollState()
-                Column(
+                Row(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
@@ -337,9 +338,9 @@ fun PlayerNotesEditorDialog(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth()
+                            .fillMaxHeight()
                             .verticalScroll(editScrollState)
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 14.dp)
                     ) {
                         if (fieldValue.text.isEmpty()) {
                             Text(
@@ -418,7 +419,7 @@ fun PlayerNotesEditorDialog(
                         )
                     }
 
-                    HorizontalDivider(
+                    VerticalDivider(
                         thickness = 1.dp,
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                     )
@@ -459,7 +460,6 @@ fun PlayerNotesEditorDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NotesFormattingToolbar(
     onBold: () -> Unit,
@@ -470,14 +470,15 @@ private fun NotesFormattingToolbar(
     onNumberedList: () -> Unit,
     onAddCheckbox: () -> Unit
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-        maxItemsInEachRow = 5,
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Top,
         modifier = Modifier
-            .fillMaxWidth()
+            .width(52.dp)
+            .fillMaxHeight()
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 4.dp)
             .testTag("notes_formatting_toolbar")
     ) {
         NotesFormatIconButton(
@@ -504,6 +505,13 @@ private fun NotesFormattingToolbar(
             tag = "notes_fmt_strike_btn",
             onClick = onStrikethrough
         )
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+            modifier = Modifier
+                .width(24.dp)
+                .padding(vertical = 2.dp)
+        )
         NotesFormatLabelButton(
             label = "H1",
             contentDescription = stringResource(R.string.notes_fmt_h1),
@@ -521,6 +529,13 @@ private fun NotesFormattingToolbar(
             contentDescription = stringResource(R.string.notes_fmt_h3),
             tag = "notes_fmt_h3_btn",
             onClick = { onHeading(3) }
+        )
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+            modifier = Modifier
+                .width(24.dp)
+                .padding(vertical = 2.dp)
         )
         NotesFormatIconButton(
             icon = Icons.Default.FormatListNumbered,

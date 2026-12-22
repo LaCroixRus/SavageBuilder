@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,11 +32,15 @@ import com.savagebuilder.app.R
 import com.savagebuilder.app.data.AppSettings
 import com.savagebuilder.app.data.AppSettingsRepository
 import com.savagebuilder.app.data.AvailableLanguageOption
+import com.savagebuilder.app.data.CustomModuleRepository
+import com.savagebuilder.app.model.AncestryImportResolution
 import com.savagebuilder.app.model.CharacterFolder
+import com.savagebuilder.app.model.CharacterImportResolution
 import com.savagebuilder.app.model.FolderTreeHelper
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.ui.components.AboutAppDialog
 import com.savagebuilder.app.ui.components.FanProductLicenseDialog
+import com.savagebuilder.app.ui.components.UnifiedImportConflictDialog
 import com.savagebuilder.app.ui.components.FolderCreateEditDialog
 import com.savagebuilder.app.ui.components.FolderDeleteDialog
 import com.savagebuilder.app.ui.components.ImportTargetFolderDialog
@@ -67,7 +72,10 @@ internal enum class FolderCreatePurpose {
 internal data class PendingImportPayload(
     val rawJson: String,
     val heroName: String,
-    val targetFolderId: String?
+    val targetFolderId: String?,
+    val ancestryResolution: AncestryImportResolution = AncestryImportResolution.Matched,
+    val importResolution: CharacterImportResolution = CharacterImportResolution(),
+    val awaitingConflictChoice: Boolean = false
 )
 
 @Composable
@@ -217,31 +225,59 @@ internal fun RosterOverlayDialogs(
     }
 
     if (pendingImport != null && folderDialogRequest == null) {
-        ImportTargetFolderDialog(
-            heroName = pendingImport.heroName,
-            folders = allFolders,
-            selectedFolderId = pendingImport.targetFolderId,
-            onSelectFolder = { targetId ->
-                onPendingImportChange(pendingImport.copy(targetFolderId = targetId))
-            },
-            onRequestCreateFolder = {
-                val parentForNew = successData?.let {
-                    if (it.canCreateSubfolder) it.currentFolder?.id else null
-                }
-                onFolderDialogRequestChange(
-                    FolderDialogRequest.Create(
-                        initialParentId = parentForNew,
-                        purpose = FolderCreatePurpose.IMPORT_CHARACTER
+        val allConflicts = pendingImport.importResolution.traitConflicts
+        if (pendingImport.awaitingConflictChoice && allConflicts.isNotEmpty()) {
+            val context = LocalContext.current
+            val moduleRepo = remember(context) { CustomModuleRepository.getInstance(context) }
+            UnifiedImportConflictDialog(
+                conflicts = allConflicts,
+                onConfirm = { choices ->
+                    val payload = pendingImport
+                    onPendingImportChange(null)
+                    viewModel.resolveUnifiedConflictsAndImport(
+                        rawJson = payload.rawJson,
+                        targetFolderId = payload.targetFolderId,
+                        conflicts = allConflicts,
+                        choices = choices,
+                        moduleRepository = moduleRepo
                     )
-                )
-            },
-            onConfirmImport = {
-                val payload = pendingImport
-                onPendingImportChange(null)
-                viewModel.importCharacterJson(payload.rawJson, targetFolderId = payload.targetFolderId)
-            },
-            onDismiss = { onPendingImportChange(null) }
-        )
+                },
+                onDismiss = { onPendingImportChange(null) }
+            )
+        } else {
+            ImportTargetFolderDialog(
+                heroName = pendingImport.heroName,
+                folders = allFolders,
+                selectedFolderId = pendingImport.targetFolderId,
+                onSelectFolder = { targetId ->
+                    onPendingImportChange(pendingImport.copy(targetFolderId = targetId))
+                },
+                onRequestCreateFolder = {
+                    val parentForNew = successData?.let {
+                        if (it.canCreateSubfolder) it.currentFolder?.id else null
+                    }
+                    onFolderDialogRequestChange(
+                        FolderDialogRequest.Create(
+                            initialParentId = parentForNew,
+                            purpose = FolderCreatePurpose.IMPORT_CHARACTER
+                        )
+                    )
+                },
+                onConfirmImport = {
+                    val payload = pendingImport
+                    if (payload.importResolution.hasConflicts) {
+                        onPendingImportChange(payload.copy(awaitingConflictChoice = true))
+                    } else {
+                        onPendingImportChange(null)
+                        viewModel.importCharacterJson(
+                            rawJson = payload.rawJson,
+                            targetFolderId = payload.targetFolderId
+                        )
+                    }
+                },
+                onDismiss = { onPendingImportChange(null) }
+            )
+        }
     }
 
     if (showSettingsDialog) {

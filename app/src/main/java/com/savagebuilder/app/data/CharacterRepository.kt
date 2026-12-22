@@ -7,6 +7,7 @@ import com.savagebuilder.app.model.FolderIconOption
 import com.savagebuilder.app.model.FolderTreeHelper
 import com.savagebuilder.app.model.MAX_FOLDER_DEPTH
 import com.savagebuilder.app.model.SwadeCharacter
+import com.savagebuilder.app.model.runCancellableCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -478,10 +479,18 @@ class CharacterRepository(
 
     suspend fun importFromJsonWithWarnings(
         rawJson: String,
-        targetFolderId: String? = null
+        targetFolderId: String? = null,
+        overrideAncestryId: String? = null,
+        clearAncestrySnapshot: Boolean = false,
+        useEmbeddedAncestrySnapshot: Boolean? = null,
+        skillIdRemap: Map<String, String> = emptyMap(),
+        hindranceIdRemap: Map<String, String> = emptyMap(),
+        edgeIdRemap: Map<String, String> = emptyMap(),
+        clearTraitSnapshotIds: Set<String> = emptySet(),
+        useEmbeddedTraitIds: Set<String> = emptySet()
     ): Result<CharacterImportResult> = withContext(Dispatchers.IO) {
         mutex.withLock {
-            runCatching {
+            runCancellableCatching {
                 ensureLoadedLocked()
                 val importResult = CharacterJsonSerializer.fromJsonWithWarnings(rawJson).getOrThrow()
                 val parsed = importResult.character
@@ -495,9 +504,63 @@ class CharacterRepository(
                     croppedBase64 = parsed.portraitCroppedBase64,
                     fullBase64 = parsed.portraitFullBase64
                 )
+                val resolvedAncestryId = overrideAncestryId?.takeIf { it.isNotBlank() } ?: parsed.ancestryId
+                val resolvedSnapshot = if (clearAncestrySnapshot) null else parsed.ancestrySnapshot
+                val resolvedUseEmbedded = if (clearAncestrySnapshot) {
+                    false
+                } else {
+                    useEmbeddedAncestrySnapshot ?: parsed.useEmbeddedAncestrySnapshot
+                }
+                val remappedSkills = if (skillIdRemap.isEmpty()) {
+                    parsed.skills
+                } else {
+                    val merged = linkedMapOf<String, Long>()
+                    parsed.skills.forEach { (k, v) ->
+                        val targetKey = skillIdRemap[k] ?: k
+                        val existingDie = merged[targetKey]
+                        merged[targetKey] = if (existingDie == null) v else maxOf(existingDie, v)
+                    }
+                    merged
+                }
+                val remappedHindrances = if (hindranceIdRemap.isEmpty()) {
+                    parsed.hindrances
+                } else {
+                    parsed.hindrances.map { hindranceIdRemap[it] ?: it }.distinct()
+                }
+                val remappedEdges = if (edgeIdRemap.isEmpty()) {
+                    parsed.edgeIds
+                } else {
+                    parsed.edgeIds.map { edgeIdRemap[it] ?: it }.distinct()
+                }
+                val adjustedTraitSnaps = parsed.traitSnapshots?.let { snaps ->
+                    val keptSkills = snaps.skills.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in skillIdRemap.keys }
+                    val keptHindrances = snaps.hindrances.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in hindranceIdRemap.keys }
+                    val keptEdges = snaps.edges.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in edgeIdRemap.keys }
+                    val keptIds = HashSet<String>(keptSkills.size + keptHindrances.size + keptEdges.size).apply {
+                        keptSkills.forEach { add(it.item.id) }
+                        keptHindrances.forEach { add(it.item.id) }
+                        keptEdges.forEach { add(it.item.id) }
+                    }
+                    val nextUseEmbedded = ((snaps.useEmbeddedIds - clearTraitSnapshotIds - skillIdRemap.keys - hindranceIdRemap.keys - edgeIdRemap.keys) + useEmbeddedTraitIds)
+                        .filterTo(LinkedHashSet()) { it in keptIds }
+                    if (keptSkills.isEmpty() && keptHindrances.isEmpty() && keptEdges.isEmpty()) null
+                    else snaps.copy(
+                        skills = keptSkills,
+                        hindrances = keptHindrances,
+                        edges = keptEdges,
+                        useEmbeddedIds = nextUseEmbedded
+                    ).withComputedHash()
+                }
                 val imported = sanitizeForSave(
                     parsed.copy(
                         id = newId,
+                        ancestryId = resolvedAncestryId,
+                        ancestrySnapshot = resolvedSnapshot,
+                        useEmbeddedAncestrySnapshot = resolvedUseEmbedded,
+                        skills = remappedSkills,
+                        hindrances = remappedHindrances,
+                        edgeIds = remappedEdges,
+                        traitSnapshots = adjustedTraitSnaps,
                         folderId = resolvedFolderId,
                         portraitCroppedPath = croppedPath,
                         portraitFullPath = fullPath,
@@ -509,13 +572,15 @@ class CharacterRepository(
                 )
                 writeAtomic(
                     fileForId(newId),
-                    CharacterJsonSerializer.toJson(imported, includePortraitBase64 = false)
+                    CharacterJsonSerializer.toJson(imported, includePortraitBase64 = false, prettyPrint = false)
                 )
                 refreshLocked()
                 CharacterImportResult(
                     character = imported,
                     warnings = importResult.warnings,
-                    schemaVersion = importResult.schemaVersion
+                    schemaVersion = importResult.schemaVersion,
+                    ancestryResolution = importResult.ancestryResolution,
+                    importResolution = importResult.importResolution
                 )
             }
         }
@@ -621,11 +686,28 @@ class CharacterRepository(
 
     private fun sanitizeForSave(character: SwadeCharacter): SwadeCharacter {
         val defaultName = LocalizationCatalog.tr("model_char_default_new_hero", "New Hero", "Новый герой")
+        val resolvedSnapshot = when {
+            character.useEmbeddedAncestrySnapshot && character.ancestrySnapshot != null ->
+                character.ancestrySnapshot
+            !com.savagebuilder.app.model.AncestrySnapshotHelper.isCoreAncestryId(character.ancestryId) ->
+                com.savagebuilder.app.model.AncestrySnapshotHelper.buildFromCatalog(character.ancestryId)
+                    ?: character.ancestrySnapshot
+            else -> null
+        }
+        val resolvedTraitSnapshots = com.savagebuilder.app.model.TraitSnapshotsHelper.buildForCharacter(
+            character.copy(
+                ancestrySnapshot = resolvedSnapshot,
+                useEmbeddedAncestrySnapshot = character.useEmbeddedAncestrySnapshot && resolvedSnapshot != null
+            )
+        )
         return character.copy(
             name = character.name.trim().ifEmpty { defaultName }.take(60),
             concept = character.concept.trim().take(80),
             background = character.background.trim().take(1000),
             halfElfHeritage = character.halfElfHeritage.takeIf { it == "human" || it == "elven" } ?: "human",
+            ancestrySnapshot = resolvedSnapshot,
+            useEmbeddedAncestrySnapshot = character.useEmbeddedAncestrySnapshot && resolvedSnapshot != null,
+            traitSnapshots = resolvedTraitSnapshots,
             wounds = character.wounds.coerceIn(0L, 5L),
             fatigue = character.fatigue.coerceIn(0L, 3L),
             bennies = character.bennies.coerceIn(0L, 10L),
@@ -635,18 +717,8 @@ class CharacterRepository(
         )
     }
 
-    private fun writeAtomic(target: File, content: String) {
-        val parent = target.parentFile
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs()
-        }
-        val tmp = File(parent, "${target.name}.tmp")
-        tmp.writeText(content, Charsets.UTF_8)
-        if (!tmp.renameTo(target)) {
-            target.writeText(content, Charsets.UTF_8)
-            tmp.delete()
-        }
-    }
+    private fun writeAtomic(target: File, content: String) =
+        AtomicFileWriter.writeText(target, content)
 
     private fun loadAllFoldersSorted(): List<CharacterFolder> {
         if (!foldersFile.exists()) return emptyList()

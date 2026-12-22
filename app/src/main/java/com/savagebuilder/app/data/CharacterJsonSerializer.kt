@@ -19,10 +19,15 @@ import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.ItemCustomOverrides
 import com.savagebuilder.app.model.RollHistoryEntry
 import com.savagebuilder.app.model.RollKind
+import com.savagebuilder.app.model.AncestryImportResolution
+import com.savagebuilder.app.model.AncestrySnapshotHelper
+import com.savagebuilder.app.model.CharacterImportResolution
+import com.savagebuilder.app.model.SnapshotJsonGuard
 import com.savagebuilder.app.model.SwadeAttribute
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeRank
+import com.savagebuilder.app.model.TraitSnapshotsHelper
 import com.savagebuilder.app.model.WeaponAttackSkillOverride
 import org.json.JSONArray
 import org.json.JSONObject
@@ -30,7 +35,9 @@ import org.json.JSONObject
 data class CharacterImportResult(
     val character: SwadeCharacter,
     val warnings: List<String> = emptyList(),
-    val schemaVersion: Int = CharacterJsonSerializer.SCHEMA_VERSION
+    val schemaVersion: Int = CharacterJsonSerializer.SCHEMA_VERSION,
+    val ancestryResolution: AncestryImportResolution = AncestryImportResolution.Matched,
+    val importResolution: CharacterImportResolution = CharacterImportResolution()
 )
 
 object CharacterJsonSerializer {
@@ -44,7 +51,8 @@ object CharacterJsonSerializer {
     fun toJson(
         character: SwadeCharacter,
         includePortraitBase64: Boolean = true,
-        lang: AppLanguage = AppLanguageHolder.current
+        lang: AppLanguage = AppLanguageHolder.current,
+        prettyPrint: Boolean = includePortraitBase64
     ): String {
         val defaultHeroName = LocalizationCatalog.tr("model_char_default_new_hero", "New Hero", "Новый герой", lang)
         val root = JSONObject().apply {
@@ -56,6 +64,26 @@ object CharacterJsonSerializer {
             put("background", character.background.trim().take(1000))
             put("ancestryId", character.ancestryId)
             put("halfElfHeritage", character.halfElfHeritage.takeIf { it == "human" || it == "elven" } ?: "human")
+            val effectiveSnapshot = when {
+                character.useEmbeddedAncestrySnapshot && character.ancestrySnapshot != null ->
+                    character.ancestrySnapshot
+                !AncestrySnapshotHelper.isCoreAncestryId(character.ancestryId) ->
+                    AncestrySnapshotHelper.buildFromCatalog(character.ancestryId)
+                        ?: character.ancestrySnapshot
+                else -> character.ancestrySnapshot?.takeIf {
+                    !AncestrySnapshotHelper.isCoreAncestryId(it.ancestry.id)
+                }
+            }
+            if (effectiveSnapshot != null) {
+                put("ancestrySnapshot", AncestrySnapshotHelper.toJsonObject(effectiveSnapshot))
+            }
+            if (character.useEmbeddedAncestrySnapshot && effectiveSnapshot != null) {
+                put("useEmbeddedAncestrySnapshot", true)
+            }
+            val effectiveTraitSnapshots = TraitSnapshotsHelper.buildForCharacter(character)
+            if (effectiveTraitSnapshots != null && !effectiveTraitSnapshots.isEmpty) {
+                put("traitSnapshots", TraitSnapshotsHelper.toJsonObject(effectiveTraitSnapshots))
+            }
             put("rank", SwadeRank.fromId(character.rank).id)
             put("advances", character.advances.coerceIn(0L, 50L))
             put(
@@ -184,7 +212,7 @@ object CharacterJsonSerializer {
                 character.folderId?.takeIf { it.isNotBlank() }?.let { put("folderId", it) }
             }
         }
-        return root.toString(2)
+        return if (prettyPrint) root.toString(2) else root.toString()
     }
 
     fun fromJson(
@@ -205,6 +233,15 @@ object CharacterJsonSerializer {
         return try {
             val trimmed = rawJson.trim()
             if (trimmed.isEmpty() || !trimmed.startsWith("{")) {
+                val msg = LocalizationCatalog.tr(
+                    key = "model_json_err_not_object",
+                    defaultEn = "File does not contain a valid character JSON object",
+                    legacyRu = "Файл не содержит корректный JSON-объект персонажа",
+                    lang = lang
+                )
+                return Result.failure(IllegalArgumentException(msg))
+            }
+            if (!SnapshotJsonGuard.checkRawJsonLimits(trimmed)) {
                 val msg = LocalizationCatalog.tr(
                     key = "model_json_err_not_object",
                     defaultEn = "File does not contain a valid character JSON object",
@@ -259,6 +296,29 @@ object CharacterJsonSerializer {
             val strength = sanitizeDie(attrObj?.optLong("strength", -1L)?.takeIf { it > 0 } ?: root.optLong("strengthDie", 4L))
             val vigor = sanitizeDie(attrObj?.optLong("vigor", -1L)?.takeIf { it > 0 } ?: root.optLong("vigorDie", 4L))
 
+            val allWarnings = schemaCheck.warnings.toMutableList()
+            val rawTraitSnapshotsObj = root.optJSONObject("traitSnapshots")
+            val parsedTraitSnapshots = if (rawTraitSnapshotsObj != null) {
+                TraitSnapshotsHelper.fromJsonObjectSafe(
+                    obj = rawTraitSnapshotsObj,
+                    warnings = allWarnings,
+                    lang = lang
+                )
+            } else if (root.has("traitSnapshots") && !root.isNull("traitSnapshots")) {
+                allWarnings += LocalizationCatalog.tr(
+                    key = "model_trait_snap_invalid",
+                    defaultEn = "Embedded custom trait snapshots are malformed and were skipped.",
+                    legacyRu = "Встроенные снимки пользовательских черт/навыков/изъянов повреждены и были пропущены.",
+                    lang = lang
+                )
+                null
+            } else {
+                null
+            }
+            val snapshotSkillIds = parsedTraitSnapshots?.skills?.mapTo(HashSet()) { it.item.id }.orEmpty()
+            val snapshotHindranceIds = parsedTraitSnapshots?.hindrances?.mapTo(HashSet()) { it.item.id }.orEmpty()
+            val snapshotEdgeIds = parsedTraitSnapshots?.edges?.mapTo(HashSet()) { it.item.id }.orEmpty()
+
             val skillsMap = linkedMapOf<String, Long>()
             val skillsObj = root.optJSONObject("skills")
             if (skillsObj != null) {
@@ -267,7 +327,8 @@ object CharacterJsonSerializer {
                     val skillId = keys.next()
                     if (preserveUnresolvedCatalogIds ||
                         SwadeCatalog.skillById(skillId) != null ||
-                        SwadeCatalog.isKnownDisabledItemId(skillId)
+                        SwadeCatalog.isKnownDisabledItemId(skillId) ||
+                        skillId in snapshotSkillIds
                     ) {
                         skillsMap[skillId] = sanitizeDie(skillsObj.optLong(skillId, 4L))
                     }
@@ -280,7 +341,8 @@ object CharacterJsonSerializer {
                 .filter { entry ->
                     if (preserveUnresolvedCatalogIds ||
                         SwadeCatalog.hindranceById(entry) != null ||
-                        SwadeCatalog.isKnownDisabledItemId(entry)
+                        SwadeCatalog.isKnownDisabledItemId(entry) ||
+                        entry in snapshotHindranceIds
                     ) return@filter true
                     val parts = entry.split(":")
                     parts.size == 2 &&
@@ -291,7 +353,8 @@ object CharacterJsonSerializer {
                 .filter {
                     preserveUnresolvedCatalogIds ||
                         SwadeCatalog.edgeById(it) != null ||
-                        SwadeCatalog.isKnownDisabledItemId(it)
+                        SwadeCatalog.isKnownDisabledItemId(it) ||
+                        it in snapshotEdgeIds
                 }
                 .take(140)
             val gearIds = readStringList(root.optJSONArray("gearIds"))
@@ -330,17 +393,54 @@ object CharacterJsonSerializer {
             val ppUsed = rawPpUsed.coerceIn(-999L, 999L)
             val notes = (trackerObj?.safeOptString("notes", "")?.takeIf { it.isNotEmpty() } ?: root.safeOptString("notes", "")).take(1000)
 
-            val rawAncestry = root.safeOptString("ancestryId", "swade_core:race_human")
-            val validAncestry = if (
-                SwadeCatalog.ancestryByIdOrNull(rawAncestry) != null ||
-                (rawAncestry.isNotBlank() && (preserveUnresolvedCatalogIds || SwadeCatalog.isKnownDisabledItemId(rawAncestry)))
-            ) {
-                rawAncestry
-            } else {
-                "swade_core:race_human"
-            }
+            val rawAncestry = root.safeOptString("ancestryId", "swade_core:race_human").trim()
+            val validAncestry = rawAncestry.ifBlank { "swade_core:race_human" }
             val rawHeritage = root.safeOptString("halfElfHeritage", "human")
             val validHeritage = if (rawHeritage == "elven") "elven" else "human"
+
+            val rawSnapshotObj = root.optJSONObject("ancestrySnapshot")
+            val parsedSnapshot = if (rawSnapshotObj != null) {
+                AncestrySnapshotHelper.fromJsonObjectSafe(
+                    obj = rawSnapshotObj,
+                    fallbackAncestryId = validAncestry,
+                    warnings = allWarnings,
+                    lang = lang
+                )
+            } else if (root.has("ancestrySnapshot") && !root.isNull("ancestrySnapshot")) {
+                allWarnings += LocalizationCatalog.tr(
+                    key = "model_ancestry_snap_invalid",
+                    defaultEn = "Embedded ancestry snapshot could not be parsed and was skipped.",
+                    legacyRu = "Не удалось прочитать встроенный снимок расы; он был пропущен.",
+                    lang = lang
+                )
+                null
+            } else {
+                null
+            }
+            val rawUseEmbedded = root.optBoolean("useEmbeddedAncestrySnapshot", false) &&
+                parsedSnapshot != null
+            val ancestryResolution = AncestrySnapshotHelper.analyzeImport(
+                ancestryId = validAncestry,
+                snapshot = parsedSnapshot
+            )
+            val unifiedResolution = TraitSnapshotsHelper.analyzeImport(
+                ancestryId = validAncestry,
+                ancestrySnapshot = parsedSnapshot,
+                ancestryResolution = ancestryResolution,
+                traitSnapshots = parsedTraitSnapshots,
+                lang = lang
+            )
+            if (!preserveUnresolvedCatalogIds &&
+                ancestryResolution is AncestryImportResolution.MissingWithoutSnapshot
+            ) {
+                allWarnings += LocalizationCatalog.tr(
+                    key = "model_json_warn_missing_ancestry",
+                    defaultEn = "Ancestry \"%1\$s\" is not installed on this device. Its ID was preserved without resetting to Human.",
+                    legacyRu = "Раса «%1\$s» не установлена на устройстве. Её ID сохранён без сброса до Человека.",
+                    lang = lang,
+                    validAncestry.substringAfter(':')
+                )
+            }
 
             val advanceHistory = readAdvanceHistory(root.optJSONArray("advanceHistory"))
             val rollHistory = readRollHistory(root.optJSONArray("rollHistory"))
@@ -398,6 +498,9 @@ object CharacterJsonSerializer {
                         background = root.safeOptString("background", "").trim().take(1000),
                         ancestryId = validAncestry,
                         halfElfHeritage = validHeritage,
+                        ancestrySnapshot = parsedSnapshot,
+                        useEmbeddedAncestrySnapshot = rawUseEmbedded,
+                        traitSnapshots = parsedTraitSnapshots,
                         rank = validRank,
                         advances = advances,
                         agilityDie = agility,
@@ -436,8 +539,10 @@ object CharacterJsonSerializer {
                         updatedAt = updatedAt,
                         folderId = folderId
                     ),
-                    warnings = schemaCheck.warnings,
-                    schemaVersion = schemaCheck.originalVersion
+                    warnings = allWarnings,
+                    schemaVersion = schemaCheck.originalVersion,
+                    ancestryResolution = ancestryResolution,
+                    importResolution = unifiedResolution
                 )
             )
         } catch (e: Exception) {

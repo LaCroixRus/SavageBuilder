@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.R
+import androidx.compose.material.icons.filled.Extension
+import com.savagebuilder.app.model.MissingEmbeddedBundle
 import com.savagebuilder.app.model.ModuleBadgeInfo
 import com.savagebuilder.app.model.SwadeAncestry
 import com.savagebuilder.app.model.SwadeCalculator
@@ -46,7 +48,10 @@ data class TraitDetailInfo(
     val badge: String,
     val meta: String? = null,
     val description: String,
-    val sourceBadge: ModuleBadgeInfo? = null
+    val sourceBadge: ModuleBadgeInfo? = null,
+    val itemId: String? = null,
+    val isEmbedded: Boolean = false,
+    val saveBundle: MissingEmbeddedBundle? = null
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -60,23 +65,25 @@ fun TraitsInteractiveCard(
 ) {
     val lang = LocalAppLanguage.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
+    val snapHash = character.traitSnapshots?.contentHash
+    val useEmbeddedIds = character.traitSnapshots?.useEmbeddedIds
     val effectiveHindranceIds = remember(character.ancestryId, character.hindrances, catalogState.revision) {
         SwadeCalculator.effectiveHindranceIds(character)
     }
-    val hindrances = remember(effectiveHindranceIds, catalogState.revision) {
-        effectiveHindranceIds.mapNotNull { SwadeCatalog.hindranceById(it) }
+    val hindrances = remember(effectiveHindranceIds, snapHash, useEmbeddedIds, catalogState.revision) {
+        effectiveHindranceIds.mapNotNull { SwadeCatalog.resolveHindrance(character, it) }
     }
-    val missingHindranceIds = remember(effectiveHindranceIds, catalogState.revision) {
-        effectiveHindranceIds.filter { SwadeCatalog.hindranceById(it) == null }
+    val missingHindranceIds = remember(effectiveHindranceIds, snapHash, useEmbeddedIds, catalogState.revision) {
+        effectiveHindranceIds.filter { SwadeCatalog.resolveHindrance(character, it) == null }
     }
     val effectiveEdgeIds = remember(character.ancestryId, character.edgeIds, catalogState.revision) {
         SwadeCalculator.effectiveEdgeIds(character)
     }
-    val edges = remember(effectiveEdgeIds, catalogState.revision) {
-        effectiveEdgeIds.mapNotNull { SwadeCatalog.edgeById(it) }
+    val edges = remember(effectiveEdgeIds, snapHash, useEmbeddedIds, catalogState.revision) {
+        effectiveEdgeIds.mapNotNull { SwadeCatalog.resolveEdge(character, it) }
     }
-    val missingEdgeIds = remember(effectiveEdgeIds, catalogState.revision) {
-        effectiveEdgeIds.filter { SwadeCatalog.edgeById(it) == null }
+    val missingEdgeIds = remember(effectiveEdgeIds, snapHash, useEmbeddedIds, catalogState.revision) {
+        effectiveEdgeIds.filter { SwadeCatalog.resolveEdge(character, it) == null }
     }
 
     ArtDecoFramedCard(
@@ -122,7 +129,7 @@ fun TraitsInteractiveCard(
                             ability.abilityId == "swade_core:ability_grant_hindrance" &&
                             ability.targetId != null
                         ) {
-                            SwadeCatalog.hindranceById(ability.targetId)?.name(lang)
+                            SwadeCatalog.resolveHindrance(character, ability.targetId)?.name(lang)
                                 ?: ability.name(ancestry.id, idx, lang)
                         } else {
                             ability.name(ancestry.id, idx, lang)
@@ -163,10 +170,17 @@ fun TraitsInteractiveCard(
                     hindrances.forEach { h ->
                         val hindBadge = stringResource(R.string.traits_hindrance_badge, h.level.title(lang))
                         val hindPts = stringResource(R.string.traits_hindrance_pts, h.level.points)
-                        val sourceBadge = catalogState.itemBadges[h.id]
+                        val isEmbedded = SwadeCatalog.isUsingEmbeddedHindrance(character, h.id)
+                        val sourceBadge = if (isEmbedded) null else SwadeCatalog.badgeForCharacterItem(character, h.id)
+                        val saveBundle = if (isEmbedded) {
+                            character.traitSnapshots?.hindranceEntry(h.id)?.let {
+                                MissingEmbeddedBundle(hindrances = listOf(it))
+                            }
+                        } else null
                         TraitChipButton(
                             label = "${h.name(lang)} (${h.level.title(lang)})",
                             sourceBadge = sourceBadge,
+                            isEmbedded = isEmbedded,
                             onClick = {
                                 onSelectTrait(
                                     TraitDetailInfo(
@@ -174,7 +188,10 @@ fun TraitsInteractiveCard(
                                         badge = hindBadge,
                                         meta = hindPts,
                                         description = h.description(lang),
-                                        sourceBadge = sourceBadge
+                                        sourceBadge = SwadeCatalog.badgeForCharacterItem(character, h.id),
+                                        itemId = h.id,
+                                        isEmbedded = isEmbedded,
+                                        saveBundle = saveBundle
                                     )
                                 )
                             },
@@ -207,10 +224,17 @@ fun TraitsInteractiveCard(
                         val edgeReqs = if (e.reqSummary(lang).isNotBlank()) {
                             stringResource(R.string.traits_edge_reqs, e.reqSummary(lang))
                         } else null
-                        val sourceBadge = catalogState.itemBadges[e.id]
+                        val isEmbedded = SwadeCatalog.isUsingEmbeddedEdge(character, e.id)
+                        val sourceBadge = if (isEmbedded) null else SwadeCatalog.badgeForCharacterItem(character, e.id)
+                        val saveBundle = if (isEmbedded) {
+                            character.traitSnapshots?.edgeEntry(e.id)?.let {
+                                MissingEmbeddedBundle(edges = listOf(it))
+                            }
+                        } else null
                         TraitChipButton(
                             label = e.name(lang),
                             sourceBadge = sourceBadge,
+                            isEmbedded = isEmbedded,
                             onClick = {
                                 onSelectTrait(
                                     TraitDetailInfo(
@@ -218,7 +242,10 @@ fun TraitsInteractiveCard(
                                         badge = edgeBadge,
                                         meta = edgeReqs,
                                         description = e.description(lang),
-                                        sourceBadge = sourceBadge
+                                        sourceBadge = SwadeCatalog.badgeForCharacterItem(character, e.id),
+                                        itemId = e.id,
+                                        isEmbedded = isEmbedded,
+                                        saveBundle = saveBundle
                                     )
                                 )
                             },
@@ -249,13 +276,18 @@ fun TraitsInteractiveCard(
 private fun TraitChipButton(
     label: String,
     sourceBadge: ModuleBadgeInfo? = null,
+    isEmbedded: Boolean = false,
     onClick: () -> Unit,
     tag: String
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = CutCornerShape(6.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        border = BorderStroke(
+            1.dp,
+            if (isEmbedded) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+        ),
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .clip(CutCornerShape(6.dp))
@@ -272,7 +304,9 @@ private fun TraitChipButton(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (sourceBadge != null) {
+            if (isEmbedded) {
+                EmbeddedTraitBadge()
+            } else if (sourceBadge != null) {
                 ModuleSourceBadge(badge = sourceBadge)
             }
             Icon(
@@ -311,9 +345,11 @@ private fun DisabledTraitChip(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TraitDetailDialog(
     trait: TraitDetailInfo,
+    onSaveAsModule: ((MissingEmbeddedBundle) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -325,16 +361,23 @@ fun TraitDetailDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = trait.title,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
-                    if (trait.sourceBadge != null) {
-                        ModuleSourceBadge(badge = trait.sourceBadge)
+                    if (trait.isEmbedded) {
+                        EmbeddedTraitBadge(
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                    } else if (trait.sourceBadge != null) {
+                        ModuleSourceBadge(
+                            badge = trait.sourceBadge,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
                     }
                 }
             }
@@ -344,6 +387,23 @@ fun TraitDetailDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
+                if (trait.isEmbedded) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        shape = CutCornerShape(6.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("trait_embedded_readonly_banner")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.trait_embedded_readonly_banner),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
                 if (!trait.meta.isNullOrBlank()) {
                     Text(
                         text = trait.meta,
@@ -357,6 +417,24 @@ fun TraitDetailDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                if (trait.isEmbedded && trait.saveBundle != null && onSaveAsModule != null) {
+                    Button(
+                        onClick = { onSaveAsModule(trait.saveBundle) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .testTag("trait_save_as_module_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Extension,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .padding(end = 4.dp)
+                        )
+                        Text(stringResource(R.string.ancestry_save_as_module_button))
+                    }
+                }
             }
         },
         confirmButton = {

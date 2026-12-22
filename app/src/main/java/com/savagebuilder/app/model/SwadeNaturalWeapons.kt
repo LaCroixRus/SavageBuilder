@@ -90,7 +90,7 @@ object SwadeNaturalWeapons {
     )
 
     fun forCharacter(character: SwadeCharacter): List<NaturalWeaponDef> {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val filtered = ancestry.abilities
             .withIndex()
             .filter { (_, ab) ->

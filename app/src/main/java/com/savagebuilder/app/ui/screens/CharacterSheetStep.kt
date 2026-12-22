@@ -50,6 +50,7 @@ import com.savagebuilder.app.ui.components.ArtDecoSectionHeader
 import com.savagebuilder.app.ui.components.DerivedStatTile
 import com.savagebuilder.app.ui.components.DieBadge
 import com.savagebuilder.app.ui.components.DisabledModuleBadge
+import com.savagebuilder.app.ui.components.EmbeddedAncestryBadge
 import com.savagebuilder.app.ui.components.ModuleSourceBadge
 import com.savagebuilder.app.ui.components.SheetSummaryRow
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
@@ -68,14 +69,21 @@ fun CharacterSheetStep(
     val langCode = LocalAppLanguageCode.current
     val locRev = LocalLocalizationRevision.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
-    val ancestry = remember(character.ancestryId, catalogState.revision) {
-        SwadeCatalog.ancestryByIdOrNull(character.ancestryId)
+    val ancestry = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.effectiveAncestryOrNull(character)
+    }
+    val isAncestryEmbedded = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.isUsingEmbeddedAncestry(character)
     }
     val ancestryLabel = ancestry?.name(lang) ?: stringResource(
         R.string.module_ancestry_missing_title,
         character.ancestryId.substringAfter(':')
     )
-    val ancestryBadge = catalogState.itemBadges[character.ancestryId]
+    val ancestryBadge = if (isAncestryEmbedded) {
+        character.ancestrySnapshot?.toModuleBadgeInfo()
+    } else {
+        catalogState.itemBadges[character.ancestryId]
+    }
     val rank = remember(character.rank) { SwadeRank.fromId(character.rank) }
     val derived = remember(character, catalogState.revision) { SwadeCalculator.calculateDerivedStats(character) }
     val budget = remember(character, catalogState.revision) { SwadeCalculator.calculateBudget(character) }
@@ -138,6 +146,9 @@ fun CharacterSheetStep(
                                     modifier = Modifier.align(Alignment.CenterVertically)
                                 )
                                 when {
+                                    isAncestryEmbedded -> EmbeddedAncestryBadge(
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    )
                                     ancestryBadge != null -> ModuleSourceBadge(
                                         badge = ancestryBadge,
                                         modifier = Modifier.align(Alignment.CenterVertically)
@@ -317,9 +328,21 @@ fun CharacterSheetStep(
                         value = ancestry?.abilities?.mapIndexed { idx, ab -> ab.name(ancestry.id, idx, lang) }?.joinToString("; ").orEmpty()
                     )
                     val noneText = stringResource(R.string.common_none)
-                    val allHindrancesText = remember(character.ancestryId, character.hindrances, noneText, lang, langCode, locRev, catalogState.revision) {
+                    val snapHash = character.traitSnapshots?.contentHash
+                    val useEmbeddedIds = character.traitSnapshots?.useEmbeddedIds
+                    val allHindrancesText = remember(
+                        character.ancestryId,
+                        character.hindrances,
+                        snapHash,
+                        useEmbeddedIds,
+                        noneText,
+                        lang,
+                        langCode,
+                        locRev,
+                        catalogState.revision
+                    ) {
                         SwadeCalculator.effectiveHindranceIds(character)
-                            .mapNotNull { SwadeCatalog.hindranceById(it) }
+                            .mapNotNull { SwadeCatalog.resolveHindrance(character, it) }
                             .joinToString(", ") { "${it.name(lang)} (${it.level.title(lang)})" }
                             .ifBlank { noneText }
                     }
@@ -327,9 +350,19 @@ fun CharacterSheetStep(
                         label = stringResource(R.string.builder_budget_hindrances),
                         value = allHindrancesText
                     )
-                    val allEdgesText = remember(character.ancestryId, character.edgeIds, noneText, lang, langCode, locRev, catalogState.revision) {
+                    val allEdgesText = remember(
+                        character.ancestryId,
+                        character.edgeIds,
+                        snapHash,
+                        useEmbeddedIds,
+                        noneText,
+                        lang,
+                        langCode,
+                        locRev,
+                        catalogState.revision
+                    ) {
                         SwadeCalculator.effectiveEdgeIds(character)
-                            .mapNotNull { SwadeCatalog.edgeById(it)?.name(lang) }
+                            .mapNotNull { SwadeCatalog.resolveEdge(character, it)?.name(lang) }
                             .joinToString(", ")
                             .ifBlank { noneText }
                     }

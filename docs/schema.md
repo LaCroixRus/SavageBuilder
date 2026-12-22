@@ -37,6 +37,9 @@
 | `background` | `String` | нет | До 1000 символов. |
 | `ancestryId` | `String` | нет | ID расы (например, `swade_core:race_human`). |
 | `halfElfHeritage` | `String` | нет | `"human"` \| `"elven"`. |
+| `ancestrySnapshot` | `Object` | нет | Встроенный снимок пользовательской расы (`ancestry`, `customAbilities[]`, метаданные источника, `contentHash`). Только чтение при отсутствии расы на устройстве; системные `swade_core:*` ID отклоняются. |
+| `useEmbeddedAncestrySnapshot` | `Boolean` | нет | Признак того, что для расчётов и отображения используется встроенный снимок расы вместо локальной версии с тем же ID. |
+| `traitSnapshots` | `Object` | нет | Встроенные снимки активных пользовательских `skills[]`, `hindrances[]`, `edges[]` (каждая запись: `{ def, sourceModuleId?, sourceModuleName?, sourceBadgeText?, sourceBadgeColorHex?, contentHash }`) и `useEmbeddedIds[]`. |
 | `rank` | `String` | нет | `novice`, `seasoned`, `veteran`, `heroic`, `legendary`. |
 | `advances` | `Int` | нет | `0..50`. |
 | `attributes` | `Object` | нет | `agility`, `smarts`, `spirit`, `strength`, `vigor` (`4, 6, 8, 10, 12, 13, 14`). |
@@ -57,6 +60,8 @@
 | `folderId` | `String` | нет | Только в локальном сохранении (сбрасывается при экспорте). |
 | `advanceHistory` | `Object[]` | нет | История продвижений персонажа. |
 | `rollHistory` | `Object[]` | нет | История последних бросков (ограничивается лимитом приложения). |
+
+Перед разбором JSON персонажа выполняется потоковый предпроход `SnapshotJsonGuard` (лимиты размера в байтах UTF-8, глубины вложенности и числа узлов). Повреждённые, перевложенные или превышающие лимиты снимки пропускаются с предупреждением; явный JSON `null` в строковых метаданных не преобразуется в `"null"`.
 
 ### Минимальный пример персонажа
 

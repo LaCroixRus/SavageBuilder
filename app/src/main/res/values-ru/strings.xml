@@ -988,4 +988,51 @@
 
     <!-- Acknowledgements -->
     <string name="about_acknowledgements_button">Благодарности</string>
+
+    <!-- Embedded Ancestry Snapshot -->
+    <string name="ancestry_embedded_badge">Встроенная</string>
+    <string name="ancestry_embedded_readonly_banner">Снимок только для чтения из файла персонажа. Сохраните расу как отдельный пользовательский модуль, чтобы редактировать её или использовать для других героев.</string>
+    <string name="ancestry_save_as_module_button">Сохранить как модуль</string>
+    <string name="ancestry_save_module_dialog_title">Сохранить расу как модуль</string>
+    <string name="ancestry_save_module_name_label">Название модуля</string>
+    <string name="ancestry_save_module_badge_label">Короткий тег (до 6 символов)</string>
+    <string name="ancestry_save_module_success">Раса «%1$s» сохранена как пользовательский модуль</string>
+    <string name="module_save_success">Модуль «%1$s» сохранён</string>
+    <string name="module_imported_suffix">Импорт</string>
+    <string name="trait_default_module_name">Пользовательский модуль</string>
+    <string name="ancestry_save_module_error">Не удалось сохранить пользовательский модуль</string>
+    <string name="ancestry_conflict_title">Конфликт расы</string>
+    <string name="ancestry_conflict_subtitle">На устройстве уже есть раса с ID «%1$s», но её состав отличается от версии в файле персонажа.</string>
+    <string name="ancestry_conflict_local_label">На устройстве</string>
+    <string name="ancestry_conflict_imported_label">В файле</string>
+    <string name="ancestry_conflict_keep_local">Оставить локальную версию</string>
+    <string name="ancestry_conflict_use_snapshot">Использовать снимок (только чтение)</string>
+    <string name="ancestry_conflict_save_new_module">Сохранить как новый модуль</string>
+    <string name="ancestry_conflict_diff_toggle">Различия (%1$d)</string>
+    <string name="ancestry_missing_snapshot_banner">Раса «%1$s» не установлена на устройстве, и в файле нет встроенного снимка.</string>
+    <string name="ancestry_embedded_imported_hint">Встроенная раса «%1$s» сохранена (только чтение). Откройте карточку расы, чтобы сохранить её как модуль.</string>
+
+    <!-- Embedded Custom Traits (Skills, Hindrances, Edges) -->
+    <string name="trait_embedded_badge">Встроено</string>
+    <string name="trait_embedded_readonly_banner">Снимок только для чтения из файла персонажа. Сохраните элемент как модуль, чтобы редактировать его или использовать для других героев.</string>
+    <string name="trait_embedded_bundle_banner_title">Встроенный контент (%1$d)</string>
+    <string name="trait_embedded_bundle_banner_desc">Персонаж использует пользовательские элементы, которых нет на устройстве. Они работают в режиме «только чтение». Сохраните их все одним модулем или откройте любую карточку для отдельного сохранения.</string>
+    <string name="trait_save_all_as_module_button">Сохранить всё как модуль</string>
+    <string name="trait_save_bundle_dialog_title">Сохранить контент как модуль</string>
+    <string name="trait_save_bundle_summary_ancestry">Раса: %1$s</string>
+    <string name="trait_save_bundle_summary_skills">Навыки: %1$d</string>
+    <string name="trait_save_bundle_summary_hindrances">Изъяны: %1$d</string>
+    <string name="trait_save_bundle_summary_edges">Черты: %1$d</string>
+    <string name="trait_embedded_imported_count_hint">Сохранено встроенных пользовательских элементов: %1$d (только чтение). Откройте лист персонажа, чтобы сохранить их как модуль.</string>
+    <string name="trait_conflict_unified_title">Конфликты данных (%1$d)</string>
+    <string name="trait_conflict_unified_subtitle">Эти элементы уже есть на устройстве с другими параметрами. Выберите решение для каждого элемента.</string>
+    <string name="trait_conflict_apply_all_label">Для всех:</string>
+    <string name="trait_conflict_apply_all_local">Локально</string>
+    <string name="trait_conflict_apply_all_snapshot">Из файла</string>
+    <string name="trait_conflict_apply_all_new">Новый модуль</string>
+    <string name="trait_conflict_confirm_import">Импортировать</string>
+    <string name="trait_category_ancestry">Раса</string>
+    <string name="trait_category_skill">Навык</string>
+    <string name="trait_category_hindrance">Изъян</string>
+    <string name="trait_category_edge">Черта</string>
 </resources>

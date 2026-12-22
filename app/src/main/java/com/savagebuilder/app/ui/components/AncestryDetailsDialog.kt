@@ -17,13 +17,16 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -33,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.R
+import com.savagebuilder.app.model.AncestrySnapshot
 import com.savagebuilder.app.model.SwadeAncestry
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
@@ -44,6 +48,9 @@ fun AncestryDetailsDialog(
     ancestry: SwadeAncestry?,
     ancestryId: String,
     halfElfHeritage: String = "human",
+    isEmbedded: Boolean = false,
+    snapshot: AncestrySnapshot? = null,
+    onSaveAsModule: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -52,7 +59,11 @@ fun AncestryDetailsDialog(
         R.string.module_ancestry_missing_title,
         ancestryId.substringAfter(':')
     )
-    val sourceBadge = catalogState.itemBadges[ancestryId]
+    val sourceBadge = if (isEmbedded) {
+        snapshot?.toModuleBadgeInfo()
+    } else {
+        catalogState.itemBadges[ancestryId]
+    }
 
     val modifierLabels = if (ancestry != null) {
         buildList {
@@ -122,11 +133,14 @@ fun AncestryDetailsDialog(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                if (sourceBadge != null || ancestry == null) {
+                if (sourceBadge != null || ancestry == null || isEmbedded) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (isEmbedded) {
+                            EmbeddedAncestryBadge()
+                        }
                         if (sourceBadge != null) {
                             ModuleSourceBadge(badge = sourceBadge)
-                        } else {
+                        } else if (ancestry == null) {
                             DisabledModuleBadge()
                         }
                     }
@@ -165,6 +179,42 @@ fun AncestryDetailsDialog(
                         }
                     }
                 } else {
+                    if (isEmbedded) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            shape = CutCornerShape(8.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(12.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.ancestry_embedded_readonly_banner),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                if (onSaveAsModule != null) {
+                                    Button(
+                                        onClick = onSaveAsModule,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("ancestry_save_as_module_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Extension,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(stringResource(R.string.ancestry_save_as_module_button))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (ancestry.hasHeritageChoice) {
                         val heritageLabel = if (halfElfHeritage == "elven") {
                             stringResource(R.string.traits_racial_elven)
@@ -280,6 +330,24 @@ fun AncestryDetailsDialog(
                                                 text = abilityDesc,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                        val damageText = ability.naturalWeaponDamage(ancestry.id, idx, lang)
+                                        if (!damageText.isNullOrBlank()) {
+                                            Text(
+                                                text = damageText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+                                        if (ability.customEffects.isNotEmpty()) {
+                                            Text(
+                                                text = ability.customEffects.joinToString(" • ") {
+                                                    val sign = if (it.operator == "add" && it.value >= 0) "+" else ""
+                                                    "${it.key}: $sign${it.value.let { v -> if (v % 1.0 == 0.0) v.toInt().toString() else v.toString() }}"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }

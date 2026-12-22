@@ -34,8 +34,11 @@ data class ArcaneTraditionInfo(
         return if (lang == AppLanguage.EN && edgeNameEn.isNotBlank()) edgeNameEn else edgeNameRu
     }
 
-    fun skillName(lang: AppLanguage = AppLanguageHolder.current): String {
-        SwadeCatalog.skillById(skillId)?.name(lang)?.takeIf { it.isNotBlank() }?.let { return it }
+    fun skillName(
+        lang: AppLanguage = AppLanguageHolder.current,
+        skillLookup: (String) -> SwadeSkillDef? = { SwadeCatalog.skillById(it) }
+    ): String {
+        skillLookup(skillId)?.name(lang)?.takeIf { it.isNotBlank() }?.let { return it }
         if (skillId.startsWith("swade_core:")) {
             return LocalizationCatalog.tr(
                 key = "model_arcane_trad_skill_${skillId.substringAfterLast(':')}",
@@ -165,17 +168,63 @@ object SwadeMagicRules {
     fun traditionForSkill(skillId: String): ArcaneTraditionInfo? =
         index().bySkill[skillId]?.firstOrNull()
 
-    fun isArcaneSkillUnlocked(character: SwadeCharacter, skillId: String): Boolean {
+    private fun embeddedTraditionsByEdge(character: SwadeCharacter): Map<String, ArcaneTraditionInfo> {
+        if (character.traitSnapshots == null) return emptyMap()
+        val out = linkedMapOf<String, ArcaneTraditionInfo>()
+        for (edgeId in SwadeCalculator.effectiveEdgeIds(character)) {
+            val edge = SwadeCatalog.resolveEdge(character, edgeId) ?: continue
+            val trad = edge.arcaneTradition ?: continue
+            val skill = SwadeCatalog.resolveSkill(character, trad.skillId)
+            val resolvedSkillRu = skill?.nameRu?.ifBlank { trad.nameRu } ?: trad.nameRu.ifBlank { trad.skillId }
+            val resolvedSkillEn = skill?.nameEn?.ifBlank { trad.nameEn } ?: trad.nameEn.ifBlank { resolvedSkillRu }
+            out[edge.id] = ArcaneTraditionInfo(
+                edgeId = edge.id,
+                edgeNameRu = edge.nameRu,
+                skillId = trad.skillId,
+                skillNameRu = resolvedSkillRu,
+                startingPowers = trad.startingPowers.coerceAtLeast(0),
+                startingPp = trad.startingPp.coerceAtLeast(0),
+                edgeNameEn = edge.nameEn,
+                skillNameEn = resolvedSkillEn
+            )
+        }
+        return out
+    }
+
+    fun traditionForEdge(character: SwadeCharacter, edgeId: String): ArcaneTraditionInfo? =
+        embeddedTraditionsByEdge(character)[edgeId] ?: traditionForEdge(edgeId)
+
+    fun embeddedArcaneSkillIds(character: SwadeCharacter): Set<String> =
+        embeddedTraditionsByEdge(character).values.mapTo(HashSet()) { it.skillId }
+
+    fun traditionForSkill(character: SwadeCharacter, skillId: String): ArcaneTraditionInfo? {
+        embeddedTraditionsByEdge(character).values.firstOrNull { it.skillId == skillId }?.let { return it }
+        return traditionForSkill(skillId)
+    }
+
+    fun isArcaneSkillUnlocked(
+        character: SwadeCharacter,
+        skillId: String,
+        precomputedEmbeddedSkillIds: Set<String>? = null,
+        precomputedEffectiveEdges: Set<String>? = null
+    ): Boolean {
         val matching = index().bySkill[skillId].orEmpty()
-        if (matching.isEmpty()) return true
-        val effective = SwadeCalculator.effectiveEdgeIds(character)
+        val embeddedMatch = if (precomputedEmbeddedSkillIds != null) {
+            skillId in precomputedEmbeddedSkillIds
+        } else {
+            embeddedTraditionsByEdge(character).values.any { it.skillId == skillId }
+        }
+        if (matching.isEmpty() && !embeddedMatch) return true
+        if (embeddedMatch) return true
+        val effective = precomputedEffectiveEdges ?: SwadeCalculator.effectiveEdgeIds(character)
         return matching.any { it.edgeId in effective }
     }
 
     fun arcaneTraditions(character: SwadeCharacter): List<ArcaneTraditionInfo> {
         val byEdge = index().byEdge
+        val embedded = embeddedTraditionsByEdge(character)
         val effective = SwadeCalculator.effectiveEdgeIds(character)
-        return effective.mapNotNull { byEdge[it] }
+        return effective.mapNotNull { embedded[it] ?: byEdge[it] }
     }
 
     fun hasArcaneBackground(character: SwadeCharacter): Boolean =
@@ -188,19 +237,19 @@ object SwadeMagicRules {
     }
 
     fun autoGrantedPowerIds(character: SwadeCharacter): Set<String> {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         return ancestry.racialPowerIds.toSet()
     }
 
     fun effectivePowerIds(character: SwadeCharacter): List<String> {
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         return (ancestry.racialPowerIds + character.powerIds).distinct()
     }
 
     fun powerLimit(character: SwadeCharacter): Int {
         val traditions = arcaneTraditions(character)
         if (traditions.isEmpty()) return 0
-        val ancestry = SwadeCatalog.ancestryById(character.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(character)
         val newPowersCount = character.edgeIds.count { it == "swade_core:edge_new_powers" } +
             ancestry.racialEdgeIds.count { it == "swade_core:edge_new_powers" }
         val basePowers = traditions.sumOf { it.startingPowers }

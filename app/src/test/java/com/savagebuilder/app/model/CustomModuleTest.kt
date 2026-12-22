@@ -399,13 +399,15 @@ class CustomModuleTest {
               "powerIds": ["bogus:fake_power"]
             }
         """.trimIndent()
-        val sanitized = CharacterJsonSerializer.fromJson(
+        val sanitizedResult = CharacterJsonSerializer.fromJsonWithWarnings(
             rawJson = bogusJson,
             lang = AppLanguage.EN,
             preserveUnresolvedCatalogIds = false
         ).getOrThrow()
+        val sanitized = sanitizedResult.character
 
-        assertEquals("swade_core:race_human", sanitized.ancestryId)
+        assertEquals("bogus:unknown_race", sanitized.ancestryId)
+        assertTrue(sanitizedResult.warnings.isNotEmpty())
         assertFalse(sanitized.skills.containsKey("bogus:fake_skill"))
         assertTrue(sanitized.hindrances.isEmpty())
         assertTrue(sanitized.edgeIds.isEmpty())

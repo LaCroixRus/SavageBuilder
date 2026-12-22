@@ -291,14 +291,14 @@ class BuilderViewModel(
         }
 
         val updatedSkills = char.skills.toMutableMap()
-        val ancestry = SwadeCatalog.ancestryById(char.ancestryId)
+        val ancestry = SwadeCatalog.resolveAncestry(char)
         for ((skillId, startDie) in ancestry.skillStarts) {
             val cur = updatedSkills[skillId]?.toInt() ?: 0
             if (cur < startDie) updatedSkills[skillId] = startDie.toLong()
         }
         for (skill in SwadeCatalog.skills) {
             val minSkill = SwadeCalculator.minSkillDie(char, skill.id, skill.isCore)
-            val maxSkill = SwadeCalculator.maxSkillDie(char.ancestryId, skill.id)
+            val maxSkill = SwadeCalculator.maxSkillDie(char, skill.id)
             val cur = updatedSkills[skill.id]?.toInt() ?: 0
             if (cur > 0 || minSkill > 0) {
                 val clamped = cur.coerceIn(minSkill, maxSkill)
@@ -321,7 +321,7 @@ class BuilderViewModel(
         var notification: String? = null
         val lang = AppLanguageHolder.current
         _uiState.update { state ->
-            val prevAncestry = SwadeCatalog.ancestryById(state.character.ancestryId)
+            val prevAncestry = SwadeCatalog.resolveAncestry(state.character)
             val newAncestry = SwadeCatalog.ancestryById(ancestryId)
             val preCleanedSkills = state.character.skills.toMutableMap()
             for (skillId in newAncestry.disabledCoreSkillIds) {
@@ -334,6 +334,8 @@ class BuilderViewModel(
             var updated = clampCharacterTraitsForAncestry(
                 state.character.copy(
                     ancestryId = ancestryId,
+                    ancestrySnapshot = null,
+                    useEmbeddedAncestrySnapshot = false,
                     skills = preCleanedSkills
                 )
             )
@@ -466,7 +468,7 @@ class BuilderViewModel(
             if (alreadyExact) {
                 list.remove(def.id)
             } else {
-                val ancestry = SwadeCatalog.ancestryById(char.ancestryId)
+                val ancestry = SwadeCatalog.resolveAncestry(char)
                 val racialGroupIds = ancestry.racialHindranceIds
                     .mapNotNull { SwadeCatalog.hindranceById(it)?.groupId }
                     .toSet()

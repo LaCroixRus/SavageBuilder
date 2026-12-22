@@ -8,6 +8,7 @@ import com.savagebuilder.app.model.CustomModulePackage
 import com.savagebuilder.app.model.CustomModuleParser
 import com.savagebuilder.app.model.LocalizationParser
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.runCancellableCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -306,6 +307,63 @@ class CustomModuleRepository(
                 modulesFlow.value = updatedList
                 notifyCatalogReloadLocked(updatedList)
                 finalMeta
+            }
+        }
+    }
+
+    suspend fun saveExtractedBundleModule(
+        bundle: com.savagebuilder.app.model.MissingEmbeddedBundle,
+        name: String,
+        badgeText: String,
+        badgeColorHex: String,
+        forceNewIds: Boolean = false
+    ): Result<com.savagebuilder.app.model.ExtractedModuleResult> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCancellableCatching {
+                require(!bundle.isEmpty) { "Cannot save an empty trait module" }
+                ensureDir()
+                ensureLoadedLocked()
+                val existing = readManifestSafe()
+                val draftPkg = com.savagebuilder.app.model.TraitSnapshotModuleBuilder.buildPackage(
+                    bundle = bundle,
+                    moduleName = name,
+                    badgeText = badgeText,
+                    badgeColorHex = badgeColorHex,
+                    forceNewIds = forceNewIds
+                )
+                val targetId = resolveUniqueModuleId(draftPkg.metadata.id, existing)
+                val cleanName = draftPkg.metadata.name.trim().take(60).ifBlank { "Custom Traits" }
+                val cleanBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
+                    .ifBlank { draftPkg.metadata.badgeText }
+                val cleanColor = CustomBadgeColors.normalizeHexColor(badgeColorHex)
+                    ?: draftPkg.metadata.badgeColorHex
+
+                val (remappedPkg, extractedResult) = com.savagebuilder.app.model.TraitSnapshotModuleBuilder.remapPackageIds(
+                    pkg = draftPkg,
+                    targetModuleId = targetId,
+                    forceNewIds = forceNewIds,
+                    existingAncestryIds = SwadeCatalog.ancestries.mapTo(HashSet()) { it.id },
+                    existingAbilityIds = SwadeCatalog.abilities.mapTo(HashSet()) { it.id },
+                    existingSkillIds = SwadeCatalog.skills.mapTo(HashSet()) { it.id },
+                    existingHindranceIds = SwadeCatalog.hindrances.mapTo(HashSet()) { it.id },
+                    existingEdgeIds = SwadeCatalog.edges.mapTo(HashSet()) { it.id },
+                    existingGroupIds = SwadeCatalog.hindrances.mapNotNullTo(HashSet()) { h -> h.groupId.takeIf { it.isNotBlank() } }
+                )
+                val finalMeta = remappedPkg.metadata.copy(
+                    id = targetId,
+                    name = cleanName,
+                    badgeText = cleanBadge,
+                    badgeColorHex = cleanColor,
+                    enabled = true,
+                    importedAt = System.currentTimeMillis()
+                )
+                val finalPkg = remappedPkg.copy(metadata = finalMeta)
+                writeAtomic(moduleFileForId(targetId), CustomModuleParser.toJson(finalPkg))
+                val updatedList = sortManifest(existing.filterNot { it.id == targetId } + finalMeta)
+                writeManifestLocked(updatedList)
+                modulesFlow.value = updatedList
+                notifyCatalogReloadLocked(updatedList)
+                extractedResult.copy(metadata = finalMeta)
             }
         }
     }
@@ -761,18 +819,8 @@ class CustomModuleRepository(
         return File(modulesDir, "$safe.json")
     }
 
-    private fun writeAtomic(target: File, content: String) {
-        val parent = target.parentFile
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs()
-        }
-        val tmp = File(parent, "${target.name}.tmp")
-        tmp.writeText(content, Charsets.UTF_8)
-        if (!tmp.renameTo(target)) {
-            target.writeText(content, Charsets.UTF_8)
-            tmp.delete()
-        }
-    }
+    private fun writeAtomic(target: File, content: String) =
+        AtomicFileWriter.writeText(target, content)
 
     companion object {
         private const val MANIFEST_FILE_NAME = "manifest.json"

@@ -129,7 +129,7 @@ class NotesAndPortraitBugfixTest {
     }
 
     @Test
-    fun playerNotesEditorDialog_usesSinglePaneLivePreviewAndTwoRowToolbar() {
+    fun playerNotesEditorDialog_usesSinglePaneLivePreviewAndVerticalRightToolbar() {
         var savedNotes = ""
 
         composeRule.setContent {
@@ -149,6 +149,18 @@ class NotesAndPortraitBugfixTest {
 
         composeRule.onNodeWithTag("notes_tab_preview").assertDoesNotExist()
         composeRule.onNodeWithTag("notes_formatting_toolbar").assertIsDisplayed()
+        val editorBounds = composeRule.onNodeWithTag("notes_editor_input")
+            .fetchSemanticsNode().boundsInRoot
+        val toolbarBounds = composeRule.onNodeWithTag("notes_formatting_toolbar")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Expected toolbar to sit to the right of editor (toolbar=$toolbarBounds, editor=$editorBounds)",
+            toolbarBounds.left >= editorBounds.right
+        )
+        assertTrue(
+            "Expected toolbar to start near the top of the editor area (toolbar=$toolbarBounds, editor=$editorBounds)",
+            toolbarBounds.top <= editorBounds.top
+        )
         composeRule.onNodeWithTag("notes_fmt_bold_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("notes_fmt_italic_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("notes_fmt_underline_btn").assertIsDisplayed()

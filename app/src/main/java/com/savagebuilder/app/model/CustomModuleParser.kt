@@ -849,7 +849,7 @@ object CustomModuleParser {
         }
     }
 
-    private fun abilityToJson(a: SwadeAbilityDef): LinkedHashMap<String, Any?> = JsonObj().apply {
+    internal fun abilityToJson(a: SwadeAbilityDef): LinkedHashMap<String, Any?> = JsonObj().apply {
         put("id", a.id)
         put("nameRu", a.nameRu)
         put("descriptionRu", a.descriptionRu)
@@ -863,7 +863,7 @@ object CustomModuleParser {
         if (a.costPointsLabelEn.isNotBlank()) put("costPointsLabelEn", a.costPointsLabelEn)
     }
 
-    private fun ancestryToJson(a: SwadeAncestry): LinkedHashMap<String, Any?> = JsonObj().apply {
+    internal fun ancestryToJson(a: SwadeAncestry): LinkedHashMap<String, Any?> = JsonObj().apply {
         put("id", a.id)
         put("nameRu", a.nameRu)
         put("summaryRu", a.summaryRu)
@@ -930,7 +930,7 @@ object CustomModuleParser {
         if (a.summaryEn.isNotBlank()) put("summaryEn", a.summaryEn)
     }
 
-    private fun skillToJson(s: SwadeSkillDef): LinkedHashMap<String, Any?> = JsonObj().apply {
+    internal fun skillToJson(s: SwadeSkillDef): LinkedHashMap<String, Any?> = JsonObj().apply {
         put("id", s.id)
         put("nameRu", s.nameRu)
         put("linkedAttribute", s.linkedAttribute.id)
@@ -940,7 +940,7 @@ object CustomModuleParser {
         if (s.descriptionEn.isNotBlank()) put("descriptionEn", s.descriptionEn)
     }
 
-    private fun hindranceToJson(h: SwadeHindranceDef): LinkedHashMap<String, Any?> = JsonObj().apply {
+    internal fun hindranceToJson(h: SwadeHindranceDef): LinkedHashMap<String, Any?> = JsonObj().apply {
         put("id", h.id)
         put("groupId", h.groupId)
         put("nameRu", h.nameRu)
@@ -960,7 +960,7 @@ object CustomModuleParser {
         if (h.conflictsWithIds.isNotEmpty()) put("conflictsWithIds", JsonArr(h.conflictsWithIds))
     }
 
-    private fun edgeToJson(e: SwadeEdgeDef): LinkedHashMap<String, Any?> = JsonObj().apply {
+    internal fun edgeToJson(e: SwadeEdgeDef): LinkedHashMap<String, Any?> = JsonObj().apply {
         put("id", e.id)
         put("nameRu", e.nameRu)
         put("category", e.category.id)

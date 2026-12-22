@@ -3,16 +3,29 @@ package com.savagebuilder.app.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.savagebuilder.app.data.CharacterImportResult
 import com.savagebuilder.app.data.CharacterJsonSerializer
 import com.savagebuilder.app.data.CharacterRepository
+import com.savagebuilder.app.data.CustomModuleRepository
 import com.savagebuilder.app.data.LocalizationCatalog
+import com.savagebuilder.app.model.AncestryConflictChoice
+import com.savagebuilder.app.model.AncestryImportResolution
+import com.savagebuilder.app.model.AncestrySnapshot
 import com.savagebuilder.app.model.CharacterFolder
+import com.savagebuilder.app.model.CharacterImportResolution
+import com.savagebuilder.app.model.CustomBadgeColors
+import com.savagebuilder.app.model.CustomModuleMetadata
+import com.savagebuilder.app.model.MissingEmbeddedBundle
+import com.savagebuilder.app.model.TraitConflictItem
+import com.savagebuilder.app.model.TraitSnapshotCategory
 import com.savagebuilder.app.model.FolderTreeHelper
 import com.savagebuilder.app.model.MAX_FOLDER_DEPTH
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -465,27 +478,112 @@ class RosterViewModel(
         return CharacterJsonSerializer.fromJson(rawJson)
     }
 
+    suspend fun parseImportPreviewAsync(rawJson: String): Result<CharacterImportResult> =
+        withContext(Dispatchers.Default) {
+            CharacterJsonSerializer.fromJsonWithWarnings(rawJson)
+        }
+
     fun importCharacterJson(
         rawJson: String,
-        targetFolderId: String? = activeCreateFolderId()
+        targetFolderId: String? = activeCreateFolderId(),
+        overrideAncestryId: String? = null,
+        clearAncestrySnapshot: Boolean = false,
+        useEmbeddedAncestrySnapshot: Boolean? = null,
+        skillIdRemap: Map<String, String> = emptyMap(),
+        hindranceIdRemap: Map<String, String> = emptyMap(),
+        edgeIdRemap: Map<String, String> = emptyMap(),
+        clearTraitSnapshotIds: Set<String> = emptySet(),
+        useEmbeddedTraitIds: Set<String> = emptySet()
     ) {
         viewModelScope.launch {
-            repository.importFromJsonWithWarnings(rawJson, targetFolderId = targetFolderId)
-                .onSuccess { result ->
-                    val baseMessage = LocalizationCatalog.tr(
-                        key = "model_vm_char_imported",
-                        defaultEn = "Imported hero \"%1\$s\"",
-                        legacyRu = "Персонаж «%1\$s» импортирован",
-                        args = arrayOf(result.character.name)
-                    )
-                    val fullMessage = if (result.warnings.isEmpty()) {
-                        baseMessage
+            importCharacterJsonSuspend(
+                rawJson = rawJson,
+                targetFolderId = targetFolderId,
+                overrideAncestryId = overrideAncestryId,
+                clearAncestrySnapshot = clearAncestrySnapshot,
+                useEmbeddedAncestrySnapshot = useEmbeddedAncestrySnapshot,
+                skillIdRemap = skillIdRemap,
+                hindranceIdRemap = hindranceIdRemap,
+                edgeIdRemap = edgeIdRemap,
+                clearTraitSnapshotIds = clearTraitSnapshotIds,
+                useEmbeddedTraitIds = useEmbeddedTraitIds
+            )
+        }
+    }
+
+    private suspend fun importCharacterJsonSuspend(
+        rawJson: String,
+        targetFolderId: String?,
+        overrideAncestryId: String? = null,
+        clearAncestrySnapshot: Boolean = false,
+        useEmbeddedAncestrySnapshot: Boolean? = null,
+        skillIdRemap: Map<String, String> = emptyMap(),
+        hindranceIdRemap: Map<String, String> = emptyMap(),
+        edgeIdRemap: Map<String, String> = emptyMap(),
+        clearTraitSnapshotIds: Set<String> = emptySet(),
+        useEmbeddedTraitIds: Set<String> = emptySet(),
+        emitFailureEvent: Boolean = true
+    ): Result<CharacterImportResult> {
+        val importResult = repository.importFromJsonWithWarnings(
+            rawJson = rawJson,
+            targetFolderId = targetFolderId,
+            overrideAncestryId = overrideAncestryId,
+            clearAncestrySnapshot = clearAncestrySnapshot,
+            useEmbeddedAncestrySnapshot = useEmbeddedAncestrySnapshot,
+            skillIdRemap = skillIdRemap,
+            hindranceIdRemap = hindranceIdRemap,
+            edgeIdRemap = edgeIdRemap,
+            clearTraitSnapshotIds = clearTraitSnapshotIds,
+            useEmbeddedTraitIds = useEmbeddedTraitIds
+        )
+        importResult
+            .onSuccess { result ->
+                val baseMessage = LocalizationCatalog.tr(
+                    key = "model_vm_char_imported",
+                    defaultEn = "Imported hero \"%1\$s\"",
+                    legacyRu = "Персонаж «%1\$s» импортирован",
+                    args = arrayOf(result.character.name)
+                )
+                val notes = buildList {
+                    addAll(result.warnings)
+                    val missingTotal = result.importResolution.missingEmbeddedCount
+                    if (missingTotal > 1) {
+                        add(
+                            LocalizationCatalog.tr(
+                                key = "trait_embedded_imported_count_hint",
+                                defaultEn = "%1\$d embedded custom item(s) preserved (read-only). Open the character sheet to save them as a module.",
+                                legacyRu = "Сохранено встроенных пользовательских элементов: %1\$d (только чтение). Откройте лист персонажа, чтобы сохранить их как модуль.",
+                                args = arrayOf(missingTotal)
+                            )
+                        )
                     } else {
-                        "$baseMessage\n${result.warnings.joinToString("\n")}"
+                        val missingSnap = result.ancestryResolution as? AncestryImportResolution.MissingWithSnapshot
+                        if (missingSnap != null) {
+                            add(
+                                LocalizationCatalog.tr(
+                                    key = "ancestry_embedded_imported_hint",
+                                    defaultEn = "Embedded ancestry \"%1\$s\" preserved (read-only). Open the ancestry card to save it as a module.",
+                                    legacyRu = "Встроенная раса «%1\$s» сохранена (только чтение). Откройте карточку расы, чтобы сохранить её как модуль.",
+                                    args = arrayOf(missingSnap.snapshot.ancestry.name())
+                                )
+                            )
+                        } else if (missingTotal == 1) {
+                            add(
+                                LocalizationCatalog.tr(
+                                    key = "trait_embedded_imported_count_hint",
+                                    defaultEn = "%1\$d embedded custom item(s) preserved (read-only). Open the character sheet to save them as a module.",
+                                    legacyRu = "Сохранено встроенных пользовательских элементов: %1\$d (только чтение). Откройте лист персонажа, чтобы сохранить их как модуль.",
+                                    args = arrayOf(1)
+                                )
+                            )
+                        }
                     }
-                    _uiEvents.trySend(UiEvent.ShowMessage(fullMessage))
                 }
-                .onFailure { err ->
+                val fullMessage = if (notes.isEmpty()) baseMessage else "$baseMessage\n${notes.joinToString("\n")}"
+                _uiEvents.trySend(UiEvent.ShowMessage(fullMessage))
+            }
+            .onFailure { err ->
+                if (emitFailureEvent) {
                     _uiEvents.trySend(
                         UiEvent.ShowMessage(
                             message = err.localizedMessage
@@ -494,6 +592,161 @@ class RosterViewModel(
                         )
                     )
                 }
+            }
+        return importResult
+    }
+
+
+
+    fun resolveUnifiedConflictsAndImport(
+        rawJson: String,
+        targetFolderId: String?,
+        conflicts: List<TraitConflictItem>,
+        choices: Map<String, AncestryConflictChoice>,
+        moduleRepository: CustomModuleRepository
+    ) {
+        var clearAncestrySnapshot = false
+        var useEmbeddedAncestrySnapshot: Boolean? = null
+        val clearTraitIds = mutableSetOf<String>()
+        val useEmbeddedTraitIds = mutableSetOf<String>()
+
+        var bundleAncestry: AncestrySnapshot? = null
+        val bundleSkills = mutableListOf<com.savagebuilder.app.model.TraitSnapshotEntry<com.savagebuilder.app.model.SwadeSkillDef>>()
+        val bundleHindrances = mutableListOf<com.savagebuilder.app.model.TraitSnapshotEntry<com.savagebuilder.app.model.SwadeHindranceDef>>()
+        val bundleEdges = mutableListOf<com.savagebuilder.app.model.TraitSnapshotEntry<com.savagebuilder.app.model.SwadeEdgeDef>>()
+
+        conflicts.forEach { item ->
+            val choice = choices[item.key] ?: AncestryConflictChoice.USE_SNAPSHOT
+            when (item.category) {
+                TraitSnapshotCategory.ANCESTRY -> when (choice) {
+                    AncestryConflictChoice.KEEP_LOCAL -> {
+                        clearAncestrySnapshot = true
+                        useEmbeddedAncestrySnapshot = false
+                    }
+                    AncestryConflictChoice.USE_SNAPSHOT -> {
+                        clearAncestrySnapshot = false
+                        useEmbeddedAncestrySnapshot = true
+                    }
+                    AncestryConflictChoice.SAVE_AS_NEW_MODULE -> {
+                        bundleAncestry = item.ancestryConflict?.snapshot
+                    }
+                }
+                TraitSnapshotCategory.SKILL -> when (choice) {
+                    AncestryConflictChoice.KEEP_LOCAL -> clearTraitIds += item.itemId
+                    AncestryConflictChoice.USE_SNAPSHOT -> useEmbeddedTraitIds += item.itemId
+                    AncestryConflictChoice.SAVE_AS_NEW_MODULE -> item.skillSnapshot?.let(bundleSkills::add)
+                }
+                TraitSnapshotCategory.HINDRANCE -> when (choice) {
+                    AncestryConflictChoice.KEEP_LOCAL -> clearTraitIds += item.itemId
+                    AncestryConflictChoice.USE_SNAPSHOT -> useEmbeddedTraitIds += item.itemId
+                    AncestryConflictChoice.SAVE_AS_NEW_MODULE -> item.hindranceSnapshot?.let(bundleHindrances::add)
+                }
+                TraitSnapshotCategory.EDGE -> when (choice) {
+                    AncestryConflictChoice.KEEP_LOCAL -> clearTraitIds += item.itemId
+                    AncestryConflictChoice.USE_SNAPSHOT -> useEmbeddedTraitIds += item.itemId
+                    AncestryConflictChoice.SAVE_AS_NEW_MODULE -> item.edgeSnapshot?.let(bundleEdges::add)
+                }
+            }
+        }
+
+        val bundle = MissingEmbeddedBundle(
+            ancestry = bundleAncestry,
+            skills = bundleSkills,
+            hindrances = bundleHindrances,
+            edges = bundleEdges
+        )
+        if (bundle.isEmpty) {
+            importCharacterJson(
+                rawJson = rawJson,
+                targetFolderId = targetFolderId,
+                clearAncestrySnapshot = clearAncestrySnapshot,
+                useEmbeddedAncestrySnapshot = useEmbeddedAncestrySnapshot,
+                clearTraitSnapshotIds = clearTraitIds,
+                useEmbeddedTraitIds = useEmbeddedTraitIds
+            )
+            return
+        }
+
+        viewModelScope.launch {
+            val defaultModuleLabel = LocalizationCatalog.tr(
+                key = "trait_default_module_name",
+                defaultEn = "Custom Module",
+                legacyRu = "Пользовательский модуль"
+            )
+            val baseName = bundle.ancestry?.ancestry?.name()
+                ?.ifBlank { bundle.ancestry.ancestry.id.substringAfter(':') }
+                ?: bundle.edges.firstOrNull()?.item?.name()
+                ?: bundle.hindrances.firstOrNull()?.item?.name()
+                ?: bundle.skills.firstOrNull()?.item?.name()
+                ?: defaultModuleLabel
+            val importedSuffix = LocalizationCatalog.tr(
+                key = "module_imported_suffix",
+                defaultEn = "Imported",
+                legacyRu = "Импорт"
+            )
+            val moduleName = "$baseName ($importedSuffix)"
+            val badgeText = CustomBadgeColors.sanitizeBadgeText(
+                (bundle.ancestry?.sourceBadgeText
+                    ?: bundle.edges.firstOrNull()?.sourceBadgeText
+                    ?: bundle.hindrances.firstOrNull()?.sourceBadgeText
+                    ?: bundle.skills.firstOrNull()?.sourceBadgeText).orEmpty()
+                    .ifBlank { CustomModuleMetadata.suggestBadgeFromName(baseName) }
+            )
+            val colorHex = CustomBadgeColors.normalizeHexColor(
+                (bundle.ancestry?.sourceBadgeColorHex
+                    ?: bundle.edges.firstOrNull()?.sourceBadgeColorHex
+                    ?: bundle.hindrances.firstOrNull()?.sourceBadgeColorHex
+                    ?: bundle.skills.firstOrNull()?.sourceBadgeColorHex).orEmpty()
+            ) ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+
+            moduleRepository.saveExtractedBundleModule(
+                bundle = bundle,
+                name = moduleName,
+                badgeText = badgeText,
+                badgeColorHex = colorHex,
+                forceNewIds = true
+            ).onSuccess { saved ->
+                val newAncestryId = bundle.ancestry?.ancestry?.id?.let { saved.ancestryIdMap[it] }
+                val importOutcome = importCharacterJsonSuspend(
+                    rawJson = rawJson,
+                    targetFolderId = targetFolderId,
+                    overrideAncestryId = newAncestryId,
+                    clearAncestrySnapshot = newAncestryId != null || clearAncestrySnapshot,
+                    useEmbeddedAncestrySnapshot = if (newAncestryId != null) false else useEmbeddedAncestrySnapshot,
+                    skillIdRemap = saved.skillIdMap,
+                    hindranceIdRemap = saved.hindranceIdMap,
+                    edgeIdRemap = saved.edgeIdMap,
+                    clearTraitSnapshotIds = clearTraitIds,
+                    useEmbeddedTraitIds = useEmbeddedTraitIds
+                )
+                if (importOutcome.isFailure) {
+                    // Roll back the newly created module so a failed import does not leave an orphan.
+                    moduleRepository.deleteModule(saved.metadata.id)
+                } else {
+                    _uiEvents.trySend(
+                        UiEvent.ShowMessage(
+                            LocalizationCatalog.tr(
+                                key = "module_save_success",
+                                defaultEn = "Saved module \"%1\$s\"",
+                                legacyRu = "Модуль «%1\$s» сохранён",
+                                args = arrayOf(saved.metadata.name)
+                            )
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _uiEvents.trySend(
+                    UiEvent.ShowMessage(
+                        message = err.localizedMessage
+                            ?: LocalizationCatalog.tr(
+                                key = "ancestry_save_module_error",
+                                defaultEn = "Failed to save custom module",
+                                legacyRu = "Не удалось сохранить пользовательский модуль"
+                            ),
+                        isError = true
+                    )
+                )
+            }
         }
     }
 

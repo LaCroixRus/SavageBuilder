@@ -226,8 +226,8 @@ internal fun HindranceRewardTab(
 ) {
     val lang = LocalAppLanguage.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
-    val ancestry = remember(evalChar.ancestryId, catalogState.revision) {
-        SwadeCatalog.ancestryById(evalChar.ancestryId)
+    val ancestry = remember(evalChar.ancestryId, evalChar.ancestrySnapshot?.contentHash, evalChar.useEmbeddedAncestrySnapshot, catalogState.revision) {
+        SwadeCatalog.resolveAncestry(evalChar)
     }
     val acquiredHindrances = remember(evalChar.hindrances, ancestry.racialHindranceIds, catalogState.revision) {
         evalChar.hindrances
