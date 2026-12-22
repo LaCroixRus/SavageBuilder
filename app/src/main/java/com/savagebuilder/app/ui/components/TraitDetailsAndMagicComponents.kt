@@ -59,9 +59,7 @@ data class TraitDetailInfo(
 fun TraitsInteractiveCard(
     character: SwadeCharacter,
     ancestry: SwadeAncestry?,
-    onSelectTrait: (TraitDetailInfo) -> Unit,
-    onNotesChange: ((String) -> Unit)? = null,
-    onOpenNotesEditor: (() -> Unit)? = null
+    onSelectTrait: (TraitDetailInfo) -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
@@ -261,13 +259,6 @@ fun TraitsInteractiveCard(
                 }
             }
 
-            if (onNotesChange != null) {
-                PlayerNotesPreviewCard(
-                    notes = character.notes,
-                    onNotesChange = onNotesChange,
-                    onOpenEditor = { onOpenNotesEditor?.invoke() }
-                )
-            }
         }
     }
 }

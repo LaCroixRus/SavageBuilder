@@ -18,23 +18,28 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -75,10 +80,12 @@ import com.savagebuilder.app.ui.components.AdvanceInfoDialog
 import com.savagebuilder.app.ui.components.AdvancementRewardModal
 import com.savagebuilder.app.ui.components.AdvancementRibbonBar
 import com.savagebuilder.app.ui.components.AncestryDetailsDialog
+import com.savagebuilder.app.ui.components.CharacterSheetExpandingTabBar
 import com.savagebuilder.app.ui.components.ConfirmAdvanceDialog
 import com.savagebuilder.app.ui.components.CustomGearDialog
 import com.savagebuilder.app.ui.components.DiceRollFloatingPopup
 import com.savagebuilder.app.ui.components.DiceRollPresentationHost
+import com.savagebuilder.app.ui.components.SheetTabItem
 import com.savagebuilder.app.ui.components.FullscreenGearShopDialog
 import com.savagebuilder.app.model.MissingEmbeddedBundle
 import com.savagebuilder.app.ui.components.SaveAncestryAsModuleDialog
@@ -130,12 +137,24 @@ fun CharacterSheetScreen(
     val lang = LocalAppLanguage.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val tabTitles = listOf(
-        stringResource(R.string.sheet_tab_overview),
-        stringResource(R.string.sheet_tab_combat),
-        stringResource(R.string.sheet_tab_magic)
+    val tabs = listOf(
+        SheetTabItem(title = stringResource(R.string.sheet_tab_overview), icon = Icons.Default.Person),
+        SheetTabItem(
+            title = stringResource(R.string.sheet_tab_inventory),
+            icon = ImageVector.vectorResource(R.drawable.ic_tab_inventory)
+        ),
+        SheetTabItem(
+            title = stringResource(R.string.sheet_tab_combat),
+            icon = ImageVector.vectorResource(R.drawable.ic_tab_combat)
+        ),
+        SheetTabItem(
+            title = stringResource(R.string.sheet_tab_magic),
+            icon = ImageVector.vectorResource(R.drawable.ic_tab_powers)
+        ),
+        SheetTabItem(title = stringResource(R.string.sheet_tab_notes), icon = Icons.Default.EditNote),
+        SheetTabItem(title = stringResource(R.string.sheet_tab_allies), icon = Icons.Default.Groups)
     )
-    val realPageCount = tabTitles.size
+    val realPageCount = tabs.size
     val virtualPageCount = realPageCount * VIRTUAL_PAGER_CYCLES
     val initialVirtualPage = remember(realPageCount) {
         val mid = virtualPageCount / 2
@@ -147,8 +166,10 @@ fun CharacterSheetScreen(
     )
     val currentRealPage = realSheetPageIndex(pagerState.currentPage, realPageCount)
     val overviewListState = rememberLazyListState()
+    val inventoryListState = rememberLazyListState()
     val combatListState = rememberLazyListState()
     val magicListState = rememberLazyListState()
+    val notesListState = rememberLazyListState()
 
     var showPurseDialog by remember { mutableStateOf(false) }
     var showAddContainerDialog by remember { mutableStateOf(false) }
@@ -320,6 +341,7 @@ fun CharacterSheetScreen(
         settings = appSettings
     ) { popupResult, autoDismissMs ->
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column(
@@ -465,39 +487,24 @@ fun CharacterSheetScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                PrimaryTabRow(
-                    selectedTabIndex = currentRealPage,
-                    containerColor = MaterialTheme.colorScheme.background
-                ) {
-                    tabTitles.forEachIndexed { index, title ->
-                        Tab(
-                            selected = currentRealPage == index,
-                            onClick = {
-                                val delta = shortestCircularPageDelta(
-                                    from = currentRealPage,
-                                    to = index,
-                                    pageCount = realPageCount
-                                )
-                                if (delta != 0) {
-                                    val targetVirtualPage = (pagerState.currentPage + delta)
-                                        .coerceIn(0, virtualPageCount - 1)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(targetVirtualPage)
-                                    }
-                                }
-                            },
-                            text = {
-                                Text(
-                                    text = title,
-                                    maxLines = 2,
-                                    textAlign = TextAlign.Center,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            modifier = Modifier.testTag("sheet_tab_$index")
+                CharacterSheetExpandingTabBar(
+                    tabs = tabs,
+                    selectedIndex = currentRealPage,
+                    onSelectTab = { index ->
+                        val delta = shortestCircularPageDelta(
+                            from = currentRealPage,
+                            to = index,
+                            pageCount = realPageCount
                         )
+                        if (delta != 0) {
+                            val targetVirtualPage = (pagerState.currentPage + delta)
+                                .coerceIn(0, virtualPageCount - 1)
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(targetVirtualPage)
+                            }
+                        }
                     }
-                }
+                )
 
                 Box(
                     modifier = Modifier
@@ -516,9 +523,6 @@ fun CharacterSheetScreen(
                                 ancestry = ancestry,
                                 rank = rank,
                                 derived = derived,
-                                budget = budget,
-                                containers = containers,
-                                itemsByContainer = itemsByContainer,
                                 viewModel = viewModel,
                                 onPortraitClick = {
                                     if (character.portraitCroppedPath.isNullOrBlank() &&
@@ -533,17 +537,24 @@ fun CharacterSheetScreen(
                                 },
                                 onRenameClick = { showRenameDialog = true },
                                 onAncestryClick = { showAncestryDialog = true },
+                                onSelectTraitDetails = { trait -> selectedTraitForDetails = trait },
+                                onSaveBundleClick = { bundle -> activeSaveBundle = bundle },
+                                listState = overviewListState
+                            )
+                            1 -> CharacterInventoryPage(
+                                character = character,
+                                budget = budget,
+                                containers = containers,
+                                itemsByContainer = itemsByContainer,
+                                viewModel = viewModel,
                                 onShowPurseDialog = { showPurseDialog = true },
                                 onShowCatalogPicker = { showCatalogPicker = true },
                                 onShowCustomItemDialog = { showCustomItemDialog = true },
                                 onShowAddContainerDialog = { showAddContainerDialog = true },
                                 onSelectItemActions = { entry -> selectedItemForActions = entry },
-                                onSelectTraitDetails = { trait -> selectedTraitForDetails = trait },
-                                onOpenNotesEditor = { showNotesEditor = true },
-                                onSaveBundleClick = { bundle -> activeSaveBundle = bundle },
-                                listState = overviewListState
+                                listState = inventoryListState
                             )
-                            1 -> CharacterCombatPage(
+                            2 -> CharacterCombatPage(
                                 character = character,
                                 derived = derived,
                                 containers = containers,
@@ -551,7 +562,7 @@ fun CharacterSheetScreen(
                                 onModifyWeapon = { entry -> modifyingItemEntry = entry },
                                 listState = combatListState
                             )
-                            else -> CharacterMagicPage(
+                            3 -> CharacterMagicPage(
                                 character = character,
                                 derived = derived,
                                 viewModel = viewModel,
@@ -559,6 +570,13 @@ fun CharacterSheetScreen(
                                 onOpenPpDialog = { showPowerPointsDialog = true },
                                 listState = magicListState
                             )
+                            4 -> CharacterNotesPage(
+                                notes = character.notes,
+                                onNotesChange = viewModel::updateNotes,
+                                onOpenEditor = { showNotesEditor = true },
+                                listState = notesListState
+                            )
+                            else -> CharacterAlliesPage()
                         }
                     }
 

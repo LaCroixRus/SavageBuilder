@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Twin kiss-clasp knobs -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M10.2,4.4A1.5,1.5 0,1 1,10.2 7.4A1.5,1.5 0,1 1,10.2 4.4Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M13.8,4.4A1.5,1.5 0,1 1,13.8 7.4A1.5,1.5 0,1 1,13.8 4.4Z" />
+    <!-- Stepped Art Deco clasp frame -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6.2,8.1L17.8,8.1L18.4,9.8L5.6,9.8Z" />
+    <!-- Geometric chamfered clasp-purse body with inner chevron detail -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M5.4,10.9L18.6,10.9L20.3,17.2L17.4,20.3L6.6,20.3L3.7,17.2ZM12.0,13.0L14.2,15.2L12.0,17.4L9.8,15.2Z" />
+</vector>

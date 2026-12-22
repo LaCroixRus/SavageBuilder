@@ -219,8 +219,11 @@
     <string name="sheet_rename_input_label">Character Name</string>
     <string name="sheet_rename_empty_error">Enter character name</string>
     <string name="sheet_tab_overview">Character</string>
+    <string name="sheet_tab_inventory">Inventory</string>
     <string name="sheet_tab_combat">Combat</string>
     <string name="sheet_tab_magic">Powers</string>
+    <string name="sheet_tab_notes">Notes</string>
+    <string name="sheet_tab_allies">Allies</string>
     <string name="sheet_error_load_image">Failed to load selected image</string>
     <string name="sheet_stat_pace">Pace</string>
     <string name="sheet_stat_parry">Parry</string>
@@ -232,7 +235,13 @@
     <string name="sheet_bennies_dec_cd">Spend Benny</string>
     <string name="sheet_bennies_inc_cd">Add Benny</string>
     <string name="sheet_attrs_skills_roll">Attributes &amp; Skills (tap to roll)</string>
+    <string name="sheet_attributes_card_title">Attributes (tap to roll)</string>
+    <string name="sheet_skills_card_title">Skills (tap to roll)</string>
     <string name="sheet_learned_skills">Trained Skills:</string>
+    <string name="inventory_empty_containers_hint">No containers yet. Add one using the purse card above.</string>
+    <string name="notes_page_tap_to_edit_hint">Tap text to edit • Toggle checkboxes directly</string>
+    <string name="allies_coming_soon_title">Allies</string>
+    <string name="allies_coming_soon_desc">This section will be available in upcoming updates.</string>
     <string name="sheet_untrained_skills_spoiler">Unskilled (d4−2) • %1$d</string>
     <string name="sheet_hide_untrained_cd">Hide unskilled</string>
     <string name="sheet_show_untrained_cd">Show unskilled</string>

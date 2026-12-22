@@ -412,8 +412,12 @@ class ComposeUiCujTest {
             .assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("untrained_skill_chip_swade_core:skill_psionics").fetchSemanticsNodes().isEmpty())
 
-        // 3. Open item actions dialog via ⋮ menu and save manual quantity 3
-        composeRule.onNodeWithTag("sheet_page_overview")
+        // 3. Switch to Inventory tab, open item actions dialog via ⋮ menu and save manual quantity 3
+        composeRule.onNodeWithTag("sheet_tab_1").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("sheet_page_inventory").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("sheet_page_inventory")
             .performScrollToNode(hasTestTag("inv_menu_dagger_1"))
         composeRule.onNodeWithTag("inv_menu_dagger_1")
             .performScrollTo()
@@ -426,9 +430,13 @@ class ComposeUiCujTest {
             sheetVm.uiState.value.character.inventoryItems.first { it.uid == "dagger_1" }.quantity
         )
 
-        // 4. Scroll back to top of overview, wait for item-qty Snackbar to dismiss, roll running from PaceWithRunTile, tap fullscreen dice overlay to skip, verify floating popup displays & auto-dismisses
+        // 4. Return to Overview, scroll back to top, wait for item-qty Snackbar to dismiss, roll running from PaceWithRunTile, tap fullscreen dice overlay to skip, verify floating popup displays & auto-dismisses
         composeRule.mainClock.advanceTimeBy(4500L)
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sheet_tab_0").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("sheet_page_overview").performScrollToIndex(0)
         composeRule.onNodeWithTag("roll_running_button").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
@@ -443,7 +451,7 @@ class ComposeUiCujTest {
         assertTrue(composeRule.onAllNodesWithTag("dice_roll_popup").fetchSemanticsNodes().isEmpty())
 
         // 5. Switch to Combat tab: Bennies & Power Points counters are absent, TopAppBar Bennies & bottomBar Advancements remain visible
-        composeRule.onNodeWithTag("sheet_tab_1").performClick()
+        composeRule.onNodeWithTag("sheet_tab_2").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_combat").fetchSemanticsNodes().isNotEmpty()
         }
@@ -455,8 +463,8 @@ class ComposeUiCujTest {
         composeRule.onNodeWithTag("advancement_ribbon_bar").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText(ruStr(R.string.magic_pp_available)).fetchSemanticsNodes().isEmpty())
 
-        // 6. Switch to Magic tab on non-arcane warrior and verify locked card appears, TopAppBar & bottomBar remain visible
-        composeRule.onNodeWithTag("sheet_tab_2").performClick()
+        // 6. Switch to Powers tab on non-arcane warrior and verify locked card appears, TopAppBar & bottomBar remain visible
+        composeRule.onNodeWithTag("sheet_tab_3").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("magic_locked_card").fetchSemanticsNodes().isNotEmpty()
         }
@@ -496,8 +504,8 @@ class ComposeUiCujTest {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Open Magic tab ("Мистические Силы")
-        composeRule.onNodeWithTag("sheet_tab_2").performClick()
+        // Open Powers tab ("Силы")
+        composeRule.onNodeWithTag("sheet_tab_3").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("magic_open_shop_btn").fetchSemanticsNodes().isNotEmpty()
         }
@@ -821,7 +829,7 @@ class ComposeUiCujTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_tab_2").performClick()
+        composeRule.onNodeWithTag("sheet_tab_3").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("magic_open_shop_btn").fetchSemanticsNodes().isNotEmpty()
         }
@@ -920,7 +928,7 @@ class ComposeUiCujTest {
         assertTrue(composeRule.onAllNodesWithText("Изъян").fetchSemanticsNodes().isEmpty())
 
         // 2. Combat tab: 3-dot raise damage menu on weapon rolls damage with +1d6 raise
-        composeRule.onNodeWithTag("sheet_tab_1").performClick()
+        composeRule.onNodeWithTag("sheet_tab_2").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_combat").fetchSemanticsNodes().isNotEmpty()
         }
@@ -937,8 +945,8 @@ class ComposeUiCujTest {
         composeRule.onNodeWithTag("dice_popup_close_btn").performClick()
         composeRule.waitForIdle()
 
-        // 3. Magic tab: 3-dot raise damage menu on combat power rolls damage with +1d6 raise
-        composeRule.onNodeWithTag("sheet_tab_2").performClick()
+        // 3. Powers tab: 3-dot raise damage menu on combat power rolls damage with +1d6 raise
+        composeRule.onNodeWithTag("sheet_tab_3").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_magic").fetchSemanticsNodes().isNotEmpty()
         }
@@ -1077,7 +1085,7 @@ class ComposeUiCujTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_tab_1").performClick()
+        composeRule.onNodeWithTag("sheet_tab_2").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_combat").fetchSemanticsNodes().isNotEmpty()
         }
@@ -1180,7 +1188,11 @@ class ComposeUiCujTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_page_overview")
+        composeRule.onNodeWithTag("sheet_tab_1").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("sheet_page_inventory").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("sheet_page_inventory")
             .performScrollToNode(hasTestTag("inventory_add_container_button"))
         composeRule.onNodeWithTag("inventory_add_container_button").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
@@ -1325,14 +1337,15 @@ class ComposeUiCujTest {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Character").assertIsDisplayed()
-        composeRule.onNodeWithText("Combat").assertIsDisplayed()
-        composeRule.onNodeWithText("Powers").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Combat").assertExists()
+        composeRule.onNodeWithContentDescription("Powers").assertExists()
         composeRule.onAllNodesWithText("Human • Novice")[0].assertIsDisplayed()
 
-        composeRule.onNodeWithTag("sheet_tab_2").performClick()
+        composeRule.onNodeWithTag("sheet_tab_3").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("magic_active_tradition_title").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText("Powers", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("magic_active_tradition_title").assertTextEquals("Magic")
         composeRule.onNodeWithText("Power Points").assertIsDisplayed()
         composeRule.onNodeWithTag("sheet_page_magic")
@@ -1638,9 +1651,9 @@ class ComposeUiCujTest {
         }
 
         composeRule.waitUntil(timeoutMillis = 3_000) {
-            composeRule.onAllNodesWithTag("sheet_tab_2").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("sheet_tab_3").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_tab_2").performClick()
+        composeRule.onNodeWithTag("sheet_tab_3").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("magic_open_shop_btn").fetchSemanticsNodes().isNotEmpty()
         }
@@ -1716,7 +1729,11 @@ class ComposeUiCujTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_page_overview")
+        composeRule.onNodeWithTag("sheet_tab_1").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithTag("sheet_page_inventory").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("sheet_page_inventory")
             .performScrollToNode(hasText(ruStr(R.string.inv_shop_button)))
         composeRule.onNodeWithText(ruStr(R.string.inv_shop_button))
             .performScrollTo()
@@ -1762,7 +1779,7 @@ class ComposeUiCujTest {
         composeRule.waitForIdle()
 
         // 2. Re-open shop and switch to Loot ("Трофеи"): prices must NOT be displayed on items, purse untouched on confirm, and 2500ms deferred sort works
-        composeRule.onNodeWithTag("sheet_page_overview")
+        composeRule.onNodeWithTag("sheet_page_inventory")
             .performScrollToNode(hasTestTag("inventory_add_catalog_button"))
         composeRule.onNodeWithTag("inventory_add_catalog_button")
             .performScrollTo()
@@ -2215,7 +2232,7 @@ class ComposeUiCujTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_tab_1").performClick()
+        composeRule.onNodeWithTag("sheet_tab_2").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("hands_loadout_panel").fetchSemanticsNodes().isNotEmpty()
         }
@@ -2345,7 +2362,7 @@ class ComposeUiCujTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_tab_1").performClick()
+        composeRule.onNodeWithTag("sheet_tab_2").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("armor_body_diagram_card").fetchSemanticsNodes().isNotEmpty()
         }
@@ -2536,18 +2553,18 @@ class ComposeUiCujTest {
 
         // Scroll Overview down before circling through other tabs
         composeRule.onNodeWithTag("sheet_page_overview")
-            .performScrollToNode(hasTestTag("inventory_add_catalog_button"))
-        val shopBtnTopBefore = composeRule.onNodeWithTag("inventory_add_catalog_button")
+            .performScrollToNode(hasTestTag("overview_skills_card"))
+        val skillsTopBefore = composeRule.onNodeWithTag("overview_skills_card")
             .fetchSemanticsNode().boundsInRoot.top
 
-        // Swipe right from Overview (0) -> wraps directly to Magic (2)
+        // Swipe right from Overview (0) -> wraps directly to Allies (5)
         composeRule.onNodeWithTag("sheet_horizontal_pager").performTouchInput { swipeRight() }
         composeRule.waitUntil(timeoutMillis = 3_000) {
-            composeRule.onAllNodesWithTag("sheet_page_magic").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("sheet_page_allies").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_tab_2").assertIsSelected()
+        composeRule.onNodeWithTag("sheet_tab_5").assertIsSelected()
 
-        // Swipe left from Magic (2) -> wraps directly back to Overview (0)
+        // Swipe left from Allies (5) -> wraps directly back to Overview (0)
         composeRule.onNodeWithTag("sheet_horizontal_pager").performTouchInput { swipeLeft() }
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_overview").fetchSemanticsNodes().isNotEmpty()
@@ -2555,16 +2572,16 @@ class ComposeUiCujTest {
         composeRule.onNodeWithTag("sheet_tab_0").assertIsSelected()
 
         // Overview vertical scroll position is preserved after returning via the loop
-        val shopBtnTopAfter = composeRule.onNodeWithTag("inventory_add_catalog_button")
+        val skillsTopAfter = composeRule.onNodeWithTag("overview_skills_card")
             .fetchSemanticsNode().boundsInRoot.top
-        assertEquals(shopBtnTopBefore, shopBtnTopAfter, 2.0f)
+        assertEquals(skillsTopBefore, skillsTopAfter, 2.0f)
 
-        // Tapping tab 2 from tab 0 jumps directly without stopping at Combat (1)
-        composeRule.onNodeWithTag("sheet_tab_2").performClick()
+        // Tapping tab 3 (Powers) from tab 0 jumps directly to Powers page
+        composeRule.onNodeWithTag("sheet_tab_3").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_magic").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("sheet_tab_2").assertIsSelected()
+        composeRule.onNodeWithTag("sheet_tab_3").assertIsSelected()
     }
 }
 

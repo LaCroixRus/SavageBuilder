@@ -55,12 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.R
-import com.savagebuilder.app.model.CharacterBudgetSummary
 import com.savagebuilder.app.model.DerivedStats
-import com.savagebuilder.app.model.GearCategory
-import com.savagebuilder.app.model.InventoryContainer
-import com.savagebuilder.app.model.InventoryEntry
-import com.savagebuilder.app.model.SwadeAmmoRules
 import com.savagebuilder.app.model.SwadeAncestry
 import com.savagebuilder.app.model.SwadeAttribute
 import com.savagebuilder.app.model.SwadeCalculator
@@ -80,10 +75,8 @@ import com.savagebuilder.app.ui.components.DieBadge
 import com.savagebuilder.app.ui.components.DisabledModuleBadge
 import com.savagebuilder.app.ui.components.EmbeddedAncestryBadge
 import com.savagebuilder.app.ui.components.EmbeddedTraitBadge
-import com.savagebuilder.app.ui.components.InventoryContainerCard
 import com.savagebuilder.app.ui.components.ModuleSourceBadge
 import com.savagebuilder.app.ui.components.PaceWithRunTile
-import com.savagebuilder.app.ui.components.PurseCard
 import com.savagebuilder.app.ui.components.TraitDetailInfo
 import com.savagebuilder.app.ui.components.TraitsInteractiveCard
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
@@ -96,20 +89,11 @@ fun CharacterOverviewPage(
     ancestry: SwadeAncestry?,
     rank: SwadeRank,
     derived: DerivedStats,
-    budget: CharacterBudgetSummary,
-    containers: List<InventoryContainer>,
-    itemsByContainer: Map<String, List<InventoryEntry>>,
     viewModel: CharacterSheetViewModel,
     onPortraitClick: () -> Unit,
     onRenameClick: () -> Unit,
     onAncestryClick: () -> Unit = {},
-    onShowPurseDialog: () -> Unit,
-    onShowCatalogPicker: () -> Unit,
-    onShowCustomItemDialog: () -> Unit,
-    onShowAddContainerDialog: () -> Unit,
-    onSelectItemActions: (InventoryEntry) -> Unit,
     onSelectTraitDetails: (TraitDetailInfo) -> Unit,
-    onOpenNotesEditor: () -> Unit = {},
     onSaveBundleClick: (MissingEmbeddedBundle) -> Unit = {},
     listState: LazyListState = rememberLazyListState()
 ) {
@@ -427,16 +411,18 @@ fun CharacterOverviewPage(
             }
         }
 
-        // Attributes & Skills Dice Rolls
-        item {
+        // Independent Attributes Card
+        item(key = "overview_attributes_card") {
             ArtDecoFramedCard(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("overview_attributes_card")
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ArtDecoSectionHeader(
-                        title = stringResource(R.string.sheet_attrs_skills_roll)
+                        title = stringResource(R.string.sheet_attributes_card_title)
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -455,6 +441,8 @@ fun CharacterOverviewPage(
                                 shape = CutCornerShape(6.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CutCornerShape(6.dp))
                                     .clickable { viewModel.rollDice(attr.title(lang), die, attrMod) }
                                     .testTag("overview_attr_${attr.id}")
                             ) {
@@ -469,6 +457,23 @@ fun CharacterOverviewPage(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Independent Skills Card
+        item(key = "overview_skills_card") {
+            ArtDecoFramedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("overview_skills_card")
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ArtDecoSectionHeader(
+                        title = stringResource(R.string.sheet_skills_card_title)
+                    )
                     Text(
                         text = stringResource(R.string.sheet_learned_skills),
                         style = MaterialTheme.typography.labelMedium,
@@ -685,49 +690,12 @@ fun CharacterOverviewPage(
             }
         }
 
-        // Purse & Inventory Header
-        item {
-            PurseCard(
-                purseMoney = character.purseMoney ?: 0L,
-                totalWeightKg = budget.totalWeight,
-                loadLimitKg = budget.loadLimit,
-                isOverloaded = budget.isOverloaded,
-                onLongPressPurse = onShowPurseDialog,
-                onAddFromCatalog = onShowCatalogPicker,
-                onAddCustomItem = onShowCustomItemDialog,
-                onAddContainer = onShowAddContainerDialog
-            )
-        }
-
-        // Inventory Containers
-        items(containers, key = { it.id }) { container ->
-            InventoryContainerCard(
-                container = container,
-                items = itemsByContainer[container.id].orEmpty(),
-                onDecrementItem = { entry -> viewModel.adjustItemQuantity(entry.uid, -1) },
-                onIncrementItem = { entry ->
-                    val step = if (entry.isAmmoNormalized && entry.resolvedCategory() == GearCategory.AMMO) {
-                        SwadeAmmoRules.ammoPackSize(entry.catalogGearId)
-                    } else {
-                        1
-                    }
-                    viewModel.adjustItemQuantity(entry.uid, +step)
-                },
-                onLongPressItem = onSelectItemActions,
-                onDeleteContainer = if (!container.isSystem) {
-                    { viewModel.deleteCustomContainer(container.id) }
-                } else null
-            )
-        }
-
-        // Interactive Traits & Notes
-        item {
+        // Interactive Character Traits (Racial abilities, Hindrances, Edges)
+        item(key = "overview_traits_card") {
             TraitsInteractiveCard(
                 character = character,
                 ancestry = ancestry,
-                onSelectTrait = onSelectTraitDetails,
-                onNotesChange = viewModel::updateNotes,
-                onOpenNotesEditor = onOpenNotesEditor
+                onSelectTrait = onSelectTraitDetails
             )
             Spacer(modifier = Modifier.height(16.dp))
         }

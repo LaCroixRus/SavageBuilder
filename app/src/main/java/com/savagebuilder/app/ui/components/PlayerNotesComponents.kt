@@ -594,7 +594,7 @@ private fun NotesFormatLabelButton(
 }
 
 @Composable
-private fun NoteBlockView(
+internal fun NoteBlockView(
     block: NoteBlock,
     onToggleCheckbox: (Int) -> Unit,
     testTagPrefix: String

@@ -2,10 +2,20 @@ name: Android CI & Release
 
 on:
   push:
-    branches: [ production, Develop ]
+    branches: [ Develop, Production ]
+    paths-ignore:
+      - 'README.md'
+      - 'LICENSE'
   pull_request:
-    branches: [ production, Develop ]
+    branches: [ Develop, Production ]
+    paths-ignore:
+      - 'README.md'
+      - 'LICENSE'
   workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -44,89 +54,314 @@ jobs:
 
       - name: Analyze version and release channel
         id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
 
-          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)"
+          COMMIT_MSG="$(git log -1 --format=%B)"
+          export COMMIT_MSG
 
-          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
-            echo "::error::Could not parse versionName or versionCode from app/build.gradle.kts"
-            exit 1
-          fi
+          python3 - << 'PYEOF'
+          import os
+          import re
+          import subprocess
+          import sys
 
-          TAG_NAME="v${VERSION_NAME}"
-          TAG_LOWER="$(echo "$TAG_NAME" | tr '[:upper:]' '[:lower:]')"
+          with open("app/build.gradle.kts", "r", encoding="utf-8") as f:
+              gradle_text = f.read()
 
-          if ! [[ "$TAG_LOWER" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)([-.+].*)?$ ]]; then
-            echo "::error::Unsupported versionName format: ${VERSION_NAME}. Expected X.Y.Z or X.Y.Z-suffix."
-            exit 1
-          fi
+          vn_match = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', gradle_text, re.MULTILINE)
+          vc_match = re.search(r'^\s*versionCode\s*=\s*([0-9]+)', gradle_text, re.MULTILINE)
+          if not vn_match or not vc_match:
+              print("::error::Could not parse versionName or versionCode from app/build.gradle.kts")
+              sys.exit(1)
 
-          MAJOR="${BASH_REMATCH[1]}"
-          MINOR="${BASH_REMATCH[2]}"
-          PATCH="${BASH_REMATCH[3]}"
-          SUFFIX="${BASH_REMATCH[4]:-}"
+          version_name = vn_match.group(1).strip()
+          version_code = vc_match.group(1).strip()
 
-          if [ "$PATCH" -eq 0 ] && [ -z "$SUFFIX" ]; then
-            CHANNEL="stable"
-            IS_PRERELEASE="false"
-            TARGET_BRANCH="Releases"
-            TARGET_DIR="releases"
-          else
-            CHANNEL="unstable"
-            IS_PRERELEASE="true"
-            TARGET_BRANCH="Develop"
-            TARGET_DIR="app/release/unstable/${TAG_NAME}"
-          fi
+          ver_parsed = re.match(r'^(\d+\.\d+\.\d+)([-.+][A-Za-z0-9._-]+)?$', version_name)
+          if not ver_parsed:
+              print(f"::error::Unsupported versionName format: {version_name}. Expected X.Y.Z or X.Y.Z-suffix.")
+              sys.exit(1)
 
-          TAG_EXISTS="false"
-          if git ls-remote --exit-code --tags origin "refs/tags/${TAG_NAME}" >/dev/null 2>&1; then
-            TAG_EXISTS="true"
-          fi
+          base_version = ver_parsed.group(1)
+          suffix = ver_parsed.group(2) or ""
+          version_has_develop = "-develop" in suffix.lower()
 
-          SHOULD_PUBLISH="false"
-          if [ "${{ github.event_name }}" != "pull_request" ] && [ "$TAG_EXISTS" = "false" ]; then
-            SHOULD_PUBLISH="true"
-          fi
+          commit_msg = os.environ.get("COMMIT_MSG", "")
 
-          {
-            echo "version_name=${VERSION_NAME}"
-            echo "version_code=${VERSION_CODE}"
-            echo "tag_name=${TAG_NAME}"
-            echo "channel=${CHANNEL}"
-            echo "is_prerelease=${IS_PRERELEASE}"
-            echo "target_branch=${TARGET_BRANCH}"
-            echo "target_dir=${TARGET_DIR}"
-            echo "should_publish=${SHOULD_PUBLISH}"
-          } >> "$GITHUB_OUTPUT"
+          # Match explicit version tokens like "1.0.5-develop", "v1.0.5-develop", or "v1.0.5"
+          token_pattern = re.compile(
+              r'(?<![A-Za-z0-9._-])(v)?(\d+\.\d+\.\d+)(-(?:develop)(?:[.\-][A-Za-z0-9]+)?)?(?![A-Za-z0-9._-])',
+              re.IGNORECASE,
+          )
+          develop_versions = []
+          explicit_versions = []
 
-          {
-            echo "### Build Metadata"
-            echo "- Version: \`${VERSION_NAME}\` (code \`${VERSION_CODE}\`, tag \`${TAG_NAME}\`)"
-            echo "- Channel: \`${CHANNEL}\` (prerelease: \`${IS_PRERELEASE}\`)"
-            echo "- Target branch/dir: \`${TARGET_BRANCH}\` → \`${TARGET_DIR}/\`"
-            echo "- Tag already on origin: \`${TAG_EXISTS}\`"
-            echo "- Publish release: \`${SHOULD_PUBLISH}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+          for m in token_pattern.finditer(commit_msg):
+              has_v = bool(m.group(1))
+              ver = m.group(2)
+              dev_suffix = m.group(3)
+              prefix_window = commit_msg[max(0, m.start() - 24):m.start()].lower()
+              has_ver_keyword = bool(re.search(r'(?:version|release|верси[яией]|релиз)\s*[:=#]?\s*$', prefix_window))
+              if dev_suffix:
+                  develop_versions.append(ver)
+              elif has_v or has_ver_keyword:
+                  explicit_versions.append(ver)
 
-          echo "Parsed ${TAG_NAME} (code ${VERSION_CODE}): channel=${CHANNEL}, branch=${TARGET_BRANCH}, dir=${TARGET_DIR}, publish=${SHOULD_PUBLISH}"
+          bare_develop_flag = bool(re.search(r'(?:^|[\s(\[])-develop(?=$|[\s)\],:;!?.])', commit_msg, re.IGNORECASE))
+
+          # Reject numeric X.Y.Z mismatches between commit message and app/build.gradle.kts
+          for ver in develop_versions:
+              if ver != base_version:
+                  print(
+                      f"::error::Version mismatch: commit message specifies '{ver}-develop', "
+                      f"but app/build.gradle.kts has versionName='{version_name}' (base '{base_version}')."
+                  )
+                  sys.exit(1)
+
+          for ver in explicit_versions:
+              if ver != base_version:
+                  print(
+                      f"::error::Version mismatch: commit message specifies '{ver}', "
+                      f"but app/build.gradle.kts has versionName='{version_name}' (base '{base_version}')."
+                  )
+                  sys.exit(1)
+
+          commit_has_develop = bool(develop_versions) or bare_develop_flag
+          is_unstable = version_has_develop or commit_has_develop
+
+          if is_unstable:
+              channel = "unstable"
+              is_prerelease = "true"
+              target_branch = "Develop"
+              if version_has_develop:
+                  effective_version = version_name
+              else:
+                  effective_version = f"{base_version}-develop"
+                  print(
+                      f"::warning::Commit message requests '-develop' channel while app/build.gradle.kts "
+                      f"versionName is '{version_name}'. Treating release as unstable tag 'v{effective_version}'."
+                  )
+              apk_name = f"SavageBuilderDebug.v.{base_version}.apk"
+          else:
+              channel = "stable"
+              is_prerelease = "false"
+              target_branch = "Production"
+              effective_version = version_name
+              apk_name = f"SavageBuilder.v.{base_version}.apk"
+
+          tag_name = f"v{effective_version}"
+
+          ls_remote = subprocess.run(
+              ["git", "ls-remote", "--exit-code", "--tags", "origin", f"refs/tags/{tag_name}"],
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL,
+          )
+          tag_exists = ls_remote.returncode == 0
+          event_name = os.environ.get("EVENT_NAME", "")
+          should_publish = (event_name != "pull_request") and (not tag_exists)
+
+          outputs = {
+              "version_name": version_name,
+              "base_version": base_version,
+              "effective_version": effective_version,
+              "version_code": version_code,
+              "tag_name": tag_name,
+              "channel": channel,
+              "is_prerelease": is_prerelease,
+              "target_branch": target_branch,
+              "apk_name": apk_name,
+              "tag_exists": "true" if tag_exists else "false",
+              "should_publish": "true" if should_publish else "false",
+          }
+
+          github_output = os.environ.get("GITHUB_OUTPUT")
+          if github_output:
+              with open(github_output, "a", encoding="utf-8") as out:
+                  for k, v in outputs.items():
+                      out.write(f"{k}={v}\n")
+
+          summary_lines = [
+              "### Build Metadata",
+              f"- **Version:** `{effective_version}` (Gradle `versionName`: `{version_name}`, `versionCode`: `{version_code}`)",
+              f"- **Tag:** `{tag_name}`",
+              f"- **Channel:** `{channel}` (`prerelease`: `{is_prerelease}`)",
+              f"- **Target branch (source only, no APKs):** `{target_branch}`",
+              f"- **APK asset name:** `{apk_name}`",
+              f"- **Source branch:** `{os.environ.get('REF_NAME', '')}`",
+              f"- **Tag already exists on origin:** `{outputs['tag_exists']}`",
+              f"- **Publish GitHub Release:** `{outputs['should_publish']}`",
+              "",
+          ]
+          github_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if github_summary:
+              with open(github_summary, "a", encoding="utf-8") as s:
+                  s.write("\n".join(summary_lines))
+
+          print(
+              f"Detected {tag_name} (code {version_code}): channel={channel}, "
+              f"target_branch={target_branch}, apk={apk_name}, publish={outputs['should_publish']}"
+          )
+          PYEOF
 
       - name: Run unit and Robolectric tests
-        run: ./gradlew :app:testDebugUnitTest
+        id: tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace --continue
+
+      - name: Publish detailed test summary
+        if: always()
+        run: |
+          python3 - << 'PYEOF'
+          import glob
+          import os
+          import xml.etree.ElementTree as ET
+
+          xml_dir = "app/build/test-results/testDebugUnitTest"
+          xml_files = sorted(glob.glob(os.path.join(xml_dir, "TEST-*.xml")))
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+
+          if not xml_files:
+              msg = "No JUnit XML test results found (compilation may have failed before tests ran)."
+              print(f"::warning::{msg}")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as s:
+                      s.write(f"### Test Results\n\n> {msg}\n\n")
+              raise SystemExit(0)
+
+          total = 0
+          failures = 0
+          errors = 0
+          skipped = 0
+          total_time = 0.0
+          failed_cases = []
+
+          for path in xml_files:
+              try:
+                  tree = ET.parse(path)
+                  root = tree.getroot()
+              except ET.ParseError as exc:
+                  print(f"::warning::Failed to parse test report {path}: {exc}")
+                  continue
+
+              total += int(root.attrib.get("tests", 0))
+              failures += int(root.attrib.get("failures", 0))
+              errors += int(root.attrib.get("errors", 0))
+              skipped += int(root.attrib.get("skipped", 0))
+              total_time += float(root.attrib.get("time", 0.0))
+
+              for case in root.findall("testcase"):
+                  cls = case.attrib.get("classname", "unknown")
+                  name = case.attrib.get("name", "unknown")
+                  for node in list(case.findall("failure")) + list(case.findall("error")):
+                      exc_type = node.attrib.get("type", node.tag)
+                      message = (node.attrib.get("message") or "").strip()
+                      body = (node.text or "").strip()
+                      failed_cases.append((cls, name, exc_type, message, body))
+
+          passed = max(0, total - failures - errors - skipped)
+
+          # Emit GitHub annotations for failed tests (cap annotations to keep UI readable)
+          max_annotations = 25
+          for cls, name, exc_type, message, body in failed_cases[:max_annotations]:
+              short_msg = (message or body.splitlines()[0] if (message or body) else exc_type)
+              short_msg = " ".join(short_msg.replace("\r", " ").replace("\n", " ").split())
+              if len(short_msg) > 400:
+                  short_msg = short_msg[:397] + "..."
+              title = f"{cls}.{name}".replace("::", ":")
+              print(f"::error title={title}::{exc_type}: {short_msg}")
+          if len(failed_cases) > max_annotations:
+              print(
+                  f"::warning::{len(failed_cases) - max_annotations} additional test failures "
+                  "omitted from annotations; see Job Summary and uploaded test report artifact."
+              )
+
+          lines = [
+              "### Test Results (`:app:testDebugUnitTest`)",
+              "",
+              "| Total | Passed | Failed | Errors | Skipped | Duration |",
+              "| ---: | ---: | ---: | ---: | ---: | ---: |",
+              f"| {total} | {passed} | {failures} | {errors} | {skipped} | {total_time:.2f}s |",
+              "",
+          ]
+
+          if failed_cases:
+              lines.append("#### Failed Tests")
+              lines.append("")
+              for cls, name, exc_type, message, body in failed_cases:
+                  lines.append(f"<details>")
+                  lines.append(f"<summary><strong>{cls}.{name}</strong> — <code>{exc_type}</code></summary>")
+                  lines.append("")
+                  if message:
+                      lines.append(f"**Message:** `{message}`")
+                      lines.append("")
+                  if body:
+                      snippet = body[:4000]
+                      if len(body) > 4000:
+                          snippet += "\n... (truncated; see uploaded HTML/XML report artifact)"
+                      lines.append("```text")
+                      lines.append(snippet)
+                      lines.append("```")
+                  lines.append("</details>")
+                  lines.append("")
+          else:
+              lines.append("All unit and Robolectric tests passed.")
+              lines.append("")
+
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as s:
+                  s.write("\n".join(lines))
+
+          print(
+              f"Test summary: total={total}, passed={passed}, failures={failures}, "
+              f"errors={errors}, skipped={skipped}, duration={total_time:.2f}s"
+          )
+          PYEOF
+
+      - name: Upload test reports (HTML & XML)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ steps.meta.outputs.tag_name || github.run_number }}
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Build Debug APK
+        id: build_debug
         if: steps.meta.outputs.should_publish != 'true' || steps.meta.outputs.channel == 'unstable'
-        run: ./gradlew :app:assembleDebug
+        env:
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleDebug --stacktrace
+
+          mkdir -p dist
+          DEBUG_NAME="$APK_NAME"
+          if [ -z "$DEBUG_NAME" ]; then
+            DEBUG_NAME="SavageBuilderDebug.apk"
+          fi
+          APK_OUT="dist/${DEBUG_NAME}"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK_OUT"
+
+          {
+            echo "apk_name=${DEBUG_NAME}"
+            echo "apk_path=${APK_OUT}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Upload Debug APK artifact
         if: steps.meta.outputs.should_publish != 'true' || steps.meta.outputs.channel == 'unstable'
         uses: actions/upload-artifact@v4
         with:
           name: savage-builder-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.build_debug.outputs.apk_path }}
+          retention-days: 14
 
-      - name: Build signed Release APK (stable versions)
+      - name: Build signed Release APK (stable)
         id: build_stable
         if: steps.meta.outputs.should_publish == 'true' && steps.meta.outputs.channel == 'stable'
         env:
@@ -134,6 +369,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
         run: |
           set -euo pipefail
 
@@ -149,11 +385,10 @@ jobs:
 
           KEYSTORE_FILE="${RUNNER_TEMP}/my-upload-key.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
-          KEYSTORE_PATH="$KEYSTORE_FILE" ./gradlew :app:assembleRelease
+          KEYSTORE_PATH="$KEYSTORE_FILE" ./gradlew :app:assembleRelease --stacktrace
           rm -f "$KEYSTORE_FILE"
 
           mkdir -p dist
-          APK_NAME="savage-builder-${TAG_NAME}.apk"
           APK_OUT="dist/${APK_NAME}"
           cp app/build/outputs/apk/release/app-release.apk "$APK_OUT"
 
@@ -164,37 +399,23 @@ jobs:
 
       - name: Cleanup signing keystore
         if: always()
-        run: rm -f "${RUNNER_TEMP}/my-upload-key.jks" "${{ github.workspace }}/my-upload-key.jks"
-
-      - name: Prepare Unstable Debug APK
-        id: build_unstable
-        if: steps.meta.outputs.should_publish == 'true' && steps.meta.outputs.channel == 'unstable'
         env:
-          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          APK_NAME="savage-builder-${TAG_NAME}-debug.apk"
-          APK_OUT="dist/${APK_NAME}"
-          cp app/build/outputs/apk/debug/app-debug.apk "$APK_OUT"
+          WORKSPACE_DIR: ${{ github.workspace }}
+        run: rm -f "${RUNNER_TEMP}/my-upload-key.jks" "${WORKSPACE_DIR}/my-upload-key.jks"
 
-          {
-            echo "apk_name=${APK_NAME}"
-            echo "apk_path=${APK_OUT}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Compute SHA-256 and generate release notes
+      - name: Compute SHA-256 and generate bilingual release notes
         id: release_notes
         if: steps.meta.outputs.should_publish == 'true'
         env:
           TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          EFFECTIVE_VERSION: ${{ steps.meta.outputs.effective_version }}
+          BASE_VERSION: ${{ steps.meta.outputs.base_version }}
           CHANNEL: ${{ steps.meta.outputs.channel }}
           TARGET_BRANCH: ${{ steps.meta.outputs.target_branch }}
-          TARGET_DIR: ${{ steps.meta.outputs.target_dir }}
           STABLE_APK_NAME: ${{ steps.build_stable.outputs.apk_name }}
           STABLE_APK_PATH: ${{ steps.build_stable.outputs.apk_path }}
-          UNSTABLE_APK_NAME: ${{ steps.build_unstable.outputs.apk_name }}
-          UNSTABLE_APK_PATH: ${{ steps.build_unstable.outputs.apk_path }}
+          DEBUG_APK_NAME: ${{ steps.build_debug.outputs.apk_name }}
+          DEBUG_APK_PATH: ${{ steps.build_debug.outputs.apk_path }}
         run: |
           set -euo pipefail
 
@@ -202,58 +423,184 @@ jobs:
             APK_NAME="$STABLE_APK_NAME"
             APK_PATH="$STABLE_APK_PATH"
           else
-            APK_NAME="$UNSTABLE_APK_NAME"
-            APK_PATH="$UNSTABLE_APK_PATH"
+            APK_NAME="$DEBUG_APK_NAME"
+            APK_PATH="$DEBUG_APK_PATH"
+          fi
+
+          if [ -z "$APK_PATH" ] || [ ! -f "$APK_PATH" ]; then
+            echo "::error::Expected APK not found at '${APK_PATH}'"
+            exit 1
           fi
 
           SHA256_HEX="$(sha256sum "$APK_PATH" | awk '{print tolower($1)}')"
-          SHA256_PATH="dist/${APK_NAME}.sha256"
-          printf '%s  %s\n' "$SHA256_HEX" "$APK_NAME" > "$SHA256_PATH"
+          if ! [[ "$SHA256_HEX" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Computed invalid SHA-256 digest: '${SHA256_HEX}'"
+            exit 1
+          fi
 
           ASSETS_DIR="${RUNNER_TEMP}/release_assets"
           rm -rf "$ASSETS_DIR"
           mkdir -p "$ASSETS_DIR"
           cp "$APK_PATH" "${ASSETS_DIR}/${APK_NAME}"
-          cp "$SHA256_PATH" "${ASSETS_DIR}/${APK_NAME}.sha256"
 
-          PREV_TAG="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
-          if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "$TAG_NAME" ]; then
-            CHANGELOG="$(git log "${PREV_TAG}..HEAD" --pretty=format:'- %s (%h)' --no-merges)"
-          else
-            CHANGELOG="$(git log -n 20 --pretty=format:'- %s (%h)' --no-merges)"
-          fi
-          if [ -z "$CHANGELOG" ]; then
-            CHANGELOG="- Обновление до ${TAG_NAME}"
-          fi
+          SHA256_PATH="${ASSETS_DIR}/${APK_NAME}.sha256"
+          printf '%s  %s\n' "$SHA256_HEX" "$APK_NAME" > "$SHA256_PATH"
 
           BODY_PATH="${ASSETS_DIR}/release-notes.md"
-          {
-            echo "**Savage Builder — ${TAG_NAME}**"
-            echo ""
-            if [ "$CHANNEL" = "unstable" ]; then
-              echo "> Промежуточное обновление (prerelease / debug): исправление багов и доработка мелких функций."
-              echo "> Тестовый APK также сохранён в ветке \`${TARGET_BRANCH}\` по пути \`${TARGET_DIR}/${APK_NAME}\`."
-            else
-              echo "> Стабильный релиз (подписанный APK)."
-              echo "> Релизный APK также сохранён в ветке \`${TARGET_BRANCH}\` по пути \`${TARGET_DIR}/${APK_NAME}\`."
-            fi
-            echo ""
-            echo "### Изменения"
-            echo "$CHANGELOG"
-            echo ""
-            echo "### Контрольная сумма"
-            echo "SHA-256 (\`${APK_NAME}\`): \`${SHA256_HEX}\`"
-            echo ""
-            echo "> Unofficial fan product referencing the Savage Worlds game system from Pinnacle Entertainment Group (www.peginc.com). Free (\$0) non-commercial distribution. Source code licensed under AGPLv3; Savage Worlds rules, terms, and emblem excluded (see \`LICENSE\`)."
-          } > "$BODY_PATH"
+          export APK_NAME SHA256_HEX BODY_PATH
+
+          python3 - << 'PYEOF'
+          import os
+          import re
+          import sys
+
+          effective_version = os.environ["EFFECTIVE_VERSION"].strip()
+          base_version = os.environ["BASE_VERSION"].strip()
+          tag_name = os.environ["TAG_NAME"].strip()
+          channel = os.environ["CHANNEL"].strip()
+          target_branch = os.environ["TARGET_BRANCH"].strip()
+          apk_name = os.environ["APK_NAME"].strip()
+          sha256_hex = os.environ["SHA256_HEX"].strip().lower()
+          body_path = os.environ["BODY_PATH"].strip()
+
+          def extract_version_block(text: str, candidates: list[str]) -> str | None:
+              for ver in candidates:
+                  pattern = re.compile(
+                      rf'^##\s+\[?v?{re.escape(ver)}\]?(?:\s|$).*?\n(.*?)(?=^##\s|\Z)',
+                      re.IGNORECASE | re.MULTILINE | re.DOTALL,
+                  )
+                  m = pattern.search(text)
+                  if m:
+                      return m.group(1).strip()
+              return None
+
+          def extract_lang_section(block: str, heading: str) -> str | None:
+              pattern = re.compile(
+                  rf'^###\s+{heading}\s*\n(.*?)(?=^###\s|\Z)',
+                  re.IGNORECASE | re.MULTILINE | re.DOTALL,
+              )
+              m = pattern.search(block)
+              return m.group(1).strip() if m else None
+
+          en_notes = None
+          ru_notes = None
+          if os.path.isfile("CHANGELOG.md"):
+              with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+                  changelog = f.read()
+              candidates = [effective_version]
+              if base_version != effective_version:
+                  candidates.append(base_version)
+              block = extract_version_block(changelog, candidates)
+              if block:
+                  en_notes = extract_lang_section(block, r"English")
+                  ru_notes = extract_lang_section(block, r"Русский")
+
+          if not en_notes or not ru_notes:
+              missing = []
+              if not en_notes:
+                  missing.append("English")
+              if not ru_notes:
+                  missing.append("Русский")
+              if channel == "stable":
+                  print(
+                      f"::error::CHANGELOG.md is missing {', '.join(missing)} release notes "
+                      f"for version '{effective_version}' (or base '{base_version}'). "
+                      "Add '## [X.Y.Z]' with '### English' and '### Русский' sections before releasing."
+                  )
+                  sys.exit(1)
+              else:
+                  print(
+                      f"::warning::CHANGELOG.md is missing {', '.join(missing)} section for '{effective_version}'. "
+                      "Using neutral bilingual fallback text for this pre-release."
+                  )
+                  en_notes = en_notes or f"- Pre-release debug build `{tag_name}` from branch `{target_branch}`."
+                  ru_notes = ru_notes or f"- Предварительная debug-сборка `{tag_name}` из ветки `{target_branch}`."
+
+          if channel == "unstable":
+              subtitle_en = f"Pre-release debug build (`{tag_name}`, branch `{target_branch}`)."
+              subtitle_ru = f"Предварительная debug-сборка (`{tag_name}`, ветка `{target_branch}`)."
+          else:
+              subtitle_en = f"Stable signed release (`{tag_name}`, branch `{target_branch}`)."
+              subtitle_ru = f"Стабильный подписанный релиз (`{tag_name}`, ветка `{target_branch}`)."
+
+          checksum_line = f"SHA-256 (`{apk_name}`): `{sha256_hex}`"
+
+          # Verify compatibility with in-app Sha256Extractor.fromReleaseBody:
+          # primary rule matches a line containing apk_name + 64-hex digest; fallback uses label_re.
+          label_re = re.compile(r"sha[\s-]?256[^\r\n0-9a-fA-F]{0,20}([0-9a-fA-F]{64})", re.IGNORECASE)
+          hex64_re = re.compile(r"(?<![0-9a-fA-F])([0-9a-fA-F]{64})(?![0-9a-fA-F])")
+          matches_primary = (apk_name.lower() in checksum_line.lower()) and (hex64_re.search(checksum_line) is not None)
+          matches_fallback = label_re.search(checksum_line) is not None
+          if not (matches_primary or matches_fallback):
+              print(f"::error::Generated SHA-256 line does not satisfy in-app updater format: {checksum_line}")
+              sys.exit(1)
+
+          body = "\n".join([
+              f"**Savage Builder — {tag_name}**",
+              "",
+              f"> {subtitle_en}",
+              f"> {subtitle_ru}",
+              "",
+              "### English",
+              en_notes,
+              "",
+              "### Русский",
+              ru_notes,
+              "",
+              "### Checksum / Контрольная сумма",
+              checksum_line,
+              "",
+              "> Unofficial fan product referencing the Savage Worlds game system from Pinnacle Entertainment Group (www.peginc.com). Free ($0) non-commercial distribution. Source code licensed under AGPLv3; Savage Worlds rules, terms, and emblem excluded (see `LICENSE`).",
+              "",
+          ])
+
+          with open(body_path, "w", encoding="utf-8") as out:
+              out.write(body)
+          print(f"Prepared release notes with SHA-256 for {apk_name}")
+          PYEOF
 
           {
             echo "apk_name=${APK_NAME}"
             echo "apk_path=${ASSETS_DIR}/${APK_NAME}"
-            echo "sha256_path=${ASSETS_DIR}/${APK_NAME}.sha256"
+            echo "sha256_path=${SHA256_PATH}"
             echo "sha256_hex=${SHA256_HEX}"
             echo "body_path=${BODY_PATH}"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Sync source code to target branch (no APKs)
+        id: sync_branch
+        if: steps.meta.outputs.should_publish == 'true' && github.ref_name != steps.meta.outputs.target_branch
+        env:
+          TARGET_BRANCH: ${{ steps.meta.outputs.target_branch }}
+          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          SYNCED="false"
+          if git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
+            git fetch origin "$TARGET_BRANCH"
+            if git merge-base --is-ancestor "origin/${TARGET_BRANCH}" "$SOURCE_SHA"; then
+              git push origin "${SOURCE_SHA}:refs/heads/${TARGET_BRANCH}"
+              SYNCED="true"
+              echo "Fast-forwarded ${TARGET_BRANCH} to ${SOURCE_SHA} (from ${SOURCE_REF})."
+            else
+              MSG="Could not fast-forward '${TARGET_BRANCH}' from '${SOURCE_REF}' (${SOURCE_SHA}): remote '${TARGET_BRANCH}' has diverged history (e.g. legacy APK bot commits). No force-push performed; sync manually if desired."
+              echo "::warning::${MSG}"
+              {
+                echo "### Branch Sync Notice"
+                echo ""
+                echo "> ${MSG}"
+                echo ""
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            git push origin "${SOURCE_SHA}:refs/heads/${TARGET_BRANCH}"
+            SYNCED="true"
+            echo "Created branch ${TARGET_BRANCH} at ${SOURCE_SHA} (from ${SOURCE_REF})."
+          fi
+
+          echo "synced=${SYNCED}" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         if: steps.meta.outputs.should_publish == 'true'
@@ -269,7 +616,7 @@ jobs:
             ${{ steps.release_notes.outputs.sha256_path }}
 
       - name: Update README.md version for stable release
-        if: steps.meta.outputs.should_publish == 'true' && steps.meta.outputs.channel == 'stable' && github.ref_name == 'production'
+        if: steps.meta.outputs.should_publish == 'true' && steps.meta.outputs.channel == 'stable' && (github.ref_name == 'Production' || steps.sync_branch.outputs.synced == 'true')
         env:
           TAG_NAME: ${{ steps.meta.outputs.tag_name }}
         run: |
@@ -278,11 +625,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin production
-          git checkout -B production origin/production
+          git fetch origin Production
+          git checkout -B Production origin/Production
 
           python3 - << 'PYEOF'
-          import os, re, sys
+          import os
+          import re
+          import sys
 
           tag = os.environ["TAG_NAME"]
           path = "README.md"
@@ -293,13 +642,13 @@ jobs:
               r'(<p align="center">\s*<strong>)v[^<]+(</strong>\s*</p>)',
               rf'\g<1>{tag}\g<2>',
               content,
-              count=1
+              count=1,
           )
           updated, c2 = re.subn(
               r'(https://img\.shields\.io/badge/Download-)v[^-\s"]+(-D4AF37)',
               rf'\g<1>{tag}\g<2>',
               updated,
-              count=1
+              count=1,
           )
 
           if c1 != 1 or c2 != 1:
@@ -316,47 +665,9 @@ jobs:
           else
             git add README.md
             git commit -m "chore(readme): update version to ${TAG_NAME} [skip ci]"
-            git push origin production
+            git push origin Production
           fi
 
-      - name: Push APK to target branch (Develop or Releases)
-        if: steps.meta.outputs.should_publish == 'true'
-        env:
-          TARGET_BRANCH: ${{ steps.meta.outputs.target_branch }}
-          TARGET_DIR: ${{ steps.meta.outputs.target_dir }}
-          APK_NAME: ${{ steps.release_notes.outputs.apk_name }}
-          APK_SOURCE: ${{ steps.release_notes.outputs.apk_path }}
-          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
-          CHANNEL: ${{ steps.meta.outputs.channel }}
-        run: |
-          set -euo pipefail
-
-          rm -rf dist
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          if git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
-            git fetch origin "$TARGET_BRANCH"
-            git checkout -B "$TARGET_BRANCH" "origin/${TARGET_BRANCH}"
-          else
-            git checkout --orphan "$TARGET_BRANCH"
-            git rm -rf . >/dev/null 2>&1 || true
-          fi
-
-          mkdir -p "$TARGET_DIR"
-          cp "$APK_SOURCE" "${TARGET_DIR}/${APK_NAME}"
-
-          git add -f "${TARGET_DIR}/${APK_NAME}"
-          if git diff --cached --quiet; then
-            echo "No changes to commit on ${TARGET_BRANCH}"
-          else
-            if [ "$CHANNEL" = "unstable" ]; then
-              git commit -m "Add unstable debug APK ${APK_NAME} (${TAG_NAME}) - intermediate update [skip ci]"
-            else
-              git commit -m "Add stable release APK ${APK_NAME} (${TAG_NAME}) [skip ci]"
-            fi
-            git push origin "$TARGET_BRANCH"
-          fi
-
-          rm -rf "${RUNNER_TEMP}/release_assets"
+      - name: Cleanup temporary build outputs
+        if: always()
+        run: rm -rf dist "${RUNNER_TEMP}/release_assets"

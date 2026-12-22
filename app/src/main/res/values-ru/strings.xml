@@ -209,8 +209,11 @@
     <string name="sheet_rename_input_label">Имя персонажа</string>
     <string name="sheet_rename_empty_error">Введите имя персонажа</string>
     <string name="sheet_tab_overview">Персонаж</string>
+    <string name="sheet_tab_inventory">Инвентарь</string>
     <string name="sheet_tab_combat">Бой</string>
-    <string name="sheet_tab_magic">Мистические Силы</string>
+    <string name="sheet_tab_magic">Силы</string>
+    <string name="sheet_tab_notes">Заметки</string>
+    <string name="sheet_tab_allies">Союзники</string>
     <string name="sheet_error_load_image">Не удалось загрузить выбранное изображение</string>
     <string name="sheet_stat_pace">Шаг</string>
     <string name="sheet_stat_parry">Защита</string>
@@ -222,7 +225,13 @@
     <string name="sheet_bennies_dec_cd">Потратить фишку</string>
     <string name="sheet_bennies_inc_cd">Добавить фишку</string>
     <string name="sheet_attrs_skills_roll">Характеристики и Навыки (бросок)</string>
+    <string name="sheet_attributes_card_title">Характеристики (бросок)</string>
+    <string name="sheet_skills_card_title">Навыки (бросок)</string>
     <string name="sheet_learned_skills">Изученные навыки:</string>
+    <string name="inventory_empty_containers_hint">Контейнеров пока нет. Добавьте контейнер в блоке кошелька выше.</string>
+    <string name="notes_page_tap_to_edit_hint">Нажмите на текст для редактирования • Чекбоксы переключаются сразу</string>
+    <string name="allies_coming_soon_title">Союзники</string>
+    <string name="allies_coming_soon_desc">Этот раздел будет доступен в следующих обновлениях.</string>
     <string name="sheet_untrained_skills_spoiler">Неизученные навыки (d4−2) • %1$d</string>
     <string name="sheet_hide_untrained_cd">Скрыть неизученные навыки</string>
     <string name="sheet_show_untrained_cd">Показать неизученные навыки</string>
