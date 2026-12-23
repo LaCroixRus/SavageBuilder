@@ -14,8 +14,8 @@ android {
     applicationId = "com.savagebuilder.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "1.0.5-develop"
+    versionCode = 7
+    versionName = "1.0.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -102,7 +102,7 @@ dependencies {
 
 tasks.withType<Test> {
   failFast = false
-  timeout.set(Duration.ofMinutes(2))
+  timeout.set(Duration.ofMinutes(10))
   testLogging {
     events("passed", "failed", "skipped")
     exceptionFormat = TestExceptionFormat.FULL

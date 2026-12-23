@@ -6,7 +6,7 @@ Every version entry provides `### English` and `### Русский` sections con
 <!--
 Template for future releases:
 
-## [X.Y.Z] - YYYY-MM-DD (or ## [X.Y.Z-develop] - YYYY-MM-DD)
+## [X.Y.Z] - YYYY-MM-DD
 
 ### English
 - Describe added, changed, or fixed features.
@@ -15,21 +15,37 @@ Template for future releases:
 - Опишите добавленные, изменённые или исправленные возможности.
 -->
 
-## [1.0.5-develop] - 2026-12-22
+## [1.0.6] - 2026-12-23
+
+### English
+- **Attribute Rename (RU):** Renamed the **Spirit** attribute from «Дух» to «Характер» (short: «Хар») across creation, character cards, character sheet, edges, powers, and module templates, without changing supernatural spirit/ghost references.
+- **Builder Fixes:** Removed the non-functional **Abilities** («Особенности») button from Ancestry selection and highlighted the **Ancestry** («Раса») step chip as complete only after entering a character name.
+- **Notes & Copy Cleanup:** Simplified the Notes page header to show only the edit pencil icon; trimmed «Введите заметки…» / «Write notes…» from the editor placeholder; removed «(бросок)» / «(tap to roll)» from Attributes and Skills; removed the purse hold-to-edit hint; updated worn-items subtitle, search placeholder («I need a hero...» / «Ищем героя...»), settings dice animation text (without Art Deco wording), module prompt tab («Промпт»), and About text.
+- **CI/CD Reliability:** Removed `-develop` from release version and tag names (kept as a commit-message channel marker only), captured full Gradle output on compile/test failures into `.github/workflows/test-reports/latest-failure-report.md`, added pre-release/stable tag collision checks and XML failure guards, and raised the test task timeout to 10 minutes.
+
+### Русский
+- **Переименование характеристики:** характеристика «Дух» заменена на «Характер» (сокращённо «Хар») при создании, на карточках, в листе персонажа, чертах, силах и шаблонах модулей (упоминания духов/призраков не затронуты).
+- **Правки конструктора персонажа:** из выбора расы убрана кнопка «Особенности», а верхняя вкладка «Раса» теперь подсвечивается зелёным только после ввода имени.
+- **Заметки и тексты интерфейса:** на экране заметок убраны заголовок, подсказка и разделитель — оставлена только иконка карандаша; из подсказки редактора убрано «Введите заметки…»; убраны «(бросок)» из «Характеристик» и «Навыков» и подсказка у кошелька; обновлены подпись надетых вещей, поиск («Ищем героя...» / «I need a hero...»), описание анимации броска в настройках (без упоминания арт-деко), вкладка модулей («Промпт») и описание «О приложении».
+- **Надёжность CI/CD:** суффикс `-develop` убран из самой версии и тега (работает только в сообщении коммита), при ошибках компиляции и тестов сохраняется подробный отчёт с логом Gradle в `.github/workflows/test-reports/latest-failure-report.md`, добавлены проверка конфликта pre-release/stable тегов и защита от пропуска ошибок XML, увеличен таймаут тестов до 10 минут.
+
+## [1.0.5] - 2026-12-22
 
 ### English
 - **Six-Tab Character Sheet Layout:** Split the Character screen into dedicated **Character**, **Inventory**, **Notes**, and **Allies** (coming soon) tabs alongside **Combat** and **Powers**, in order: Character, Inventory, Combat, Powers, Notes, Allies.
 - **Expanding Icon-Only Tab Bar:** Inactive tabs display icons only with accessible `≥ 48.dp` touch targets, while the active tab smoothly expands to show both icon and full label; scrolls cleanly on narrow screens and large font scales.
-- **Character, Inventory, Notes & Allies Screens:** Split Attributes and Skills into separate cards on Character; moved Purse and all containers to Inventory; upgraded Notes to a full-height Markdown viewer with live checkbox toggling and tap-to-edit; added a clean Art Deco placeholder for Allies.
-- **Art Deco Tab Icons & Tab Rename:** Added custom vector icons for Combat (crossed swords), Powers (magic wand), and Inventory (twin-clasp purse), and renamed the Russian Powers tab from «Мистические Силы» to «Силы».
-- **Modern Android Compatibility Polish:** Synced status and navigation bar icon contrast with the in-app Dark/Light theme override, applied `safeDrawing` cutout insets to the character sheet screen, and constrained Notes width on tablets and foldables for better readability.
+- **Character, Inventory, Notes & Allies Screens:** Split Attributes and Skills into separate cards on Character; moved Purse and all containers to Inventory; upgraded Notes to a full-height Markdown viewer with live checkbox toggling, tap-to-edit, and a clean header showing only the edit pencil icon; added a clean Art Deco placeholder for Allies.
+- **Art Deco Tab Icons & Copy Polish:** Added custom vector icons for Combat (crossed swords), Powers (magic wand), and Inventory (twin-clasp purse); renamed Russian **Powers** tab to «Силы» and **Spirit** attribute to «Характер» («Хар»); updated search placeholder («I need a hero...» / «Ищем героя...»), worn items hint, notes editor placeholder, settings dice roll description, modules prompt tab, and About text.
+- **Builder Fixes:** Removed the non-functional **Abilities** («Особенности») button from Ancestry selection and highlighted the **Ancestry** («Раса») step chip as complete only after a character name is entered.
+- **Modern Android & CI/CD Improvements:** Synced status/navigation bar icon contrast with the in-app Dark/Light theme override, applied `safeDrawing` cutout insets to the character sheet, constrained Notes width on tablets/foldables, removed `-develop` from release version/tag names (kept as a commit-message channel marker only), captured full Gradle logs on CI failures, and saved detailed failure reports into `.github/workflows/test-reports/latest-failure-report.md`.
 
 ### Русский
 - **Шесть вкладок листа персонажа:** экран «Персонаж» разделён на отдельные разделы **Персонаж**, **Инвентарь**, **Заметки** и **Союзники** (скоро в обновлениях) в дополнение к **Бой** и **Силы**. Порядок вкладок: Персонаж, Инвентарь, Бой, Силы, Заметки, Союзники.
 - **Компактная расширяемая панель вкладок:** неактивные вкладки отображаются только иконками (зона нажатия `≥ 48.dp`), а активная плавно раскрывается с полным названием; панель удобно прокручивается на узких экранах и при крупном шрифте.
-- **Экраны Персонаж, Инвентарь, Заметки и Союзники:** Характеристики и Навыки вынесены в отдельные карточки; Кошелёк и все контейнеры перенесены в Инвентарь; Заметки открываются на весь экран с живыми чекбоксами и переходом в редактор по тапу; добавлена заглушка в стиле Art Deco для вкладки «Союзники».
-- **Иконки в стиле Art Deco и переименование вкладки:** добавлены векторные иконки для вкладок «Бой» (скрещённые мечи), «Силы» (волшебная палочка) и «Инвентарь» (ридикюль с двойной застёжкой), а вкладка «Мистические Силы» переименована в «Силы».
-- **Совместимость с современным Android:** синхронизирован контраст иконок системных панелей при ручном переключении тёмной/светлой темы, добавлены отступы `safeDrawing` для вырезов экрана на листе персонажа и ограничена максимальная ширина текста заметок на планшетах и складных устройствах.
+- **Экраны Персонаж, Инвентарь, Заметки и Союзники:** Характеристики и Навыки вынесены в отдельные карточки; Кошелёк и все контейнеры перенесены в Инвентарь; в Заметках убраны лишний заголовок, подсказка и разделитель — оставлена только иконка карандаша, живые чекбоксы и открытие редактора по тапу; добавлена заглушка для вкладки «Союзники».
+- **Иконки в стиле Art Deco и правки текстов:** добавлены векторные иконки для вкладок «Бой» (скрещённые мечи), «Силы» (волшебная палочка) и «Инвентарь» (ридикюль с двойной застёжкой); вкладка «Мистические Силы» переименована в «Силы», характеристика «Дух» — в «Характер» («Хар»); убраны подсказка у кошелька, «(бросок)» и «Введите заметки…»; обновлены поиск («Ищем героя...» / «I need a hero...»), подпись надетых вещей, описание броска в настройках, вкладка модулей («Промпт») и описание «О приложении».
+- **Правки конструктора персонажа:** из выбора расы убрана кнопка «Особенности», а верхняя вкладка «Раса» теперь подсвечивается зелёным только после ввода имени.
+- **Совместимость с современным Android и CI/CD:** синхронизирован контраст системных панелей с тёмной/светлой темой, добавлены отступы `safeDrawing` для вырезов экрана и ограничена ширина текста заметок на планшетах; убран суффикс `-develop` из самой версии и тега (он используется только в сообщении коммита для определения ветки); при падении тестов в CI сохраняется подробный отчёт с логом Gradle в `.github/workflows/test-reports/latest-failure-report.md`.
 
 ## [1.0.4] - 2026-12-22
 

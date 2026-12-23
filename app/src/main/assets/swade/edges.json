@@ -170,7 +170,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "−2 на все вражеские проверки сверхъестественных навыков, направленные на персонажа; урон от магии снижается на 2.",
     "nameEn": "Arcane Resistance",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -323,7 +323,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d6+",
+    "reqSummaryRu": "Новичок, Характер d6+",
     "descriptionRu": "+2 на проверки сопротивления страху, −2 на броски по таблице ужаса.",
     "nameEn": "Brave",
     "reqSummaryEn": "Novice, Spirit d6+",
@@ -405,7 +405,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "Бесплатный переброс проверок убеждения.",
     "nameEn": "Charismatic",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -427,7 +427,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "+2 к результату проверки параметра, переброшенной за фишку.",
     "nameEn": "Elan",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -882,7 +882,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Ветеран, Дух d8+, «Командный голос»",
+    "reqSummaryRu": "Ветеран, Характер d8+, «Командный голос»",
     "descriptionRu": "Статисты в командном радиусе получают +1 к урону, когда используют навык Драки.",
     "nameEn": "Fervor",
     "reqSummaryEn": "Veteran, Spirit d8+, Command",
@@ -955,7 +955,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Закалённый, Дух d8+, «Командный голос»",
+    "reqSummaryRu": "Закалённый, Характер d8+, «Командный голос»",
     "descriptionRu": "Может применять лидерские черты к диким картам.",
     "nameEn": "Natural Leader",
     "reqSummaryEn": "Seasoned, Spirit d8+, Command",
@@ -1557,7 +1557,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "Штрафы за ранения не влияют на проверки Выносливости, когда персонаж истекает кровью.",
     "nameEn": "Hard to Kill",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -2320,7 +2320,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Закалённый, Дух d6+, Мистический дар (любой)",
+    "reqSummaryRu": "Закалённый, Характер d6+, Мистический дар (любой)",
     "descriptionRu": "Персонаж восстанавливает 10 пунктов силы в час.",
     "nameEn": "Rapid Recharge",
     "reqSummaryEn": "Seasoned, Spirit d6+, Arcane Background (Any)",
@@ -2781,7 +2781,7 @@
         "value": 2.0
       }
     ],
-    "reqSummaryRu": "Новичок, Дух d6+, Выживание d8+",
+    "reqSummaryRu": "Новичок, Характер d6+, Выживание d8+",
     "descriptionRu": "+2 на проверки Выживания и Скрытности в дикой местности.",
     "nameEn": "Woodsman",
     "reqSummaryEn": "Novice, Spirit d6+, Survival d8+",
@@ -2803,7 +2803,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "Успешный бросок уловки против соперника позволяет снять состояние «отвлечён» или «уязвим» с одного из союзников.",
     "nameEn": "Bolster",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -2828,7 +2828,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Дикая карта, Новичок, Дух d8+",
+    "reqSummaryRu": "Дикая карта, Новичок, Характер d8+",
     "descriptionRu": "Герой может передавать фишки другим диким картам.",
     "nameEn": "Common Bond",
     "reqSummaryEn": "Wild Card, Novice, Spirit d8+",
@@ -2955,7 +2955,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Закалённый, Дух d8+",
+    "reqSummaryRu": "Закалённый, Характер d8+",
     "descriptionRu": "Раз в ход персонаж может применить уловку, основанную на Запугивании или Насмешке, ко всем противникам в пределах среднего шаблона. Исключительное действие.",
     "nameEn": "Rabble-Rouser",
     "reqSummaryEn": "Seasoned, Spirit d8+",
@@ -2977,7 +2977,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "Бесплатный переброс проверок помощи.",
     "nameEn": "Reliable",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -3043,7 +3043,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "+2 на проверки Смекалки и Характера при сопротивлении уловкам.",
     "nameEn": "Strong Willed",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -3065,7 +3065,7 @@
     ],
     "effects": [],
     "reqSummaryRu": "Новичок, «Железная воля»",
-    "descriptionRu": "+4 к проверкам Смекалки и Духа при сопротивлении уловкам.",
+    "descriptionRu": "+4 к проверкам Смекалки и Характера при сопротивлении уловкам.",
     "nameEn": "Iron Will",
     "reqSummaryEn": "Novice, Strong Willed",
     "descriptionEn": "+4 to Smarts and Spirit when resisting Tests."
@@ -3086,7 +3086,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "Раз в ход при проверке помощи, основанной на Выступлении или Убеждении, бросьте дополнительную кость навыка и примените результат к ещё одному союзнику. Исключительное действие.",
     "nameEn": "Work the Room",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -3146,7 +3146,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "Животным нравится герой, у него есть питомец. См. подробное описание.",
     "nameEn": "Beast Master",
     "reqSummaryEn": "Novice, Spirit d8+",
@@ -3173,7 +3173,7 @@
       }
     ],
     "effects": [],
-    "reqSummaryRu": "Новичок, Дух d8+, Драка d6+",
+    "reqSummaryRu": "Новичок, Характер d8+, Драка d6+",
     "descriptionRu": "+2 к урону против сверхъестественных злых существ или, наоборот, добрых.",
     "nameEn": "Champion",
     "reqSummaryEn": "Novice, Spirit d8+, Fighting d6+",
@@ -3239,7 +3239,7 @@
         "value": 2.0
       }
     ],
-    "reqSummaryRu": "Новичок, Дух d8+",
+    "reqSummaryRu": "Новичок, Характер d8+",
     "descriptionRu": "+2 на проверки Лечения — магического и обычного.",
     "nameEn": "Healer",
     "reqSummaryEn": "Novice, Spirit d8+",

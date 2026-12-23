@@ -298,7 +298,7 @@ fun PlayerNotesEditorDialog(
                         title = {
                             Column {
                                 Text(
-                                    text = stringResource(R.string.traits_notes_label),
+                                    text = stringResource(R.string.sheet_tab_notes),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,

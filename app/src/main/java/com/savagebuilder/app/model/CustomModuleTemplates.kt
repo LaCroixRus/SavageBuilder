@@ -38,7 +38,7 @@ object CustomModuleTemplates {
    • Если временно отключить модуль, персонажи этого мира НЕ потеряют свои расы, черты или вещи — они аккуратно пометятся до повторного включения модуля.
 
 5. Как сгенерировать модуль через нейросеть:
-   • Откройте соседнюю вкладку «Для ИИ (Промпт)», нажмите «Копировать промпт + схему» и вставьте в любую нейросеть вместе со страницами вашей книги правил или текстовым описанием сеттинга.
+   • Откройте соседнюю вкладку «Промпт», нажмите «Копировать промпт + схему» и вставьте в любую нейросеть вместе со страницами вашей книги правил или текстовым описанием сеттинга.
    • Сохраните выданный JSON/JSONC в файл и загрузите через кнопку «Загрузить модуль».
 """.trimIndent()
 
@@ -84,7 +84,7 @@ HOW TO CREATE AND IMPORT CUSTOM MODULES
 6. Атрибуты (`linkedAttribute`, `attr`):
    - `"swade_core:attr_agility"` (Ловкость)
    - `"swade_core:attr_smarts"` (Смекалка)
-   - `"swade_core:attr_spirit"` (Дух)
+   - `"swade_core:attr_spirit"` (Характер)
    - `"swade_core:attr_strength"` (Сила)
    - `"swade_core:attr_vigor"` (Выносливость)
 7. Ранги (`rank`, `minRank`): `"novice"` | `"seasoned"` | `"veteran"` | `"heroic"` | `"legendary"`.
@@ -525,7 +525,7 @@ REFERENCE JSONC PACKAGE SCHEMA:
         { "type": "attr", "attr": "swade_core:attr_spirit", "minDie": 6 }
       ],
       "effects": [],
-      "reqSummaryRu": "Новичок, Дух d6+",
+      "reqSummaryRu": "Новичок, Характер d6+",
       "reqSummaryEn": "Novice, Spirit d6+",
       "descriptionRu": "Открывает навык «Резонанс», даёт 3 стартовые силы и 15 ПС.",
       "descriptionEn": "Unlocks Resonance skill with 3 starting powers and 15 Power Points.",

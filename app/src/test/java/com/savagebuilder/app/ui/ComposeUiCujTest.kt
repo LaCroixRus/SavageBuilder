@@ -975,11 +975,8 @@ class ComposeUiCujTest {
             }
         }
 
-        composeRule.onNode(verticalLazyList)
-            .performScrollToNode(hasTestTag("open_abilities_catalog_button"))
-        composeRule.onNodeWithTag("open_abilities_catalog_button").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Особенности (48)").assertIsDisplayed()
-        assertTrue(composeRule.onAllNodesWithText("Способности (48)").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("open_abilities_catalog_button").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Особенности (48)").fetchSemanticsNodes().isEmpty())
 
         composeRule.onAllNodes(horizontalLazyList)[0]
             .performScrollToNode(hasTestTag("step_tab_edges"))

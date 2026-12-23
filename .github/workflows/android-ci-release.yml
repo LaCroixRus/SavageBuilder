@@ -59,6 +59,8 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -66,10 +68,13 @@ jobs:
           export COMMIT_MSG
 
           python3 - << 'PYEOF'
+          import json
           import os
           import re
           import subprocess
           import sys
+          import urllib.error
+          import urllib.request
 
           with open("app/build.gradle.kts", "r", encoding="utf-8") as f:
               gradle_text = f.read()
@@ -85,12 +90,18 @@ jobs:
 
           ver_parsed = re.match(r'^(\d+\.\d+\.\d+)([-.+][A-Za-z0-9._-]+)?$', version_name)
           if not ver_parsed:
-              print(f"::error::Unsupported versionName format: {version_name}. Expected X.Y.Z or X.Y.Z-suffix.")
+              print(f"::error::Unsupported versionName format: {version_name}. Expected X.Y.Z.")
               sys.exit(1)
 
           base_version = ver_parsed.group(1)
           suffix = ver_parsed.group(2) or ""
           version_has_develop = "-develop" in suffix.lower()
+
+          if version_has_develop:
+              print(
+                  f"::warning::app/build.gradle.kts versionName='{version_name}' contains '-develop'. "
+                  f"Use clean versionName='{base_version}' and put '-develop' only in the commit message."
+              )
 
           commit_msg = os.environ.get("COMMIT_MSG", "")
 
@@ -133,29 +144,22 @@ jobs:
                   sys.exit(1)
 
           commit_has_develop = bool(develop_versions) or bare_develop_flag
-          is_unstable = version_has_develop or commit_has_develop
+          is_unstable = commit_has_develop or version_has_develop
+
+          # The published version/tag never carries "-develop": "-develop" is only the commit-message channel marker.
+          effective_version = base_version
+          tag_name = f"v{base_version}"
 
           if is_unstable:
               channel = "unstable"
               is_prerelease = "true"
               target_branch = "Develop"
-              if version_has_develop:
-                  effective_version = version_name
-              else:
-                  effective_version = f"{base_version}-develop"
-                  print(
-                      f"::warning::Commit message requests '-develop' channel while app/build.gradle.kts "
-                      f"versionName is '{version_name}'. Treating release as unstable tag 'v{effective_version}'."
-                  )
               apk_name = f"SavageBuilderDebug.v.{base_version}.apk"
           else:
               channel = "stable"
               is_prerelease = "false"
               target_branch = "Production"
-              effective_version = version_name
               apk_name = f"SavageBuilder.v.{base_version}.apk"
-
-          tag_name = f"v{effective_version}"
 
           ls_remote = subprocess.run(
               ["git", "ls-remote", "--exit-code", "--tags", "origin", f"refs/tags/{tag_name}"],
@@ -163,7 +167,45 @@ jobs:
               stderr=subprocess.DEVNULL,
           )
           tag_exists = ls_remote.returncode == 0
+          existing_is_prerelease = None
+
           event_name = os.environ.get("EVENT_NAME", "")
+          repository = os.environ.get("REPOSITORY", "")
+          token = os.environ.get("GITHUB_TOKEN", "")
+          if tag_exists and repository and token:
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repository}/releases/tags/{tag_name}",
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "User-Agent": "SavageBuilder-CI",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      rel_data = json.loads(resp.read().decode("utf-8"))
+                      existing_is_prerelease = bool(rel_data.get("prerelease", False))
+              except urllib.error.HTTPError as exc:
+                  if exc.code != 404:
+                      print(f"::warning::Could not inspect existing release '{tag_name}': HTTP {exc.code}")
+              except Exception as exc:
+                  print(f"::warning::Could not inspect existing release '{tag_name}': {exc}")
+
+          if event_name != "pull_request" and tag_exists and channel == "stable" and existing_is_prerelease is True:
+              print(
+                  f"::error::Tag '{tag_name}' already exists as a pre-release. "
+                  f"Delete the pre-release tag '{tag_name}' on GitHub or bump versionName in app/build.gradle.kts "
+                  f"before publishing stable release '{tag_name}'."
+              )
+              sys.exit(1)
+
+          if tag_exists and event_name != "pull_request":
+              state_label = "pre-release" if existing_is_prerelease else "release"
+              print(
+                  f"::notice::Tag '{tag_name}' already exists ({state_label}); "
+                  "tests and build will run, but no duplicate GitHub Release will be published."
+              )
+
           should_publish = (event_name != "pull_request") and (not tag_exists)
 
           outputs = {
@@ -190,7 +232,7 @@ jobs:
               "### Build Metadata",
               f"- **Version:** `{effective_version}` (Gradle `versionName`: `{version_name}`, `versionCode`: `{version_code}`)",
               f"- **Tag:** `{tag_name}`",
-              f"- **Channel:** `{channel}` (`prerelease`: `{is_prerelease}`)",
+              f"- **Channel:** `{channel}` (`prerelease`: `{is_prerelease}` — detected via `-develop` marker in commit message)",
               f"- **Target branch (source only, no APKs):** `{target_branch}`",
               f"- **APK asset name:** `{apk_name}`",
               f"- **Source branch:** `{os.environ.get('REF_NAME', '')}`",
@@ -211,9 +253,12 @@ jobs:
 
       - name: Run unit and Robolectric tests
         id: tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace --continue
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --stacktrace --continue 2>&1 | tee "${RUNNER_TEMP}/gradle-test.log"
 
       - name: Publish detailed test summary
+        id: test_summary
         if: always()
         env:
           TESTS_OUTCOME: ${{ steps.tests.outcome }}
@@ -248,25 +293,47 @@ jobs:
           run_url = f"{server_url}/{repository}/actions/runs/{run_id}" if repository and run_id else ""
           now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
+          gradle_log_path = os.path.join(runner_temp, "gradle-test.log")
+          gradle_log_tail = ""
+          if os.path.isfile(gradle_log_path):
+              with open(gradle_log_path, "r", encoding="utf-8", errors="replace") as lf:
+                  gradle_log_tail = lf.read()[-15000:].strip()
+
           if not xml_files:
-              msg = "No JUnit XML test results found (compilation may have failed before tests ran)."
-              print(f"::warning::{msg}")
+              msg = "No JUnit XML test results found (compilation or Gradle execution failed before tests ran)."
+              print(f"::error::{msg}")
+              if gradle_log_tail:
+                  print("::group::Gradle test log tail")
+                  print(gradle_log_tail)
+                  print("::endgroup::")
               if summary_path:
                   with open(summary_path, "a", encoding="utf-8") as s:
                       s.write(f"### Test Results\n\n> {msg}\n\n")
+                      if gradle_log_tail:
+                          s.write("```text\n" + gradle_log_tail[-4000:] + "\n```\n\n")
               if tests_outcome == "failure":
+                  report_lines = [
+                      f"# Test Failure Report — `{tag_name or f'run-{run_number}'}`",
+                      "",
+                      f"- **Date (UTC):** {now_utc}",
+                      f"- **Branch:** `{ref_name}`",
+                      f"- **Commit:** `{commit_sha}`",
+                      f"- **Workflow Run:** {run_url or f'run #{run_number}'}",
+                      "",
+                      f"> {msg}",
+                      "",
+                  ]
+                  if gradle_log_tail:
+                      report_lines.extend([
+                          "## Gradle Output (tail)",
+                          "",
+                          "```text",
+                          gradle_log_tail,
+                          "```",
+                          "",
+                      ])
                   with open(report_path, "w", encoding="utf-8") as r:
-                      r.write("\n".join([
-                          f"# Test Failure Report — `{tag_name or f'run-{run_number}'}`",
-                          "",
-                          f"- **Date (UTC):** {now_utc}",
-                          f"- **Branch:** `{ref_name}`",
-                          f"- **Commit:** `{commit_sha}`",
-                          f"- **Workflow Run:** {run_url or f'run #{run_number}'}",
-                          "",
-                          f"> {msg}",
-                          "",
-                      ]))
+                      r.write("\n".join(report_lines))
               raise SystemExit(0)
 
           total = 0
@@ -429,15 +496,50 @@ jobs:
               with open(report_path, "w", encoding="utf-8") as r:
                   r.write("\n".join(report_lines))
               print(f"Generated detailed failure report at {report_path}")
+          elif tests_outcome == "failure":
+              report_lines = [
+                  f"# Test Failure Report — `{tag_name or f'run-{run_number}'}`",
+                  "",
+                  f"- **Date (UTC):** {now_utc}",
+                  f"- **Branch:** `{ref_name}`",
+                  f"- **Commit:** `{commit_sha}`",
+                  f"- **Workflow Run:** {run_url or f'run #{run_number}'}",
+                  "",
+                  "| Total | Passed | Failed | Errors | Skipped | Duration |",
+                  "| ---: | ---: | ---: | ---: | ---: | ---: |",
+                  f"| {total} | {passed} | {failures} | {errors} | {skipped} | {total_time:.2f}s |",
+                  "",
+                  "> Gradle test task failed without listing failing testcases in XML (e.g. crash, timeout, or post-test verification error).",
+                  "",
+              ]
+              if gradle_log_tail:
+                  report_lines.extend([
+                      "## Gradle Output (tail)",
+                      "",
+                      "```text",
+                      gradle_log_tail,
+                      "```",
+                      "",
+                  ])
+              with open(report_path, "w", encoding="utf-8") as r:
+                  r.write("\n".join(report_lines))
+              print(f"Generated Gradle failure report at {report_path}")
 
           print(
               f"Test summary: total={total}, passed={passed}, failures={failures}, "
               f"errors={errors}, skipped={skipped}, duration={total_time:.2f}s"
           )
+
+          if (failures > 0 or errors > 0) and tests_outcome != "failure":
+              print(
+                  f"::error::JUnit XML reports contain failures={failures}, errors={errors}, "
+                  f"but Gradle step outcome was '{tests_outcome}'. Failing workflow."
+              )
+              raise SystemExit(1)
           PYEOF
 
       - name: Save test failure report to workflow folder
-        if: always() && steps.tests.outcome == 'failure' && github.event_name == 'push'
+        if: always() && (steps.tests.outcome == 'failure' || steps.test_summary.outcome == 'failure') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         continue-on-error: true
         env:
           REF_NAME: ${{ github.ref_name }}
@@ -473,13 +575,14 @@ jobs:
           git commit -m "ci: save test failure report (${LABEL}) [skip ci]"
           git push origin "HEAD:refs/heads/${REF_NAME}"
 
-      - name: Upload test reports (Markdown, HTML & XML)
+      - name: Upload test reports (Markdown, Gradle Log, HTML & XML)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-reports-${{ steps.meta.outputs.tag_name || github.run_number }}
           path: |
             ${{ runner.temp }}/test-failure-report.md
+            ${{ runner.temp }}/gradle-test.log
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
           if-no-files-found: warn

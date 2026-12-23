@@ -97,8 +97,8 @@ enum class SwadeAttribute(
     ),
     SPIRIT(
         id = "swade_core:attr_spirit",
-        titleRu = "Дух",
-        shortRu = "Дух",
+        titleRu = "Характер",
+        shortRu = "Хар",
         descriptionRu = "Воля, уверенность и внутренняя сила.",
         titleEn = "Spirit",
         shortEn = "Spi",

@@ -30,7 +30,7 @@
     <string name="roster_empty_import_cta">Импортировать JSON</string>
     <string name="roster_attr_short_agility">Лвк</string>
     <string name="roster_attr_short_smarts">Смк</string>
-    <string name="roster_attr_short_spirit">Дух</string>
+    <string name="roster_attr_short_spirit">Хар</string>
     <string name="roster_attr_short_strength">Сил</string>
     <string name="roster_attr_short_vigor">Вын</string>
     <string name="roster_stat_pace">Шаг: %1$d</string>
@@ -62,7 +62,7 @@
     <string name="folder_delete_cd">Удалить папку</string>
     <string name="folder_search_open_cd">Поиск по папкам и героям</string>
     <string name="folder_search_close_cd">Закрыть поиск</string>
-    <string name="folder_search_placeholder">Поиск героя или папки...</string>
+    <string name="folder_search_placeholder">Ищем героя...</string>
     <string name="folder_search_folders_header">Найденные папки</string>
     <string name="folder_search_heroes_header">Найденные герои</string>
     <string name="folder_search_empty_title">Ничего не найдено</string>
@@ -170,7 +170,7 @@
     <string name="builder_preview_banner">Предпросмотр перед созданием: после нажатия «Создать персонажа» базовые параметры будут зафиксированы, а остаток денег перейдёт в Кошелёк.</string>
     <string name="builder_crest_cd">Герб персонажа</string>
     <string name="builder_preview_overload">Перегруз по весу: −2 Шаг, −2 Бег, −2 Ловкость и её навыки</string>
-    <string name="builder_preview_roll_hint">Характеристики и Навыки (нажмите для броска)</string>
+    <string name="builder_preview_roll_hint">Характеристики и Навыки</string>
     <string name="builder_preview_summary_title">Особенности и Арсенал</string>
     <string name="builder_preview_racial_abilities">Особенности расы</string>
     <string name="builder_preview_heritage_elven">" (Эльфийское наследие)"</string>
@@ -224,12 +224,11 @@
     <string name="sheet_bennies">Фишки</string>
     <string name="sheet_bennies_dec_cd">Потратить фишку</string>
     <string name="sheet_bennies_inc_cd">Добавить фишку</string>
-    <string name="sheet_attrs_skills_roll">Характеристики и Навыки (бросок)</string>
-    <string name="sheet_attributes_card_title">Характеристики (бросок)</string>
-    <string name="sheet_skills_card_title">Навыки (бросок)</string>
+    <string name="sheet_attrs_skills_roll">Характеристики и Навыки</string>
+    <string name="sheet_attributes_card_title">Характеристики</string>
+    <string name="sheet_skills_card_title">Навыки</string>
     <string name="sheet_learned_skills">Изученные навыки:</string>
     <string name="inventory_empty_containers_hint">Контейнеров пока нет. Добавьте контейнер в блоке кошелька выше.</string>
-    <string name="notes_page_tap_to_edit_hint">Нажмите на текст для редактирования • Чекбоксы переключаются сразу</string>
     <string name="allies_coming_soon_title">Союзники</string>
     <string name="allies_coming_soon_desc">Этот раздел будет доступен в следующих обновлениях.</string>
     <string name="sheet_untrained_skills_spoiler">Неизученные навыки (d4−2) • %1$d</string>
@@ -328,7 +327,7 @@
     <string name="traits_edge_badge">Черта • %1$s</string>
     <string name="traits_edge_reqs">Требования: %1$s</string>
     <string name="traits_background_label">Предыстория</string>
-    <string name="traits_notes_label">Заметки игрока</string>
+    <string name="traits_notes_label">Заметки</string>
     <string name="traits_show_desc_cd">Показать описание: %1$s</string>
     <string name="magic_pp_available">Пункты Силы</string>
     <string name="magic_pp_ratio">%1$d / %2$d ПС</string>
@@ -380,14 +379,13 @@
     <string name="power_shop_btn_locked">Ранг: %1$s</string>
     <string name="power_shop_empty">Силы по заданному фильтру не найдены.</string>
     <string name="inv_purse_title">Кошелёк</string>
-    <string name="inv_purse_hint">Удерживайте сумму для изменения</string>
     <string name="inv_purse_edit_cd">Изменить деньги в кошельке</string>
     <string name="inv_total_weight">Общий вес: %1$s / %2$s кг</string>
     <string name="inv_overload_suffix">" (ПЕРЕГРУЗКА)"</string>
     <string name="inv_shop_button">Магазин</string>
     <string name="inv_custom_button">Вручную</string>
     <string name="inv_add_container_button">Добавить свою категорию (контейнер)</string>
-    <string name="inv_container_worn_sub">Броня и Защита учитываются только отсюда</string>
+    <string name="inv_container_worn_sub">На Защиту влияют только надетые на себя вещи</string>
     <string name="inv_container_backpack_sub">Походное снаряжение и припасы</string>
     <string name="inv_container_custom_worn_sub">Подсумок на себе</string>
     <string name="inv_container_custom_backpack_sub">Подсумок в рюкзаке</string>
@@ -489,7 +487,7 @@
     <string name="settings_theme_system">Система</string>
     <string name="settings_dice_section">Броски кубиков</string>
     <string name="settings_fullscreen_dice_title">Полноэкранный бросок кубиков</string>
-    <string name="settings_fullscreen_dice_desc">Арт-деко анимация броска дайсов поверх экрана</string>
+    <string name="settings_fullscreen_dice_desc">Анимация броска дайсов поверх экрана</string>
     <string name="settings_popup_duration_title">Время показа результата броска</string>
     <string name="settings_popup_duration_short">2 сек</string>
     <string name="settings_popup_duration_normal">3.5 сек</string>
@@ -502,7 +500,7 @@
     <string name="settings_about_button">О приложении</string>
     <string name="about_dialog_title">О приложении</string>
     <string name="about_version_format">Версия %1$s</string>
-    <string name="about_description">Конструктор персонажей и интерактивный чарник для настольной ролевой игры Savage Worlds (SWADE) с бросками кубиков, инвентарём и учётом мистических сил.</string>
+    <string name="about_description">Конструктор и интерактивный лист персонажей для настольной ролевой игры Savage Worlds (SWADE) с бросками кубиков, инвентарём и учётом мистических сил.</string>
     <string name="about_license_button">Fan Product / О лицензии</string>
     <string name="license_dialog_title">Лицензия Fan Product</string>
     <string name="license_text_en">This application references the Savage Worlds game system, available from Pinnacle Entertainment Group at www.peginc.com. Savage Worlds and all associated logos and trademarks are copyrights of Pinnacle Entertainment Group. Used with permission. Pinnacle makes no representation or warranty as to the quality, viability, or suitability for purpose of this product.</string>
@@ -595,7 +593,7 @@
     <string name="modules_deleted_msg">Модуль «%1$s» удалён</string>
     <string name="modules_guide_title">Руководство и ИИ-шаблон</string>
     <string name="modules_guide_tab_user">Инструкция</string>
-    <string name="modules_guide_tab_ai">Для ИИ (Промпт)</string>
+    <string name="modules_guide_tab_ai">Промпт</string>
     <string name="modules_copy_prompt_btn">Копировать промпт + схему</string>
     <string name="modules_prompt_copied">Промпт и JSONC-схема скопированы в буфер</string>
     <string name="modules_export_sample_btn">Скачать тестовый модуль</string>
@@ -947,7 +945,7 @@
     <string name="notes_preview_more_hint">Нажмите, чтобы открыть все заметки…</string>
     <string name="notes_tab_edit">Правка</string>
     <string name="notes_tab_preview">Просмотр</string>
-    <string name="notes_editor_placeholder">Введите заметки… Поддерживаются # заголовки, **жирный**, *курсив*, &lt;u&gt;подчёркнутый&lt;/u&gt;, ~~зачёркнутый~~, 1. списки и - [ ] чекбоксы.</string>
+    <string name="notes_editor_placeholder">Поддерживаются # заголовки, **жирный**, *курсив*, &lt;u&gt;подчёркнутый&lt;/u&gt;, ~~зачёркнутый~~, 1. списки и - [ ] чекбоксы.</string>
     <string name="notes_fmt_bold">Жирный</string>
     <string name="notes_fmt_italic">Курсив</string>
     <string name="notes_fmt_underline">Подчёркнутый</string>

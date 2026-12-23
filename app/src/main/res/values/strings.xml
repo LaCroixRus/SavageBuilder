@@ -68,7 +68,7 @@
     <string name="folder_delete_cd">Delete folder</string>
     <string name="folder_search_open_cd">Search folders and heroes</string>
     <string name="folder_search_close_cd">Close search</string>
-    <string name="folder_search_placeholder">Search hero or folder...</string>
+    <string name="folder_search_placeholder">I need a hero...</string>
     <string name="folder_search_folders_header">Matching Folders</string>
     <string name="folder_search_heroes_header">Matching Heroes</string>
     <string name="folder_search_empty_title">Nothing found</string>
@@ -178,7 +178,7 @@
     <string name="builder_preview_banner">Creation preview: tapping “Create Character” locks initial traits and transfers remaining funds into your Purse.</string>
     <string name="builder_crest_cd">Character crest</string>
     <string name="builder_preview_overload">Encumbered: −2 Pace, −2 Running, −2 Agility &amp; Agility skills</string>
-    <string name="builder_preview_roll_hint">Attributes &amp; Skills (tap to roll)</string>
+    <string name="builder_preview_roll_hint">Attributes &amp; Skills</string>
     <string name="builder_preview_summary_title">Traits &amp; Loadout</string>
     <string name="builder_preview_racial_abilities">Ancestral Abilities</string>
     <string name="builder_preview_heritage_elven"> (Elven Heritage)</string>
@@ -234,12 +234,11 @@
     <string name="sheet_bennies">Bennies</string>
     <string name="sheet_bennies_dec_cd">Spend Benny</string>
     <string name="sheet_bennies_inc_cd">Add Benny</string>
-    <string name="sheet_attrs_skills_roll">Attributes &amp; Skills (tap to roll)</string>
-    <string name="sheet_attributes_card_title">Attributes (tap to roll)</string>
-    <string name="sheet_skills_card_title">Skills (tap to roll)</string>
+    <string name="sheet_attrs_skills_roll">Attributes &amp; Skills</string>
+    <string name="sheet_attributes_card_title">Attributes</string>
+    <string name="sheet_skills_card_title">Skills</string>
     <string name="sheet_learned_skills">Trained Skills:</string>
     <string name="inventory_empty_containers_hint">No containers yet. Add one using the purse card above.</string>
-    <string name="notes_page_tap_to_edit_hint">Tap text to edit • Toggle checkboxes directly</string>
     <string name="allies_coming_soon_title">Allies</string>
     <string name="allies_coming_soon_desc">This section will be available in upcoming updates.</string>
     <string name="sheet_untrained_skills_spoiler">Unskilled (d4−2) • %1$d</string>
@@ -396,14 +395,13 @@
 
     <!-- Inventory & Dialogs -->
     <string name="inv_purse_title">Purse</string>
-    <string name="inv_purse_hint">Hold balance to edit</string>
     <string name="inv_purse_edit_cd">Edit funds in purse</string>
     <string name="inv_total_weight">Total weight: %1$s / %2$s kg</string>
     <string name="inv_overload_suffix"> (ENCUMBERED)</string>
     <string name="inv_shop_button">Shop</string>
     <string name="inv_custom_button">Custom</string>
     <string name="inv_add_container_button">Add Custom Container / Pouch</string>
-    <string name="inv_container_worn_sub">Armor and Parry apply only from here</string>
+    <string name="inv_container_worn_sub">Only worn items affect Parry</string>
     <string name="inv_container_backpack_sub">Travel gear and supplies</string>
     <string name="inv_container_custom_worn_sub">Worn pouch</string>
     <string name="inv_container_custom_backpack_sub">Pouch in backpack</string>
@@ -511,7 +509,7 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_dice_section">Dice Rolls</string>
     <string name="settings_fullscreen_dice_title">Fullscreen Dice Roll</string>
-    <string name="settings_fullscreen_dice_desc">Art Deco dice animation overlay across the screen</string>
+    <string name="settings_fullscreen_dice_desc">Dice roll animation overlay across the screen</string>
     <string name="settings_popup_duration_title">Roll Result Display Duration</string>
     <string name="settings_popup_duration_short">2 sec</string>
     <string name="settings_popup_duration_normal">3.5 sec</string>
@@ -1005,7 +1003,7 @@
     <string name="notes_preview_more_hint">Tap to view and edit all notes…</string>
     <string name="notes_tab_edit">Edit</string>
     <string name="notes_tab_preview">Preview</string>
-    <string name="notes_editor_placeholder">Write notes… Supports # headings, **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, ~~strikethrough~~, 1. lists and - [ ] checkboxes.</string>
+    <string name="notes_editor_placeholder">Supports # headings, **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, ~~strikethrough~~, 1. lists and - [ ] checkboxes.</string>
     <string name="notes_fmt_bold">Bold</string>
     <string name="notes_fmt_italic">Italic</string>
     <string name="notes_fmt_underline">Underline</string>

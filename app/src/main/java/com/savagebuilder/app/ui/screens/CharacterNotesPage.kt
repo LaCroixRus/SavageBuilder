@@ -4,10 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -30,12 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.savagebuilder.app.R
 import com.savagebuilder.app.model.NoteBlock
 import com.savagebuilder.app.model.NotesMarkdownCodec
-import com.savagebuilder.app.ui.components.ArtDecoChevronDivider
 import com.savagebuilder.app.ui.components.ArtDecoFramedCard
 import com.savagebuilder.app.ui.components.NoteBlockView
 import com.savagebuilder.app.ui.theme.stringResource
@@ -64,22 +60,9 @@ fun CharacterNotesPage(
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.traits_notes_label),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = stringResource(R.string.notes_page_tap_to_edit_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     IconButton(
                         onClick = onOpenEditor,
                         modifier = Modifier.testTag("notes_open_editor_btn")
@@ -92,10 +75,6 @@ fun CharacterNotesPage(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(6.dp))
-                ArtDecoChevronDivider()
-                Spacer(modifier = Modifier.height(8.dp))
 
                 LazyColumn(
                     state = listState,

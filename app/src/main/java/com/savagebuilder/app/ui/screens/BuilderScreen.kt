@@ -264,7 +264,7 @@ fun BuilderScreen(
                         BuilderStep.CONCEPT_ANCESTRY -> {
                             valueText = null
                             isWarning = false
-                            isComplete = false
+                            isComplete = state.character.name.isNotBlank()
                         }
                         BuilderStep.ATTRIBUTES -> {
                             valueText = "${budget.attributeSpent}/${budget.attributeBudget}"

@@ -17,28 +17,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,8 +53,6 @@ import com.savagebuilder.app.ui.components.FolderCreateEditDialog
 import com.savagebuilder.app.ui.components.FolderDropdownSelector
 import com.savagebuilder.app.ui.components.ModuleSourceBadge
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
-import com.savagebuilder.app.ui.theme.LocalAppLanguageCode
-import com.savagebuilder.app.ui.theme.LocalLocalizationRevision
 import com.savagebuilder.app.viewmodel.BuilderViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -71,7 +64,6 @@ fun ConceptAndAncestryStep(
     val lang = LocalAppLanguage.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
-    var showAbilitiesDialog by remember { mutableStateOf(false) }
     var showCreateFolderDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -144,25 +136,11 @@ fun ConceptAndAncestryStep(
         }
 
         item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = stringResource(R.string.builder_ancestry_header, catalogState.ancestries.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                OutlinedButton(
-                    onClick = { showAbilitiesDialog = true },
-                    modifier = Modifier.testTag("open_abilities_catalog_button")
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.builder_abilities_button, catalogState.abilities.size))
-                }
-            }
+            Text(
+                text = stringResource(R.string.builder_ancestry_header, catalogState.ancestries.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
 
         items(catalogState.ancestries, key = { it.id }) { ancestry ->
@@ -312,10 +290,6 @@ fun ConceptAndAncestryStep(
         }
     }
 
-    if (showAbilitiesDialog) {
-        RacialAbilitiesDialog(onDismiss = { showAbilitiesDialog = false })
-    }
-
     if (showCreateFolderDialog) {
         FolderCreateEditDialog(
             allFolders = folders,
@@ -333,108 +307,6 @@ fun ConceptAndAncestryStep(
             onDismiss = { showCreateFolderDialog = false }
         )
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun RacialAbilitiesDialog(onDismiss: () -> Unit) {
-    val lang = LocalAppLanguage.current
-    val langCode = LocalAppLanguageCode.current
-    val locRev = LocalLocalizationRevision.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
-    var polarityFilter by remember { mutableStateOf<String?>(null) }
-    val filtered = remember(query, polarityFilter, lang, langCode, locRev, catalogState.revision) {
-        catalogState.abilities.filter { ab ->
-            val matchesPol = polarityFilter == null || ab.polarity == polarityFilter
-            val matchesQuery = query.isBlank() ||
-                ab.name(lang).contains(query, ignoreCase = true) ||
-                ab.description(lang).contains(query, ignoreCase = true)
-            matchesPol && matchesQuery
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.builder_abilities_dialog_title, catalogState.abilities.size)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.builder_abilities_search_placeholder)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = polarityFilter == null,
-                        onClick = { polarityFilter = null },
-                        label = { Text(stringResource(R.string.common_all)) }
-                    )
-                    FilterChip(
-                        selected = polarityFilter == "positive",
-                        onClick = { polarityFilter = "positive" },
-                        label = { Text(stringResource(R.string.builder_abilities_filter_plus)) }
-                    )
-                    FilterChip(
-                        selected = polarityFilter == "negative",
-                        onClick = { polarityFilter = "negative" },
-                        label = { Text(stringResource(R.string.builder_abilities_filter_minus)) }
-                    )
-                }
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                ) {
-                    items(filtered, key = { it.id }) { ab ->
-                        val abBadge = catalogState.itemBadges[ab.id]
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        text = ab.name(lang),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = if (ab.polarity == "negative") MaterialTheme.colorScheme.error
-                                        else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    if (abBadge != null) {
-                                        ModuleSourceBadge(badge = abBadge)
-                                    }
-                                }
-                                Text(
-                                    text = ab.costPoints(lang),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                text = ab.description(lang),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            HorizontalDivider(color = alphaDividerColor())
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
-        }
-    )
 }
 
 @Composable
