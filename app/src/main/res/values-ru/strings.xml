@@ -107,7 +107,6 @@
     <string name="builder_background_label">Предыстория и внешность</string>
     <string name="builder_background_placeholder">Краткие заметки о прошлом, целях и внешности...</string>
     <string name="builder_ancestry_header">Раса (%1$d)</string>
-    <string name="builder_abilities_button">Особенности (%1$d)</string>
     <string name="builder_selected_cd">Выбрано</string>
     <string name="builder_abilities_expanded_cd">Особенности раскрыты</string>
     <string name="builder_abilities_expand_cd">Раскрыть особенности</string>
@@ -116,7 +115,6 @@
     <string name="builder_half_elf_heritage_prompt">Выберите наследие полуэльфа:</string>
     <string name="builder_half_elf_human">Человеческое (+1 черта)</string>
     <string name="builder_half_elf_elven">Эльфийское (Ловкость d6, макс. d12+1)</string>
-    <string name="builder_abilities_dialog_title">Конструктор рас SWADE (%1$d)</string>
     <string name="builder_abilities_search_placeholder">Поиск особенности...</string>
     <string name="builder_abilities_filter_plus">Плюсы</string>
     <string name="builder_abilities_filter_minus">Минусы</string>

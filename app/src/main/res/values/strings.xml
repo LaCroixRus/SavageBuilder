@@ -115,7 +115,6 @@
     <string name="builder_background_label">Background &amp; Appearance</string>
     <string name="builder_background_placeholder">Brief notes on past, goals, and appearance...</string>
     <string name="builder_ancestry_header">Ancestry (%1$d)</string>
-    <string name="builder_abilities_button">Abilities (%1$d)</string>
     <string name="builder_selected_cd">Selected</string>
     <string name="builder_abilities_expanded_cd">Abilities expanded</string>
     <string name="builder_abilities_expand_cd">Expand abilities</string>
@@ -124,7 +123,6 @@
     <string name="builder_half_elf_heritage_prompt">Choose Half-Elf Heritage:</string>
     <string name="builder_half_elf_human">Human (+1 Edge)</string>
     <string name="builder_half_elf_elven">Elven (Agility d6, max d12+1)</string>
-    <string name="builder_abilities_dialog_title">SWADE Ancestry Abilities (%1$d)</string>
     <string name="builder_abilities_search_placeholder">Search ability...</string>
     <string name="builder_abilities_filter_plus">Positive</string>
     <string name="builder_abilities_filter_minus">Negative</string>

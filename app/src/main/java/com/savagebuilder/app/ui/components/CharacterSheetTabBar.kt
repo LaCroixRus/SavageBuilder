@@ -48,8 +48,17 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+
+private val TabColorAnimSpec = tween<Color>(durationMillis = 160)
+private val TabScrollAnimSpec = tween<Float>(durationMillis = 180)
+private val TabExpandAnimSpec = tween<IntSize>(durationMillis = 160)
+private val TabShrinkAnimSpec = tween<IntSize>(durationMillis = 140)
+private val TabFadeInAnimSpec = tween<Float>(durationMillis = 140)
+private val TabFadeOutAnimSpec = tween<Float>(durationMillis = 100)
 
 data class SheetTabItem(
     val title: String,
@@ -82,15 +91,21 @@ fun CharacterSheetExpandingTabBar(
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val containerWidthPx = with(density) { maxWidth.toPx() }
             LaunchedEffect(selectedIndex, containerWidthPx) {
-                withFrameNanos { }
-                val bounds = tabBounds[selectedIndex] ?: return@LaunchedEffect
-                val (left, width) = bounds
-                val targetScroll = (left + width / 2f - containerWidthPx / 2f)
-                    .roundToInt()
-                    .coerceIn(0, scrollState.maxValue)
-                if (targetScroll != scrollState.value) {
-                    scrollState.animateScrollTo(targetScroll, animationSpec = tween(durationMillis = 180))
+                suspend fun centerSelectedTab() {
+                    val bounds = tabBounds[selectedIndex] ?: return
+                    val (left, width) = bounds
+                    val targetScroll = (left + width / 2f - containerWidthPx / 2f)
+                        .roundToInt()
+                        .coerceIn(0, scrollState.maxValue)
+                    if (targetScroll != scrollState.value) {
+                        scrollState.animateScrollTo(targetScroll, animationSpec = TabScrollAnimSpec)
+                    }
                 }
+                withFrameNanos { }
+                centerSelectedTab()
+                // Re-center once AnimatedVisibility finishes expanding the active tab label.
+                delay(180)
+                centerSelectedTab()
             }
 
             Row(
@@ -103,14 +118,13 @@ fun CharacterSheetExpandingTabBar(
             ) {
                 tabs.forEachIndexed { index, item ->
                     val isSelected = index == selectedIndex
-                    val animSpec = tween<Color>(durationMillis = 160)
                     val bgColor by animateColorAsState(
                         targetValue = if (isSelected) {
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f)
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = animSpec,
+                        animationSpec = TabColorAnimSpec,
                         label = "tab_bg_$index"
                     )
                     val borderColor by animateColorAsState(
@@ -119,7 +133,7 @@ fun CharacterSheetExpandingTabBar(
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = animSpec,
+                        animationSpec = TabColorAnimSpec,
                         label = "tab_border_$index"
                     )
                     val contentTint by animateColorAsState(
@@ -128,7 +142,7 @@ fun CharacterSheetExpandingTabBar(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = animSpec,
+                        animationSpec = TabColorAnimSpec,
                         label = "tab_tint_$index"
                     )
 
@@ -164,10 +178,10 @@ fun CharacterSheetExpandingTabBar(
                             )
                             AnimatedVisibility(
                                 visible = isSelected,
-                                enter = expandHorizontally(animationSpec = tween(durationMillis = 160)) +
-                                    fadeIn(animationSpec = tween(durationMillis = 140)),
-                                exit = shrinkHorizontally(animationSpec = tween(durationMillis = 140)) +
-                                    fadeOut(animationSpec = tween(durationMillis = 100))
+                                enter = expandHorizontally(animationSpec = TabExpandAnimSpec) +
+                                    fadeIn(animationSpec = TabFadeInAnimSpec),
+                                exit = shrinkHorizontally(animationSpec = TabShrinkAnimSpec) +
+                                    fadeOut(animationSpec = TabFadeOutAnimSpec)
                             ) {
                                 Text(
                                     text = item.title,
