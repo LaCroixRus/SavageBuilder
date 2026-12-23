@@ -51,6 +51,32 @@ class AppUpdateLogicTest {
     }
 
     @Test
+    fun sha256Extractor_matchesCiReleaseBodyContract() {
+        val hash = "0123456789abcdef".repeat(4)
+        val stableApk = "SavageBuilder.v.1.0.6.apk"
+        val debugApk = "SavageBuilderDebug.v.1.0.6.apk"
+
+        val stableBody = """
+            **Savage Builder — v1.0.6**
+
+            > Stable signed release (`v1.0.6`, branch `Production`).
+            > Build / Сборка: `7`
+
+            ### Checksum / Контрольная сумма
+            SHA-256 (`$stableApk`): `$hash`
+        """.trimIndent()
+        assertEquals(hash, Sha256Extractor.fromReleaseBody(stableBody, stableApk))
+
+        val debugBody = """
+            **Savage Builder — v1.0.6**
+
+            ### Checksum / Контрольная сумма
+            SHA-256 (`$debugApk`): `${hash.uppercase()}`
+        """.trimIndent()
+        assertEquals(hash, Sha256Extractor.fromReleaseBody(debugBody, debugApk))
+    }
+
+    @Test
     fun parser_extractsFirstApkAndHandlesNullDigestOrMissingApk() {
         val hash = "b".repeat(64)
         val json = """

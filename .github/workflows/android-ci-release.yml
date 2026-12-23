@@ -14,56 +14,100 @@ on:
       - 'LICENSE'
       - '.github/workflows/test-reports/**'
   workflow_dispatch:
+    inputs:
+      force_build:
+        description: 'Force APK build even if the release tag already exists'
+        required: false
+        type: boolean
+        default: false
+      skip_publish:
+        description: 'Skip GitHub Release publishing, branch sync, and README update'
+        required: false
+        type: boolean
+        default: false
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
 
 concurrency:
-  group: android-ci-${{ github.ref }}
-  cancel-in-progress: false
+  group: android-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref_name == 'Develop' }}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  test-and-build:
+  meta:
+    name: Analyze Version & Channel
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version_name: ${{ steps.meta.outputs.version_name }}
+      base_version: ${{ steps.meta.outputs.base_version }}
+      effective_version: ${{ steps.meta.outputs.effective_version }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      channel: ${{ steps.meta.outputs.channel }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      target_branch: ${{ steps.meta.outputs.target_branch }}
+      apk_name: ${{ steps.meta.outputs.apk_name }}
+      build_variant: ${{ steps.meta.outputs.build_variant }}
+      tag_exists: ${{ steps.meta.outputs.tag_exists }}
+      should_build: ${{ steps.meta.outputs.should_build }}
+      should_publish: ${{ steps.meta.outputs.should_publish }}
+      should_sync: ${{ steps.meta.outputs.should_sync }}
 
     steps:
       - name: Checkout repository
+        timeout-minutes: 5
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Set up JDK 21
+        timeout-minutes: 5
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Setup Gradle cache
+        timeout-minutes: 5
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure debug keystore exists
+      - name: Read version metadata from Gradle
+        id: gradle_meta
+        timeout-minutes: 5
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v -keystore debug.keystore \
-                -storepass android -alias androiddebugkey -keypass android \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
+          set -euo pipefail
+          chmod +x ./gradlew
+          RAW_OUTPUT="$(./gradlew -q :app:printVersionMetadata --no-daemon)"
+          JSON_LINE="$(printf '%s\n' "$RAW_OUTPUT" | grep -E '^\s*\{.*"versionName".*\}\s*$' | tail -n 1 || true)"
+          if [ -z "$JSON_LINE" ]; then
+            echo "::error::Gradle task :app:printVersionMetadata did not emit valid JSON."
+            printf '%s\n' "$RAW_OUTPUT"
+            exit 1
           fi
+          echo "json=${JSON_LINE}" >> "$GITHUB_OUTPUT"
 
-      - name: Analyze version and release channel
+      - name: Analyze version, channel, tags, and release flags
         id: meta
+        timeout-minutes: 5
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
+          BASE_REF: ${{ github.base_ref }}
           REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
+          VERSION_JSON: ${{ steps.gradle_meta.outputs.json }}
+          INPUT_FORCE_BUILD: ${{ inputs.force_build || false }}
+          INPUT_SKIP_PUBLISH: ${{ inputs.skip_publish || false }}
         run: |
           set -euo pipefail
 
+          # Note: CI inspects only the latest commit message (merge/squash commit on PR merges).
           COMMIT_MSG="$(git log -1 --format=%B)"
           export COMMIT_MSG
 
@@ -76,21 +120,40 @@ jobs:
           import urllib.error
           import urllib.request
 
-          with open("app/build.gradle.kts", "r", encoding="utf-8") as f:
-              gradle_text = f.read()
+          def parse_semver_tuple(raw: str) -> tuple[int, int, int] | None:
+              m = re.match(r'^v?(\d+)\.(\d+)\.(\d+)$', raw.strip(), re.IGNORECASE)
+              if not m:
+                  return None
+              return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
 
-          vn_match = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', gradle_text, re.MULTILINE)
-          vc_match = re.search(r'^\s*versionCode\s*=\s*([0-9]+)', gradle_text, re.MULTILINE)
-          if not vn_match or not vc_match:
-              print("::error::Could not parse versionName or versionCode from app/build.gradle.kts")
+          def as_bool(raw: str) -> bool:
+              return raw.strip().lower() in ("true", "1", "yes")
+
+          raw_json = os.environ.get("VERSION_JSON", "").strip()
+          try:
+              gradle_meta = json.loads(raw_json)
+          except json.JSONDecodeError as exc:
+              print(f"::error::Failed to parse Gradle version metadata JSON '{raw_json}': {exc}")
               sys.exit(1)
 
-          version_name = vn_match.group(1).strip()
-          version_code = vc_match.group(1).strip()
+          version_name = str(gradle_meta.get("versionName", "")).strip()
+          try:
+              version_code_int = int(gradle_meta.get("versionCode", 0))
+          except (TypeError, ValueError):
+              version_code_int = 0
+
+          if not version_name or version_code_int <= 0:
+              print(
+                  f"::error::Invalid Gradle version metadata: versionName='{version_name}', "
+                  f"versionCode='{gradle_meta.get('versionCode')}'."
+              )
+              sys.exit(1)
+
+          version_code = str(version_code_int)
 
           ver_parsed = re.match(r'^(\d+\.\d+\.\d+)([-.+][A-Za-z0-9._-]+)?$', version_name)
           if not ver_parsed:
-              print(f"::error::Unsupported versionName format: {version_name}. Expected X.Y.Z.")
+              print(f"::error::Unsupported versionName format: '{version_name}'. Expected X.Y.Z.")
               sys.exit(1)
 
           base_version = ver_parsed.group(1)
@@ -100,66 +163,78 @@ jobs:
           if version_has_develop:
               print(
                   f"::warning::app/build.gradle.kts versionName='{version_name}' contains '-develop'. "
-                  f"Use clean versionName='{base_version}' and put '-develop' only in the commit message."
+                  f"Keep versionName='{base_version}' clean and put '-develop' only in the commit message."
               )
 
           commit_msg = os.environ.get("COMMIT_MSG", "")
 
-          # Match explicit version tokens like "1.0.5-develop", "v1.0.5-develop", or "v1.0.5"
-          token_pattern = re.compile(
-              r'(?<![A-Za-z0-9._-])(v)?(\d+\.\d+\.\d+)(-(?:develop)(?:[.\-][A-Za-z0-9]+)?)?(?![A-Za-z0-9._-])',
+          # Decoupled regexes:
+          # - version_re matches any standalone X.Y.Z (optional leading 'v') while rejecting 4-part numbers like 1.0.6.4
+          # - develop_marker_re matches '-develop' anywhere, bounded by non-letters (handles '1.0.6.-develop', '1.0.6. -develop', etc.)
+          version_re = re.compile(
+              r'(?<![A-Za-z0-9._-])(?:v)?(\d+\.\d+\.\d+)(?!\.?\d)',
               re.IGNORECASE,
           )
-          develop_versions = []
-          explicit_versions = []
+          develop_marker_re = re.compile(
+              r'(?<![A-Za-z])-develop(?![A-Za-z])',
+              re.IGNORECASE,
+          )
 
-          for m in token_pattern.finditer(commit_msg):
-              has_v = bool(m.group(1))
-              ver = m.group(2)
-              dev_suffix = m.group(3)
-              prefix_window = commit_msg[max(0, m.start() - 24):m.start()].lower()
-              has_ver_keyword = bool(re.search(r'(?:version|release|верси[яией]|релиз)\s*[:=#]?\s*$', prefix_window))
-              if dev_suffix:
-                  develop_versions.append(ver)
-              elif has_v or has_ver_keyword:
-                  explicit_versions.append(ver)
-
-          bare_develop_flag = bool(re.search(r'(?:^|[\s(\[])-develop(?=$|[\s)\],:;!?.])', commit_msg, re.IGNORECASE))
-
-          # Reject numeric X.Y.Z mismatches between commit message and app/build.gradle.kts
-          for ver in develop_versions:
-              if ver != base_version:
-                  print(
-                      f"::error::Version mismatch: commit message specifies '{ver}-develop', "
-                      f"but app/build.gradle.kts has versionName='{version_name}' (base '{base_version}')."
-                  )
-                  sys.exit(1)
-
+          explicit_versions = [m.group(1) for m in version_re.finditer(commit_msg)]
           for ver in explicit_versions:
               if ver != base_version:
                   print(
-                      f"::error::Version mismatch: commit message specifies '{ver}', "
-                      f"but app/build.gradle.kts has versionName='{version_name}' (base '{base_version}')."
+                      f"::error::Version mismatch: commit message references '{ver}', "
+                      f"but Gradle reports versionName='{version_name}' (base '{base_version}'). "
+                      "Remove unrelated X.Y.Z numbers from the commit message or update app/build.gradle.kts."
                   )
                   sys.exit(1)
 
-          commit_has_develop = bool(develop_versions) or bare_develop_flag
-          is_unstable = commit_has_develop or version_has_develop
+          commit_has_develop = develop_marker_re.search(commit_msg) is not None
+          marker_unstable = commit_has_develop or version_has_develop
 
-          # The published version/tag never carries "-develop": "-develop" is only the commit-message channel marker.
+          event_name = os.environ.get("EVENT_NAME", "")
+          ref_name = os.environ.get("REF_NAME", "")
+          base_ref = os.environ.get("BASE_REF", "")
+          effective_branch = base_ref if event_name == "pull_request" and base_ref else ref_name
+
+          force_build = (event_name == "workflow_dispatch") and as_bool(os.environ.get("INPUT_FORCE_BUILD", "false"))
+          skip_publish = (event_name == "workflow_dispatch") and as_bool(os.environ.get("INPUT_SKIP_PUBLISH", "false"))
+
+          branch_channel_note = ""
+          if effective_branch == "Develop":
+              # Any push to Develop is automatically treated as pre-release even without '-develop'
+              channel = "unstable"
+              channel_reason = "branch Develop (auto pre-release)" + (" + -develop marker" if commit_has_develop else "")
+              target_branch = "Develop"
+          elif effective_branch == "Production":
+              if marker_unstable:
+                  msg = (
+                      "Branch/channel mismatch: '-develop' marker detected on branch 'Production'. "
+                      "Production only accepts stable releases (never unstable builds or Production -> Develop sync)."
+                  )
+                  if event_name == "pull_request":
+                      print(f"::warning::{msg} Remove '-develop' before merging into Production.")
+                      branch_channel_note = msg
+                      channel = "unstable"
+                      channel_reason = "-develop marker in PR targeting Production (warning)"
+                      target_branch = "Develop"
+                  else:
+                      print(f"::error::{msg}")
+                      sys.exit(1)
+              else:
+                  channel = "stable"
+                  channel_reason = "branch Production (stable release)"
+                  target_branch = "Production"
+          else:
+              channel = "unstable" if marker_unstable else "stable"
+              channel_reason = "-develop marker" if marker_unstable else f"default for branch '{effective_branch}'"
+              target_branch = "Develop" if channel == "unstable" else "Production"
+
+          # The published version/tag never carries '-develop'
           effective_version = base_version
           tag_name = f"v{base_version}"
-
-          if is_unstable:
-              channel = "unstable"
-              is_prerelease = "true"
-              target_branch = "Develop"
-              apk_name = f"SavageBuilderDebug.v.{base_version}.apk"
-          else:
-              channel = "stable"
-              is_prerelease = "false"
-              target_branch = "Production"
-              apk_name = f"SavageBuilder.v.{base_version}.apk"
+          is_prerelease = "true" if channel == "unstable" else "false"
 
           ls_remote = subprocess.run(
               ["git", "ls-remote", "--exit-code", "--tags", "origin", f"refs/tags/{tag_name}"],
@@ -169,7 +244,6 @@ jobs:
           tag_exists = ls_remote.returncode == 0
           existing_is_prerelease = None
 
-          event_name = os.environ.get("EVENT_NAME", "")
           repository = os.environ.get("REPOSITORY", "")
           token = os.environ.get("GITHUB_TOKEN", "")
           if tag_exists and repository and token:
@@ -191,7 +265,7 @@ jobs:
               except Exception as exc:
                   print(f"::warning::Could not inspect existing release '{tag_name}': {exc}")
 
-          if event_name != "pull_request" and tag_exists and channel == "stable" and existing_is_prerelease is True:
+          if event_name != "pull_request" and tag_exists and channel == "stable" and existing_is_prerelease is True and not skip_publish:
               print(
                   f"::error::Tag '{tag_name}' already exists as a pre-release. "
                   f"Delete the pre-release tag '{tag_name}' on GitHub or bump versionName in app/build.gradle.kts "
@@ -203,10 +277,57 @@ jobs:
               state_label = "pre-release" if existing_is_prerelease else "release"
               print(
                   f"::notice::Tag '{tag_name}' already exists ({state_label}); "
-                  "tests and build will run, but no duplicate GitHub Release will be published."
+                  "no duplicate GitHub Release will be published."
               )
 
-          should_publish = (event_name != "pull_request") and (not tag_exists)
+          # Check versionCode monotonicity against the highest previous SemVer tag
+          monotonic_warning = ""
+          tags_proc = subprocess.run(
+              ["git", "tag", "-l", "v*"],
+              capture_output=True,
+              text=True,
+          )
+          if tags_proc.returncode == 0:
+              prev_candidates = []
+              for t in tags_proc.stdout.splitlines():
+                  t = t.strip()
+                  if not t or t == tag_name:
+                      continue
+                  parsed_t = parse_semver_tuple(t)
+                  if parsed_t is not None:
+                      prev_candidates.append((parsed_t, t))
+              if prev_candidates:
+                  prev_candidates.sort(key=lambda item: item[0], reverse=True)
+                  prev_tag = prev_candidates[0][1]
+                  show_proc = subprocess.run(
+                      ["git", "show", f"{prev_tag}:app/build.gradle.kts"],
+                      capture_output=True,
+                      text=True,
+                  )
+                  if show_proc.returncode == 0:
+                      prev_vc_match = re.search(r'^\s*versionCode\s*=\s*([0-9]+)', show_proc.stdout, re.MULTILINE)
+                      if prev_vc_match:
+                          prev_vc = int(prev_vc_match.group(1))
+                          if version_code_int <= prev_vc:
+                              monotonic_warning = (
+                                  f"versionCode ({version_code_int}) is not greater than "
+                                  f"previous tag '{prev_tag}' versionCode ({prev_vc}). "
+                                  "Android in-place updates require a strictly increasing versionCode."
+                              )
+                              print(f"::warning::{monotonic_warning}")
+
+          should_publish = (event_name != "pull_request") and (not tag_exists) and (not skip_publish)
+          # Non-release changes (e.g. existing stable tag without force_build) run tests only
+          should_build = (event_name != "pull_request") and (should_publish or force_build or (channel == "unstable"))
+          # Unstable builds must NEVER sync Production -> Develop
+          should_sync = should_publish and (channel == "stable") and (ref_name != target_branch)
+
+          if channel == "stable" and should_publish:
+              build_variant = "release"
+              apk_name = f"SavageBuilder.v.{base_version}.apk"
+          else:
+              build_variant = "debug"
+              apk_name = f"SavageBuilderDebug.v.{base_version}.apk"
 
           outputs = {
               "version_name": version_name,
@@ -218,8 +339,11 @@ jobs:
               "is_prerelease": is_prerelease,
               "target_branch": target_branch,
               "apk_name": apk_name,
+              "build_variant": build_variant,
               "tag_exists": "true" if tag_exists else "false",
+              "should_build": "true" if should_build else "false",
               "should_publish": "true" if should_publish else "false",
+              "should_sync": "true" if should_sync else "false",
           }
 
           github_output = os.environ.get("GITHUB_OUTPUT")
@@ -231,15 +355,26 @@ jobs:
           summary_lines = [
               "### Build Metadata",
               f"- **Version:** `{effective_version}` (Gradle `versionName`: `{version_name}`, `versionCode`: `{version_code}`)",
-              f"- **Tag:** `{tag_name}`",
-              f"- **Channel:** `{channel}` (`prerelease`: `{is_prerelease}` — detected via `-develop` marker in commit message)",
+              f"- **Tag:** `{tag_name}` (exists on origin: `{outputs['tag_exists']}`)",
+              f"- **Channel:** `{channel}` (`prerelease`: `{is_prerelease}` — {channel_reason})",
+              f"- **Effective / Source branch:** `{effective_branch}` / `{ref_name}`",
               f"- **Target branch (source only, no APKs):** `{target_branch}`",
-              f"- **APK asset name:** `{apk_name}`",
-              f"- **Source branch:** `{os.environ.get('REF_NAME', '')}`",
-              f"- **Tag already exists on origin:** `{outputs['tag_exists']}`",
-              f"- **Publish GitHub Release:** `{outputs['should_publish']}`",
+              f"- **APK asset / variant:** `{apk_name}` (`{build_variant}`)",
+              f"- **Flags:** `should_build={outputs['should_build']}`, `should_publish={outputs['should_publish']}`, `should_sync={outputs['should_sync']}`",
+              f"- **Manual inputs:** `force_build={force_build}`, `skip_publish={skip_publish}`",
               "",
           ]
+          if monotonic_warning:
+              summary_lines.extend([
+                  f"> **Warning:** {monotonic_warning}",
+                  "",
+              ])
+          if branch_channel_note:
+              summary_lines.extend([
+                  f"> **Warning:** {branch_channel_note}",
+                  "",
+              ])
+
           github_summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if github_summary:
               with open(github_summary, "a", encoding="utf-8") as s:
@@ -247,22 +382,66 @@ jobs:
 
           print(
               f"Detected {tag_name} (code {version_code}): channel={channel}, "
-              f"target_branch={target_branch}, apk={apk_name}, publish={outputs['should_publish']}"
+              f"variant={build_variant}, build={outputs['should_build']}, "
+              f"publish={outputs['should_publish']}, sync={outputs['should_sync']}"
           )
           PYEOF
 
+  test:
+    name: Unit & Robolectric Tests
+    needs: [ meta ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        timeout-minutes: 5
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        timeout-minutes: 5
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle cache
+        timeout-minutes: 5
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure debug keystore exists
+        timeout-minutes: 2
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v -keystore debug.keystore \
+                -storepass android -alias androiddebugkey -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
       - name: Run unit and Robolectric tests
         id: tests
+        timeout-minutes: 20
         run: |
           set -o pipefail
+          chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest --stacktrace --continue 2>&1 | tee "${RUNNER_TEMP}/gradle-test.log"
 
-      - name: Publish detailed test summary
+      - name: Publish detailed test summary & cap Gradle log
         id: test_summary
         if: always()
+        timeout-minutes: 5
         env:
           TESTS_OUTCOME: ${{ steps.tests.outcome }}
-          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          TAG_NAME: ${{ needs.meta.outputs.tag_name }}
           REF_NAME: ${{ github.ref_name }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
@@ -281,6 +460,8 @@ jobs:
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           runner_temp = os.environ.get("RUNNER_TEMP", "/tmp")
           report_path = os.path.join(runner_temp, "test-failure-report.md")
+          gradle_log_path = os.path.join(runner_temp, "gradle-test.log")
+          capped_log_path = os.path.join(runner_temp, "gradle-test-tail.log")
 
           tests_outcome = os.environ.get("TESTS_OUTCOME", "unknown")
           tag_name = os.environ.get("TAG_NAME", "")
@@ -293,11 +474,28 @@ jobs:
           run_url = f"{server_url}/{repository}/actions/runs/{run_id}" if repository and run_id else ""
           now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
-          gradle_log_path = os.path.join(runner_temp, "gradle-test.log")
+          # Cap uploaded Gradle log to protect artifact upload size limits (~500 KB / 2500 lines)
+          max_log_bytes = 512_000
+          max_log_lines = 2500
           gradle_log_tail = ""
           if os.path.isfile(gradle_log_path):
+              file_size = os.path.getsize(gradle_log_path)
               with open(gradle_log_path, "r", encoding="utf-8", errors="replace") as lf:
-                  gradle_log_tail = lf.read()[-15000:].strip()
+                  if file_size > max_log_bytes:
+                      lf.seek(file_size - max_log_bytes)
+                      raw_tail = lf.read()
+                      header = f"... [log truncated: showing last {max_log_bytes} bytes of {file_size} bytes] ...\n"
+                  else:
+                      raw_tail = lf.read()
+                      header = ""
+              tail_lines = raw_tail.splitlines()
+              if len(tail_lines) > max_log_lines:
+                  tail_lines = tail_lines[-max_log_lines:]
+                  header = header or f"... [log truncated: showing last {max_log_lines} lines] ...\n"
+              capped_text = header + "\n".join(tail_lines) + "\n"
+              with open(capped_log_path, "w", encoding="utf-8") as cf:
+                  cf.write(capped_text)
+              gradle_log_tail = "\n".join(tail_lines)[-15000:].strip()
 
           if not xml_files:
               msg = "No JUnit XML test results found (compilation or Gradle execution failed before tests ran)."
@@ -376,10 +574,9 @@ jobs:
 
           passed = max(0, total - failures - errors - skipped)
 
-          # Emit GitHub annotations for failed tests (cap annotations to keep UI readable)
           max_annotations = 25
           for cls, name, case_time, exc_type, message, body, _, _ in failed_cases[:max_annotations]:
-              short_msg = (message or body.splitlines()[0] if (message or body) else exc_type)
+              short_msg = (message or (body.splitlines()[0] if body else exc_type))
               short_msg = " ".join(short_msg.replace("\r", " ").replace("\n", " ").split())
               if len(short_msg) > 400:
                   short_msg = short_msg[:397] + "..."
@@ -540,13 +737,13 @@ jobs:
 
       - name: Save test failure report to workflow folder
         if: always() && (steps.tests.outcome == 'failure' || steps.test_summary.outcome == 'failure') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        continue-on-error: true
+        timeout-minutes: 5
         env:
           REF_NAME: ${{ github.ref_name }}
-          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          TAG_NAME: ${{ needs.meta.outputs.tag_name }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
 
           REPORT_SRC="${RUNNER_TEMP}/test-failure-report.md"
           if [ ! -f "$REPORT_SRC" ]; then
@@ -554,11 +751,43 @@ jobs:
             exit 0
           fi
 
+          DIAG_LOG="${RUNNER_TEMP}/report-push.log"
+          report_push_warning() {
+            local stage="$1"
+            local detail="$2"
+            local cause="unknown git error"
+            if echo "$detail" | grep -qiE "403|permission|denied|write access"; then
+              cause="insufficient repository permissions (check contents: write / token settings)"
+            elif echo "$detail" | grep -qiE "protected branch|GH006|rule violation"; then
+              cause="branch protection rules blocked bot push"
+            elif echo "$detail" | grep -qiE "non-fast-forward|fetch first|rejected|conflict"; then
+              cause="remote branch diverged or had conflicting updates"
+            fi
+            echo "::warning::Failed to save test failure report during '${stage}' (${cause}). See Step Summary and uploaded artifact."
+            {
+              echo "### Failure Report Commit Warning"
+              echo ""
+              echo "> Could not commit \`.github/workflows/test-reports/latest-failure-report.md\` during **${stage}** (${cause}). The full report is still available in the uploaded workflow artifact."
+              echo ""
+              echo '```text'
+              printf '%s\n' "$detail" | tail -n 30
+              echo '```'
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin "$REF_NAME"
-          git checkout -B "$REF_NAME" "origin/${REF_NAME}"
+          if ! git fetch origin "$REF_NAME" >"$DIAG_LOG" 2>&1; then
+            report_push_warning "git fetch" "$(cat "$DIAG_LOG")"
+            exit 0
+          fi
+
+          if ! git checkout -B "$REF_NAME" "origin/${REF_NAME}" >"$DIAG_LOG" 2>&1; then
+            report_push_warning "git checkout" "$(cat "$DIAG_LOG")"
+            exit 0
+          fi
 
           REPORT_DIR=".github/workflows/test-reports"
           REPORT_DST="${REPORT_DIR}/latest-failure-report.md"
@@ -570,31 +799,88 @@ jobs:
             exit 0
           fi
 
-          git add "$REPORT_DST"
-          LABEL="${TAG_NAME:-run-${RUN_NUMBER}}"
-          git commit -m "ci: save test failure report (${LABEL}) [skip ci]"
-          git push origin "HEAD:refs/heads/${REF_NAME}"
+          if ! git add "$REPORT_DST" >"$DIAG_LOG" 2>&1; then
+            report_push_warning "git add" "$(cat "$DIAG_LOG")"
+            exit 0
+          fi
 
-      - name: Upload test reports (Markdown, Gradle Log, HTML & XML)
+          LABEL="${TAG_NAME:-run-${RUN_NUMBER}}"
+          if ! git commit -m "ci: save test failure report (${LABEL}) [skip ci]" >"$DIAG_LOG" 2>&1; then
+            report_push_warning "git commit" "$(cat "$DIAG_LOG")"
+            exit 0
+          fi
+
+          if ! git push origin "HEAD:refs/heads/${REF_NAME}" >"$DIAG_LOG" 2>&1; then
+            report_push_warning "git push" "$(cat "$DIAG_LOG")"
+            exit 0
+          fi
+
+          echo "Saved test failure report to ${REPORT_DST} on branch ${REF_NAME}."
+
+      - name: Upload test reports (Markdown, capped Gradle log, HTML & XML)
         if: always()
+        timeout-minutes: 5
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports-${{ steps.meta.outputs.tag_name || github.run_number }}
+          name: test-reports-${{ needs.meta.outputs.tag_name || github.run_number }}
           path: |
             ${{ runner.temp }}/test-failure-report.md
-            ${{ runner.temp }}/gradle-test.log
+            ${{ runner.temp }}/gradle-test-tail.log
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
           if-no-files-found: warn
           retention-days: 14
 
+  build-and-release:
+    name: Build APK & Publish Release
+    needs: [ meta, test ]
+    if: github.event_name != 'pull_request' && needs.meta.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        timeout-minutes: 5
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        timeout-minutes: 5
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle cache
+        timeout-minutes: 5
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure debug keystore exists
+        timeout-minutes: 2
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v -keystore debug.keystore \
+                -storepass android -alias androiddebugkey -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
       - name: Build Debug APK
         id: build_debug
-        if: steps.meta.outputs.should_publish != 'true' || steps.meta.outputs.channel == 'unstable'
+        if: needs.meta.outputs.build_variant == 'debug'
+        timeout-minutes: 30
         env:
-          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          APK_NAME: ${{ needs.meta.outputs.apk_name }}
         run: |
           set -euo pipefail
+          chmod +x ./gradlew
           ./gradlew :app:assembleDebug --stacktrace
 
           mkdir -p dist
@@ -611,22 +897,24 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload Debug APK artifact
-        if: steps.meta.outputs.should_publish != 'true' || steps.meta.outputs.channel == 'unstable'
+        if: needs.meta.outputs.build_variant == 'debug'
+        timeout-minutes: 5
         uses: actions/upload-artifact@v4
         with:
-          name: savage-builder-debug-apk
+          name: savage-builder-debug-apk-${{ needs.meta.outputs.tag_name || github.run_number }}
           path: ${{ steps.build_debug.outputs.apk_path }}
           retention-days: 14
 
       - name: Build signed Release APK (stable)
         id: build_stable
-        if: steps.meta.outputs.should_publish == 'true' && steps.meta.outputs.channel == 'stable'
+        if: needs.meta.outputs.build_variant == 'release'
+        timeout-minutes: 30
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
-          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          TAG_NAME: ${{ needs.meta.outputs.tag_name }}
+          APK_NAME: ${{ needs.meta.outputs.apk_name }}
         run: |
           set -euo pipefail
 
@@ -640,6 +928,7 @@ jobs:
             exit 1
           fi
 
+          chmod +x ./gradlew
           KEYSTORE_FILE="${RUNNER_TEMP}/my-upload-key.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
           KEYSTORE_PATH="$KEYSTORE_FILE" ./gradlew :app:assembleRelease --stacktrace
@@ -656,19 +945,23 @@ jobs:
 
       - name: Cleanup signing keystore
         if: always()
+        timeout-minutes: 2
         env:
           WORKSPACE_DIR: ${{ github.workspace }}
         run: rm -f "${RUNNER_TEMP}/my-upload-key.jks" "${WORKSPACE_DIR}/my-upload-key.jks"
 
       - name: Compute SHA-256 and generate bilingual release notes
         id: release_notes
-        if: steps.meta.outputs.should_publish == 'true'
+        if: needs.meta.outputs.should_publish == 'true'
+        timeout-minutes: 5
         env:
-          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
-          EFFECTIVE_VERSION: ${{ steps.meta.outputs.effective_version }}
-          BASE_VERSION: ${{ steps.meta.outputs.base_version }}
-          CHANNEL: ${{ steps.meta.outputs.channel }}
-          TARGET_BRANCH: ${{ steps.meta.outputs.target_branch }}
+          TAG_NAME: ${{ needs.meta.outputs.tag_name }}
+          EFFECTIVE_VERSION: ${{ needs.meta.outputs.effective_version }}
+          BASE_VERSION: ${{ needs.meta.outputs.base_version }}
+          VERSION_CODE: ${{ needs.meta.outputs.version_code }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+          TARGET_BRANCH: ${{ needs.meta.outputs.target_branch }}
+          BUILD_VARIANT: ${{ needs.meta.outputs.build_variant }}
           STABLE_APK_NAME: ${{ steps.build_stable.outputs.apk_name }}
           STABLE_APK_PATH: ${{ steps.build_stable.outputs.apk_path }}
           DEBUG_APK_NAME: ${{ steps.build_debug.outputs.apk_name }}
@@ -676,7 +969,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ "$CHANNEL" = "stable" ]; then
+          if [ "$BUILD_VARIANT" = "release" ]; then
             APK_NAME="$STABLE_APK_NAME"
             APK_PATH="$STABLE_APK_PATH"
           else
@@ -713,6 +1006,7 @@ jobs:
 
           effective_version = os.environ["EFFECTIVE_VERSION"].strip()
           base_version = os.environ["BASE_VERSION"].strip()
+          version_code = os.environ["VERSION_CODE"].strip()
           tag_name = os.environ["TAG_NAME"].strip()
           channel = os.environ["CHANNEL"].strip()
           target_branch = os.environ["TARGET_BRANCH"].strip()
@@ -780,23 +1074,15 @@ jobs:
               subtitle_en = f"Stable signed release (`{tag_name}`, branch `{target_branch}`)."
               subtitle_ru = f"Стабильный подписанный релиз (`{tag_name}`, ветка `{target_branch}`)."
 
+          # Canonical checksum line format verified by AppUpdateLogicTest.sha256Extractor_matchesCiReleaseBodyContract
           checksum_line = f"SHA-256 (`{apk_name}`): `{sha256_hex}`"
-
-          # Verify compatibility with in-app Sha256Extractor.fromReleaseBody:
-          # primary rule matches a line containing apk_name + 64-hex digest; fallback uses label_re.
-          label_re = re.compile(r"sha[\s-]?256[^\r\n0-9a-fA-F]{0,20}([0-9a-fA-F]{64})", re.IGNORECASE)
-          hex64_re = re.compile(r"(?<![0-9a-fA-F])([0-9a-fA-F]{64})(?![0-9a-fA-F])")
-          matches_primary = (apk_name.lower() in checksum_line.lower()) and (hex64_re.search(checksum_line) is not None)
-          matches_fallback = label_re.search(checksum_line) is not None
-          if not (matches_primary or matches_fallback):
-              print(f"::error::Generated SHA-256 line does not satisfy in-app updater format: {checksum_line}")
-              sys.exit(1)
 
           body = "\n".join([
               f"**Savage Builder — {tag_name}**",
               "",
               f"> {subtitle_en}",
               f"> {subtitle_ru}",
+              f"> Build / Сборка: `{version_code}`",
               "",
               "### English",
               en_notes,
@@ -824,11 +1110,12 @@ jobs:
             echo "body_path=${BODY_PATH}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Sync source code to target branch (no APKs)
+      - name: Sync source code to target branch (stable only, no APKs)
         id: sync_branch
-        if: steps.meta.outputs.should_publish == 'true' && github.ref_name != steps.meta.outputs.target_branch
+        if: needs.meta.outputs.should_sync == 'true' && needs.meta.outputs.channel == 'stable'
+        timeout-minutes: 5
         env:
-          TARGET_BRANCH: ${{ steps.meta.outputs.target_branch }}
+          TARGET_BRANCH: ${{ needs.meta.outputs.target_branch }}
           SOURCE_SHA: ${{ github.sha }}
           SOURCE_REF: ${{ github.ref_name }}
         run: |
@@ -842,7 +1129,7 @@ jobs:
               SYNCED="true"
               echo "Fast-forwarded ${TARGET_BRANCH} to ${SOURCE_SHA} (from ${SOURCE_REF})."
             else
-              MSG="Could not fast-forward '${TARGET_BRANCH}' from '${SOURCE_REF}' (${SOURCE_SHA}): remote '${TARGET_BRANCH}' has diverged history (e.g. legacy APK bot commits). No force-push performed; sync manually if desired."
+              MSG="Could not fast-forward '${TARGET_BRANCH}' from '${SOURCE_REF}' (${SOURCE_SHA}): remote '${TARGET_BRANCH}' has diverged history. No force-push performed; sync manually if desired."
               echo "::warning::${MSG}"
               {
                 echo "### Branch Sync Notice"
@@ -860,38 +1147,59 @@ jobs:
           echo "synced=${SYNCED}" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
-        if: steps.meta.outputs.should_publish == 'true'
+        if: needs.meta.outputs.should_publish == 'true'
+        timeout-minutes: 5
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag_name }}
+          tag_name: ${{ needs.meta.outputs.tag_name }}
           target_commitish: ${{ github.sha }}
-          name: Savage Builder ${{ steps.meta.outputs.tag_name }}
-          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          name: Savage Builder ${{ needs.meta.outputs.tag_name }}
+          prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}
           body_path: ${{ steps.release_notes.outputs.body_path }}
           files: |
             ${{ steps.release_notes.outputs.apk_path }}
             ${{ steps.release_notes.outputs.sha256_path }}
 
-      - name: Update README.md version for stable release
-        if: steps.meta.outputs.should_publish == 'true' && steps.meta.outputs.channel == 'stable' && (github.ref_name == 'Production' || steps.sync_branch.outputs.synced == 'true')
+      - name: Update README.md version for stable release (non-fatal)
+        if: needs.meta.outputs.should_publish == 'true' && needs.meta.outputs.channel == 'stable' && (github.ref_name == 'Production' || steps.sync_branch.outputs.synced == 'true')
+        timeout-minutes: 5
         env:
-          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          TAG_NAME: ${{ needs.meta.outputs.tag_name }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
+
+          DIAG_LOG="${RUNNER_TEMP}/readme-update.log"
+          warn_readme() {
+            local msg="$1"
+            echo "::warning::${msg}"
+            {
+              echo "### README Update Warning"
+              echo ""
+              echo "> ${msg}"
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin Production
-          git checkout -B Production origin/Production
+          if ! git fetch origin Production >"$DIAG_LOG" 2>&1 || ! git checkout -B Production origin/Production >"$DIAG_LOG" 2>&1; then
+            warn_readme "Could not prepare Production branch for README.md update: $(tail -n 5 "$DIAG_LOG" | tr '\n' ' ')"
+            exit 0
+          fi
 
-          python3 - << 'PYEOF'
+          PY_STATUS=0
+          python3 - << 'PYEOF' >"$DIAG_LOG" 2>&1 || PY_STATUS=$?
           import os
           import re
           import sys
 
           tag = os.environ["TAG_NAME"]
           path = "README.md"
+          if not os.path.isfile(path):
+              print("README.md not found; skipping version badge update.")
+              sys.exit(2)
+
           with open(path, "r", encoding="utf-8") as f:
               content = f.read()
 
@@ -909,22 +1217,32 @@ jobs:
           )
 
           if c1 != 1 or c2 != 1:
-              print(f"::error::Expected to replace 1 version header (got {c1}) and 1 download badge (got {c2}) in README.md")
-              sys.exit(1)
+              print(f"Expected 1 version header (got {c1}) and 1 download badge (got {c2}) in README.md; skipping update.")
+              sys.exit(2)
 
           if updated != content:
               with open(path, "w", encoding="utf-8") as f:
                   f.write(updated)
           PYEOF
 
+          if [ "$PY_STATUS" -ne 0 ]; then
+            warn_readme "$(cat "$DIAG_LOG") Release ${TAG_NAME} remains published."
+            exit 0
+          fi
+
           if git diff --quiet README.md; then
             echo "README.md already points to ${TAG_NAME}"
-          else
-            git add README.md
-            git commit -m "chore(readme): update version to ${TAG_NAME} [skip ci]"
-            git push origin Production
+            exit 0
           fi
+
+          if ! git add README.md >"$DIAG_LOG" 2>&1 || ! git commit -m "chore(readme): update version to ${TAG_NAME} [skip ci]" >"$DIAG_LOG" 2>&1 || ! git push origin Production >"$DIAG_LOG" 2>&1; then
+            warn_readme "Failed to push README.md update for ${TAG_NAME}: $(tail -n 5 "$DIAG_LOG" | tr '\n' ' ') Release remains published."
+            exit 0
+          fi
+
+          echo "Updated README.md to ${TAG_NAME}."
 
       - name: Cleanup temporary build outputs
         if: always()
+        timeout-minutes: 2
         run: rm -rf dist "${RUNNER_TEMP}/release_assets"

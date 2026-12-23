@@ -112,3 +112,18 @@ tasks.withType<Test> {
     showStandardStreams = false
   }
 }
+
+tasks.register("printVersionMetadata") {
+  group = "help"
+  description = "Prints versionName and versionCode as JSON for CI."
+  val vName = android.defaultConfig.versionName ?: ""
+  val vCode = android.defaultConfig.versionCode ?: 0
+  doLast {
+    val escapedName = vName
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+      .replace("\n", "\\n")
+      .replace("\r", "\\r")
+    println("""{"versionName":"$escapedName","versionCode":$vCode}""")
+  }
+}
