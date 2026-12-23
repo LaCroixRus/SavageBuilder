@@ -6,52 +6,46 @@ import com.savagebuilder.app.data.LocalizationCatalog
 
 object SwadeCalculator {
 
-    fun minAttributeDie(character: SwadeCharacter, attr: SwadeAttribute): Int {
-        val ancestry = SwadeCatalog.resolveAncestry(character)
-        val base = ancestry.attributeStarts[attr] ?: 4
-        return if (ancestry.hasHeritageChoice && character.halfElfHeritage == "elven" && attr == SwadeAttribute.AGILITY) {
-            maxOf(base, 6)
-        } else {
-            base
-        }
-    }
+    private fun isElvenHalfElfAgility(
+        ancestry: SwadeAncestry,
+        halfElfHeritage: String,
+        attr: SwadeAttribute
+    ): Boolean = ancestry.hasHeritageChoice && halfElfHeritage == "elven" && attr == SwadeAttribute.AGILITY
+
+    fun minAttributeDie(character: SwadeCharacter, attr: SwadeAttribute): Int =
+        minAttributeDie(SwadeCatalog.resolveAncestry(character), attr, character.halfElfHeritage)
 
     fun minAttributeDie(
         ancestryId: String,
         attr: SwadeAttribute,
         halfElfHeritage: String = "human"
+    ): Int = minAttributeDie(SwadeCatalog.ancestryById(ancestryId), attr, halfElfHeritage)
+
+    private fun minAttributeDie(
+        ancestry: SwadeAncestry,
+        attr: SwadeAttribute,
+        halfElfHeritage: String
     ): Int {
-        val ancestry = SwadeCatalog.ancestryById(ancestryId)
         val base = ancestry.attributeStarts[attr] ?: 4
-        return if (ancestry.hasHeritageChoice && halfElfHeritage == "elven" && attr == SwadeAttribute.AGILITY) {
-            maxOf(base, 6)
-        } else {
-            base
-        }
+        return if (isElvenHalfElfAgility(ancestry, halfElfHeritage, attr)) maxOf(base, 6) else base
     }
 
-    fun maxAttributeDie(character: SwadeCharacter, attr: SwadeAttribute): Int {
-        val ancestry = SwadeCatalog.resolveAncestry(character)
-        val base = ancestry.attributeMaxOverrides[attr] ?: 12
-        return if (ancestry.hasHeritageChoice && character.halfElfHeritage == "elven" && attr == SwadeAttribute.AGILITY) {
-            maxOf(base, 13)
-        } else {
-            base
-        }
-    }
+    fun maxAttributeDie(character: SwadeCharacter, attr: SwadeAttribute): Int =
+        maxAttributeDie(SwadeCatalog.resolveAncestry(character), attr, character.halfElfHeritage)
 
     fun maxAttributeDie(
         ancestryId: String,
         attr: SwadeAttribute,
         halfElfHeritage: String = "human"
+    ): Int = maxAttributeDie(SwadeCatalog.ancestryById(ancestryId), attr, halfElfHeritage)
+
+    private fun maxAttributeDie(
+        ancestry: SwadeAncestry,
+        attr: SwadeAttribute,
+        halfElfHeritage: String
     ): Int {
-        val ancestry = SwadeCatalog.ancestryById(ancestryId)
         val base = ancestry.attributeMaxOverrides[attr] ?: 12
-        return if (ancestry.hasHeritageChoice && halfElfHeritage == "elven" && attr == SwadeAttribute.AGILITY) {
-            maxOf(base, 13)
-        } else {
-            base
-        }
+        return if (isElvenHalfElfAgility(ancestry, halfElfHeritage, attr)) maxOf(base, 13) else base
     }
 
     fun minSkillDie(character: SwadeCharacter, skillId: String, isCore: Boolean? = null): Int {
@@ -165,14 +159,17 @@ object SwadeCalculator {
         }
     }
 
+    private val SKILL_DIE_STEPS = intArrayOf(4, 6, 8, 10, 12, 13, 14)
+
     fun calculateSkillCost(character: SwadeCharacter, skillDef: SwadeSkillDef, targetDie: Int): Int {
         val startDie = minSkillDie(character, skillDef.id, skillDef.isCore)
         if (targetDie <= startDie) return 0
         val attrDie = character.attributeDie(skillDef.linkedAttribute)
         var cost = 0
-        val steps = listOf(4, 6, 8, 10, 12, 13, 14).filter { it in (startDie + 1)..targetDie }
-        for (step in steps) {
-            cost += if (step <= attrDie) 1 else 2
+        for (step in SKILL_DIE_STEPS) {
+            if (step > startDie && step <= targetDie) {
+                cost += if (step <= attrDie) 1 else 2
+            }
         }
         return cost
     }
@@ -359,21 +356,21 @@ object SwadeCalculator {
         fun addSkillMod(skillId: String, delta: Int) {
             if (delta != 0) skillMods[skillId] = (skillMods[skillId] ?: 0) + delta
         }
-        var edgePaceBonus = 0
-        var edgeParryBonus = 0
-        var edgeToughnessBonus = 0
-        var edgeArmorBonus = 0
-        var edgePersuasionBonus = 0
+        var traitPaceBonus = 0
+        var traitParryBonus = 0
+        var traitToughnessBonus = 0
+        var traitArmorBonus = 0
+        var traitPersuasionBonus = 0
         fun applyStatEffects(effects: List<StatEffect>) {
             for (effect in effects) {
                 if (effect.operator != "add") continue
                 val valueInt = effect.value.toInt()
                 when {
-                    effect.key == "derived:pace" -> edgePaceBonus += valueInt
-                    effect.key == "derived:parry" -> edgeParryBonus += valueInt
-                    effect.key == "derived:toughness" -> edgeToughnessBonus += valueInt
-                    effect.key == "derived:armor" -> edgeArmorBonus += valueInt
-                    effect.key == "derived:persuasion" -> edgePersuasionBonus += valueInt
+                    effect.key == "derived:pace" -> traitPaceBonus += valueInt
+                    effect.key == "derived:parry" -> traitParryBonus += valueInt
+                    effect.key == "derived:toughness" -> traitToughnessBonus += valueInt
+                    effect.key == "derived:armor" -> traitArmorBonus += valueInt
+                    effect.key == "derived:persuasion" -> traitPersuasionBonus += valueInt
                     effect.key.startsWith("skill:") -> addSkillMod(effect.key.removePrefix("skill:"), valueInt)
                 }
             }
@@ -385,14 +382,8 @@ object SwadeCalculator {
             applyStatEffects(hindrance.effects)
         }
 
-        val slowPenalty = when {
-            "swade_core:hindrance_slow_major" in effectiveHindrances -> -2
-            "swade_core:hindrance_slow_minor" in effectiveHindrances -> -1
-            else -> 0
-        }
-        val elderlyPacePenalty = if ("swade_core:hindrance_elderly_major" in effectiveHindrances) -1 else 0
-        val obesePacePenalty = if ("swade_core:hindrance_obese_minor" in effectiveHindrances) -1 else 0
-        val pace = (6 + ancestry.paceModifier + slowPenalty + elderlyPacePenalty + obesePacePenalty + edgePaceBonus + encumbrancePenalty)
+        // Static pace penalties (slow, elderly, obese) are declared in hindrances.json effects.
+        val pace = (6 + ancestry.paceModifier + traitPaceBonus + encumbrancePenalty)
             .coerceAtLeast(1)
 
         val runningSteps = listOf(4, 6, 8, 10, 12)
@@ -448,12 +439,10 @@ object SwadeCalculator {
             purchasedGear.filter { it.category == GearCategory.ARMOR }
                 .maxOfOrNull { it.parryBonus } ?: 0
         }
-        val parry = (2 + (fightingDie / 2) + ancestry.parryModifier + edgeParryBonus + shieldParry + weaponParry + armorParry)
+        val parry = (2 + (fightingDie / 2) + ancestry.parryModifier + traitParryBonus + shieldParry + weaponParry + armorParry)
             .coerceAtLeast(1)
 
         val vigorHalf = character.vigorDie.toInt() / 2
-        val obeseToughnessBonus = if ("swade_core:hindrance_obese_minor" in effectiveHindrances) 1 else 0
-        val smallToughnessPenalty = if ("swade_core:hindrance_small_minor" in effectiveHindrances) -1 else 0
         val bodyArmor = if (useStructuredWorn) {
             wornItems
                 .filter { entry ->
@@ -478,10 +467,10 @@ object SwadeCalculator {
             purchasedGear.filter { it.category == GearCategory.SHIELD }
                 .maxOfOrNull { it.armorBonus } ?: 0
         }
-        val totalArmor = (bodyArmor + shieldArmor + ancestry.naturalArmor + edgeArmorBonus).coerceAtLeast(0)
+        // Static toughness modifiers (obese, small) are declared in hindrances.json effects.
+        val totalArmor = (bodyArmor + shieldArmor + ancestry.naturalArmor + traitArmorBonus).coerceAtLeast(0)
         val toughness = (
-            2 + vigorHalf + ancestry.toughnessModifier +
-                edgeToughnessBonus + obeseToughnessBonus + smallToughnessPenalty + totalArmor
+            2 + vigorHalf + ancestry.toughnessModifier + traitToughnessBonus + totalArmor
             ).coerceAtLeast(1)
 
         val basePowerPoints = SwadeMagicRules.arcaneTraditions(character)
@@ -511,44 +500,19 @@ object SwadeCalculator {
             else -> 3
         }
 
-        addSkillMod("swade_core:skill_persuasion", ancestry.persuasionModifier + edgePersuasionBonus)
+        addSkillMod("swade_core:skill_persuasion", ancestry.persuasionModifier + traitPersuasionBonus)
         ancestry.skillModifiers.forEach { (skillId, delta) ->
             addSkillMod(skillId, delta)
         }
 
-        if ("swade_core:hindrance_outsider_minor" in character.hindrances ||
-            "swade_core:hindrance_outsider_major" in character.hindrances
+        // Guarded by ancestry.persuasionModifier == 0 so racial Outsider isn't double-penalized.
+        // All other static hindrance skill penalties are declared in hindrances.json effects.
+        if (ancestry.persuasionModifier == 0 && (
+                "swade_core:hindrance_outsider_minor" in effectiveHindrances ||
+                    "swade_core:hindrance_outsider_major" in effectiveHindrances
+                )
         ) {
-            if (ancestry.persuasionModifier == 0) {
-                addSkillMod("swade_core:skill_persuasion", -2)
-            }
-        }
-        if ("swade_core:hindrance_mean_minor" in effectiveHindrances) {
-            addSkillMod("swade_core:skill_persuasion", -1)
-        }
-        if ("swade_core:hindrance_ugly_major" in effectiveHindrances) {
             addSkillMod("swade_core:skill_persuasion", -2)
-        } else if ("swade_core:hindrance_ugly_minor" in effectiveHindrances) {
-            addSkillMod("swade_core:skill_persuasion", -1)
-        }
-        if ("swade_core:hindrance_mild_mannered_minor" in effectiveHindrances) {
-            addSkillMod("swade_core:skill_intimidation", -2)
-        }
-        if ("swade_core:hindrance_tongue_tied_major" in effectiveHindrances) {
-            addSkillMod("swade_core:skill_intimidation", -1)
-            addSkillMod("swade_core:skill_persuasion", -1)
-            addSkillMod("swade_core:skill_taunt", -1)
-        }
-        if ("swade_core:hindrance_clueless_major" in effectiveHindrances) {
-            addSkillMod("swade_core:skill_common_knowledge", -2)
-            addSkillMod("swade_core:skill_notice", -2)
-        }
-        if ("swade_core:hindrance_clumsy_major" in effectiveHindrances) {
-            addSkillMod("swade_core:skill_athletics", -2)
-            addSkillMod("swade_core:skill_stealth", -2)
-        }
-        if ("swade_core:hindrance_slow_major" in effectiveHindrances) {
-            addSkillMod("swade_core:skill_athletics", -2)
         }
         if (isOverloaded) {
             SwadeCatalog.skills

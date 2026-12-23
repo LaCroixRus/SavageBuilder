@@ -616,6 +616,7 @@
     "model_sheet_vm_msg_purse_set": "Баланс Кошелька установлен: $%d",
     "model_sheet_vm_msg_purse_spent": "Из Кошелька списано $%d",
     "model_sheet_vm_msg_reloaded": "Перезаряжено: %s (%d/%d)",
+    "model_sheet_vm_msg_identity_updated": "Данные персонажа обновлены",
     "model_sheet_vm_msg_renamed": "Персонаж переименован в «%s»",
     "model_sheet_vm_msg_shop_exchanged": "Снаряжение обновлено",
     "model_sheet_vm_msg_shop_loot": "Трофеи обновлены",

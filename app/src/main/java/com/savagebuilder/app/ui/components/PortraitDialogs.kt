@@ -94,9 +94,10 @@ fun CharacterPortraitSlot(
             .clickable(onClick = onClick)
             .testTag("character_portrait_slot")
     ) {
-        if (bitmap != null) {
+        val currentBitmap = bitmap
+        if (currentBitmap != null) {
             Image(
-                bitmap = bitmap!!.asImageBitmap(),
+                bitmap = currentBitmap.asImageBitmap(),
                 contentDescription = stringResource(R.string.portrait_slot_cd),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -142,7 +143,8 @@ fun CharacterPortraitThumbnail(
         }
     }
 
-    if (bitmap != null) {
+    val currentBitmap = bitmap
+    if (currentBitmap != null) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
             shape = ArtDecoOctagonShape,
@@ -153,7 +155,7 @@ fun CharacterPortraitThumbnail(
                 .testTag("roster_portrait_$characterId")
         ) {
             Image(
-                bitmap = bitmap!!.asImageBitmap(),
+                bitmap = currentBitmap.asImageBitmap(),
                 contentDescription = stringResource(R.string.portrait_slot_cd),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -199,9 +201,10 @@ fun PortraitPreviewDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                if (bitmap != null) {
+                val currentBitmap = bitmap
+                if (currentBitmap != null) {
                     Image(
-                        bitmap = bitmap!!.asImageBitmap(),
+                        bitmap = currentBitmap.asImageBitmap(),
                         contentDescription = stringResource(R.string.portrait_full_cd),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier

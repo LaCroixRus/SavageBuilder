@@ -280,9 +280,10 @@ internal class SheetDiceRollCoordinator(
         }
         val derived = SwadeCalculator.calculateDerivedStats(char)
         val strengthPenalty = derived.attributeModifiers[SwadeAttribute.STRENGTH] ?: 0
+        val rollableSpec = baseSpec?.takeIf { hasBase }
         val result = SwadeDiceRoller.rollWeaponDamage(
             weaponName = profile.displayName,
-            damageSpec = if (hasBase) baseSpec!! else "0",
+            damageSpec = rollableSpec ?: "0",
             strengthDieSides = char.strengthDie.toInt(),
             withRaise = withRaise,
             lang = lang,

@@ -177,18 +177,17 @@ object ApkVerifierAndInstaller {
             getInstalledPackageInfo(context, signatureFlags())
         )
         val archiveCerts = extractCertificateFingerprints(archiveInfo)
-        if (installedCerts.isNotEmpty() && archiveCerts.isNotEmpty()) {
-            val matches = archiveCerts.any { it in installedCerts }
-            if (!matches) {
-                return@withContext ApkVerificationResult.Failed(
-                    UpdateErrorKind.SIGNATURE_MISMATCH,
-                    "APK signing certificate does not match installed app"
-                )
-            }
-        } else if (installedCerts.isNotEmpty() && archiveCerts.isEmpty()) {
+        if (installedCerts.isEmpty() || archiveCerts.isEmpty()) {
             return@withContext ApkVerificationResult.Failed(
                 UpdateErrorKind.SIGNATURE_MISMATCH,
-                "APK archive has no readable signing certificate"
+                "Signing certificate could not be verified"
+            )
+        }
+        val matches = archiveCerts.any { it in installedCerts }
+        if (!matches) {
+            return@withContext ApkVerificationResult.Failed(
+                UpdateErrorKind.SIGNATURE_MISMATCH,
+                "APK signing certificate does not match installed app"
             )
         }
 
@@ -266,8 +265,8 @@ object ApkVerifierAndInstaller {
     @Suppress("DEPRECATION")
     private fun extractCertificateFingerprints(pkgInfo: PackageInfo?): Set<String> {
         if (pkgInfo == null) return emptySet()
-        val rawSignatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pkgInfo.signingInfo != null) {
-            val signingInfo = pkgInfo.signingInfo!!
+        val signingInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.signingInfo else null
+        val rawSignatures = if (signingInfo != null) {
             if (signingInfo.hasMultipleSigners()) {
                 signingInfo.apkContentsSigners
             } else {

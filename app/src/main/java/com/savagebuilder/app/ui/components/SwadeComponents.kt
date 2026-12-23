@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,10 +50,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import com.savagebuilder.app.ui.theme.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.savagebuilder.app.R
 import com.savagebuilder.app.model.DiceRollResult
 import com.savagebuilder.app.model.SwadeDie
@@ -63,46 +68,151 @@ fun DieBadge(
     highlighted: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
-    val bgColor = when {
-        dieSides == 0 -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val label = SwadeDie.formatSides(dieSides)
+    if (dieSides <= 0) {
+        val badgeShape = CutCornerShape(6.dp)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .then(
+                    if (onClick != null) {
+                        Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(badgeShape)
+                            .clickable(onClick = onClick)
+                    } else {
+                        Modifier.clip(badgeShape)
+                    }
+                )
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    shape = badgeShape
+                )
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        return
+    }
+
+    val shapeSides = minOf(dieSides, 12)
+    val coreLabel = "d$shapeSides"
+    val bonusSuffix = if (dieSides > 12) "+${dieSides - 12}" else null
+
+    val fillStart = when {
         highlighted -> MaterialTheme.colorScheme.primary
         dieSides >= 10 -> MaterialTheme.colorScheme.secondaryContainer
         dieSides >= 8 -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
+    val fillEnd = when {
+        highlighted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.80f)
+        dieSides >= 10 -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.32f)
+        dieSides >= 8 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
+    val rimColor = when {
+        highlighted -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f)
+        dieSides >= 10 -> MaterialTheme.colorScheme.secondary
+        dieSides >= 8 -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+    }
+    val facetColor = when {
+        highlighted -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.26f)
+        dieSides >= 10 -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)
+        dieSides >= 8 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+    }
     val contentColor = when {
-        dieSides == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
         highlighted -> MaterialTheme.colorScheme.onPrimary
         dieSides >= 10 -> MaterialTheme.colorScheme.onSecondaryContainer
         dieSides >= 8 -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val label = SwadeDie.formatSides(dieSides)
+    val bonusTextColor = when {
+        highlighted -> MaterialTheme.colorScheme.primary
+        dieSides >= 10 -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
 
-    val badgeShape = CutCornerShape(6.dp)
-    Box(
-        contentAlignment = Alignment.Center,
+    val dieSize = 38.dp
+    val opticalYOffset = when {
+        shapeSides <= 4 -> 4.dp
+        shapeSides == 10 -> (-1).dp
+        else -> 0.dp
+    }
+    val dieFontSize = when {
+        shapeSides <= 4 -> 10.sp
+        shapeSides >= 10 -> 10.5.sp
+        else -> 11.5.sp
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
         modifier = modifier
-            .clip(badgeShape)
-            .background(bgColor)
-            .border(
-                width = 1.dp,
-                color = if (dieSides > 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                shape = badgeShape
-            )
             .then(
-                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+                if (onClick != null) {
+                    Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(CutCornerShape(6.dp))
+                        .clickable(onClick = onClick)
+                } else {
+                    Modifier
+                }
             )
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .semantics(mergeDescendants = false) {
+                contentDescription = label
+            }
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = contentColor,
-            maxLines = 1
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(dieSize)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawArtDecoPolyDieShape(
+                    sides = shapeSides,
+                    dieRadius = size.minDimension * 0.45f,
+                    fillStart = fillStart,
+                    fillEnd = fillEnd,
+                    rimColor = rimColor,
+                    facetColor = facetColor,
+                    outerStrokePx = 1.4.dp.toPx(),
+                    facetStrokePx = 0.75.dp.toPx(),
+                    drawShadow = false
+                )
+            }
+            Text(
+                text = coreLabel,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = dieFontSize,
+                    lineHeight = dieFontSize,
+                    fontWeight = FontWeight.ExtraBold
+                ),
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.offset(y = opticalYOffset)
+            )
+        }
+        if (bonusSuffix != null) {
+            Text(
+                text = bonusSuffix,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = bonusTextColor,
+                maxLines = 1
+            )
+        }
     }
 }
 

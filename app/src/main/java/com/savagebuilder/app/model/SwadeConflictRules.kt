@@ -13,114 +13,6 @@ object SwadeConflictRules {
 
     const val BLIND_ID = "swade_core:hindrance_blind_major"
 
-    private val BAD_EYES_IDS = setOf(
-        "swade_core:hindrance_bad_eyes_minor",
-        "swade_core:hindrance_bad_eyes_major"
-    )
-    private const val ONE_EYE_ID = "swade_core:hindrance_one_eye_major"
-
-    private val UGLY_IDS = setOf(
-        "swade_core:hindrance_ugly_minor",
-        "swade_core:hindrance_ugly_major"
-    )
-    private val ATTRACTIVE_EDGE_IDS = setOf(
-        "swade_core:edge_attractive",
-        "swade_core:edge_very_attractive"
-    )
-
-    private val SLOW_IDS = setOf(
-        "swade_core:hindrance_slow_minor",
-        "swade_core:hindrance_slow_major"
-    )
-    private const val FLEET_FOOTED_ID = "swade_core:edge_fleet_footed"
-
-    private const val ELDERLY_ID = "swade_core:hindrance_elderly_major"
-    private val YOUNG_IDS = setOf(
-        "swade_core:hindrance_young_minor",
-        "swade_core:hindrance_young_major"
-    )
-
-    private const val SMALL_ID = "swade_core:hindrance_small_minor"
-    private const val OBESE_ID = "swade_core:hindrance_obese_minor"
-
-    private const val BAD_LUCK_ID = "swade_core:hindrance_bad_luck_major"
-    private val LUCK_EDGE_IDS = setOf(
-        "swade_core:edge_luck",
-        "swade_core:edge_great_luck"
-    )
-
-    private const val YELLOW_ID = "swade_core:hindrance_yellow_major"
-    private const val BRAVE_ID = "swade_core:edge_brave"
-
-    private const val POVERTY_ID = "swade_core:hindrance_poverty_minor"
-    private val WEALTH_EDGE_IDS = setOf(
-        "swade_core:edge_rich",
-        "swade_core:edge_filthy_rich"
-    )
-
-    private const val ILLITERATE_ID = "swade_core:hindrance_illiterate_minor"
-    private const val SCHOLAR_ID = "swade_core:edge_scholar"
-
-    private const val MUTE_ID = "swade_core:hindrance_mute_major"
-    private val VOCAL_COMMAND_EDGE_IDS = setOf(
-        "swade_core:edge_command",
-        "swade_core:edge_command_presence",
-        "swade_core:edge_fervor",
-        "swade_core:edge_hold_the_line",
-        "swade_core:edge_inspire",
-        "swade_core:edge_humiliate",
-        "swade_core:edge_provoke",
-        "swade_core:edge_rabble_rouser",
-        "swade_core:edge_retort"
-    )
-
-    private const val BLOODTHIRSTY_ID = "swade_core:hindrance_bloodthirsty_major"
-    private val PACIFIST_IDS = setOf(
-        "swade_core:hindrance_pacifist_minor",
-        "swade_core:hindrance_pacifist_major"
-    )
-
-    private data class HindrancePairRule(
-        val leftIds: Set<String>,
-        val rightIds: Set<String>
-    )
-
-    private data class HindranceEdgeRule(
-        val hindranceIds: Set<String>,
-        val edgeIds: Set<String>
-    )
-
-    private val HINDRANCE_PAIR_RULES = listOf(
-        // Blind is mutually exclusive with Bad Eyes and One Eye,
-        // while One Eye + Bad Eyes remains allowed (remaining eye can have bad eyesight).
-        HindrancePairRule(
-            leftIds = setOf(BLIND_ID),
-            rightIds = BAD_EYES_IDS + ONE_EYE_ID
-        ),
-        HindrancePairRule(
-            leftIds = setOf(ELDERLY_ID),
-            rightIds = YOUNG_IDS
-        ),
-        HindrancePairRule(
-            leftIds = setOf(SMALL_ID),
-            rightIds = setOf(OBESE_ID)
-        ),
-        HindrancePairRule(
-            leftIds = setOf(BLOODTHIRSTY_ID),
-            rightIds = PACIFIST_IDS
-        )
-    )
-
-    private val HINDRANCE_EDGE_RULES = listOf(
-        HindranceEdgeRule(hindranceIds = UGLY_IDS, edgeIds = ATTRACTIVE_EDGE_IDS),
-        HindranceEdgeRule(hindranceIds = SLOW_IDS, edgeIds = setOf(FLEET_FOOTED_ID)),
-        HindranceEdgeRule(hindranceIds = setOf(BAD_LUCK_ID), edgeIds = LUCK_EDGE_IDS),
-        HindranceEdgeRule(hindranceIds = setOf(YELLOW_ID), edgeIds = setOf(BRAVE_ID)),
-        HindranceEdgeRule(hindranceIds = setOf(POVERTY_ID), edgeIds = WEALTH_EDGE_IDS),
-        HindranceEdgeRule(hindranceIds = setOf(ILLITERATE_ID), edgeIds = setOf(SCHOLAR_ID)),
-        HindranceEdgeRule(hindranceIds = setOf(MUTE_ID), edgeIds = VOCAL_COMMAND_EDGE_IDS)
-    )
-
     private data class ConflictIndex(
         val revision: Long,
         val hindranceToHindrances: Map<String, Set<String>>,
@@ -144,24 +36,6 @@ object SwadeConflictRules {
         fun addPair(map: MutableMap<String, MutableSet<String>>, key: String, value: String) {
             if (key == value) return
             map.getOrPut(key) { linkedSetOf() }.add(value)
-        }
-
-        for (rule in HINDRANCE_PAIR_RULES) {
-            for (l in rule.leftIds) {
-                for (r in rule.rightIds) {
-                    addPair(hindToHind, l, r)
-                    addPair(hindToHind, r, l)
-                }
-            }
-        }
-
-        for (rule in HINDRANCE_EDGE_RULES) {
-            for (h in rule.hindranceIds) {
-                for (e in rule.edgeIds) {
-                    addPair(hindToEdge, h, e)
-                    addPair(edgeToHind, e, h)
-                }
-            }
         }
 
         val edgeIds = SwadeCatalog.edges.mapTo(HashSet()) { it.id }

@@ -101,208 +101,38 @@ object SwadeAdvancementEngine {
         character: SwadeCharacter,
         targetStepIndex: Int,
         lang: AppLanguage = AppLanguageHolder.current
-    ): Pair<Boolean, String?> {
-        val slotRank = rankForStep(targetStepIndex)
-        if (slotRank != SwadeRank.LEGENDARY) {
-            val alreadyRaisedInRank = character.advanceHistory.any { rec ->
-                rec.stepIndex != targetStepIndex &&
-                    rec.status == AdvanceSlotStatus.COMPLETED &&
-                    rec.rewardType == AdvanceRewardType.ATTRIBUTE &&
-                    rankForStep(rec.stepIndex) == slotRank
-            }
-            if (alreadyRaisedInRank) {
-                return false to LocalizationCatalog.tr(
-                    key = "model_adv_err_attr_once_rank",
-                    defaultEn = "Attributes may only be raised once per Rank (%1\$s)",
-                    legacyRu = "Характеристику можно повышать 1 раз за ранг (%1\$s)",
-                    lang = lang,
-                    slotRank.title(lang)
-                )
-            }
-            return true to null
-        }
-
-        val adjacentRaised = character.advanceHistory.any { rec ->
-            rec.status == AdvanceSlotStatus.COMPLETED &&
-                rec.rewardType == AdvanceRewardType.ATTRIBUTE &&
-                rec.stepIndex >= 16 &&
-                (rec.stepIndex == targetStepIndex - 1 || rec.stepIndex == targetStepIndex + 1)
-        }
-        if (adjacentRaised) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_attr_legendary",
-                defaultEn = "At Legendary rank, an Attribute can only be raised every other Advance",
-                legacyRu = "На ранге Легенда характеристику можно повышать через одно повышение",
-                lang = lang
-            )
-        }
-        return true to null
-    }
+    ): Pair<Boolean, String?> =
+        SwadeAdvancementEligibility.canRaiseAttributeOnStep(character, targetStepIndex, lang)
 
     fun attributeEligibility(
         character: SwadeCharacter,
         targetStepIndex: Int,
         attr: SwadeAttribute,
         lang: AppLanguage = AppLanguageHolder.current
-    ): Pair<Boolean, String?> {
-        val (slotAllowed, slotReason) = canRaiseAttributeOnStep(character, targetStepIndex, lang)
-        if (!slotAllowed) return false to slotReason
-
-        val current = character.attributeDie(attr)
-        val maxDie = SwadeCalculator.maxAttributeDie(character, attr)
-        if (SwadeCalculator.nextDieSides(current, maxDie) == null) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_racial_max",
-                defaultEn = "Racial maximum reached (%1\$s)",
-                legacyRu = "Достигнут расовый максимум (%1\$s)",
-                lang = lang,
-                SwadeDie.formatSides(maxDie)
-            )
-        }
-        return true to null
-    }
+    ): Pair<Boolean, String?> =
+        SwadeAdvancementEligibility.attributeEligibility(character, targetStepIndex, attr, lang)
 
     fun edgeEligibility(
         character: SwadeCharacter,
         targetStepIndex: Int,
         edge: SwadeEdgeDef,
         lang: AppLanguage = AppLanguageHolder.current
-    ): Pair<Boolean, String?> {
-        val evalChar = characterForStepSelection(character, targetStepIndex)
-        val effectiveEdges = SwadeCalculator.effectiveEdgeIds(evalChar)
-        val slotRank = rankForStep(targetStepIndex)
-
-        when (edge.id) {
-            "swade_core:edge_new_powers" -> {
-                // Repeatable anytime prerequisites are met
-            }
-            "swade_core:edge_power_points" -> {
-                val takenInSameRankAdvance = evalChar.advanceHistory.any { rec ->
-                    rec.stepIndex != targetStepIndex &&
-                        rec.status == AdvanceSlotStatus.COMPLETED &&
-                        rec.rewardType == AdvanceRewardType.EDGE &&
-                        rec.edgeId == edge.id &&
-                        rankForStep(rec.stepIndex) == slotRank
-                }
-                val advancePpCount = evalChar.advanceHistory.count { rec ->
-                    rec.status == AdvanceSlotStatus.COMPLETED &&
-                        rec.rewardType == AdvanceRewardType.EDGE &&
-                        rec.edgeId == edge.id
-                }
-                val totalPpCount = evalChar.edgeIds.count { it == edge.id }
-                val takenAtCreation = totalPpCount > advancePpCount
-                if (takenInSameRankAdvance || (slotRank == SwadeRank.NOVICE && takenAtCreation)) {
-                    return false to LocalizationCatalog.tr(
-                        key = "model_adv_err_pp_once_rank",
-                        defaultEn = "Power Points may only be taken once per Rank (%1\$s)",
-                        legacyRu = "Черту «Пункты Силы» можно брать 1 раз за ранг (%1\$s)",
-                        lang = lang,
-                        slotRank.title(lang)
-                    )
-                }
-            }
-            else -> {
-                if (edge.id in effectiveEdges) {
-                    return false to LocalizationCatalog.tr(
-                        key = "model_adv_err_edge_owned",
-                        defaultEn = "Edge already acquired",
-                        legacyRu = "Черта уже получена",
-                        lang = lang
-                    )
-                }
-            }
-        }
-
-        return SwadeCalculator.checkEdgePrerequisites(edge, evalChar, lang)
-    }
+    ): Pair<Boolean, String?> =
+        SwadeAdvancementEligibility.edgeEligibility(character, targetStepIndex, edge, lang)
 
     fun highSkillEligibility(
         character: SwadeCharacter,
         skill: SwadeSkillDef,
         lang: AppLanguage = AppLanguageHolder.current
-    ): Pair<Boolean, String?> {
-        if (skill.id in SwadeMagicRules.ALL_ARCANE_SKILL_IDS &&
-            !SwadeMagicRules.isArcaneSkillUnlocked(character, skill.id)
-        ) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_requires_ab",
-                defaultEn = "Requires matching Arcane Background Edge",
-                legacyRu = "Требуется соответствующий «Мистический дар»",
-                lang = lang
-            )
-        }
-        val cur = character.skillDie(skill.id)
-        if (cur < 4) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_untrained",
-                defaultEn = "Untrained skill (use “2 Skills < Attr”)",
-                legacyRu = "Навык не изучен (доступно во вкладке «2 навыка < Хар.»)",
-                lang = lang
-            )
-        }
-        val attrDie = character.attributeDie(skill.linkedAttribute)
-        if (cur < attrDie) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_below_attr",
-                defaultEn = "Below %1\$s (%2\$s)",
-                legacyRu = "Ниже характеристики %1\$s (%2\$s)",
-                lang = lang,
-                skill.linkedAttribute.title(lang),
-                SwadeDie.formatSides(attrDie)
-            )
-        }
-        val maxDie = SwadeCalculator.maxSkillDie(character.ancestryId, skill.id)
-        if (SwadeCalculator.nextDieSides(cur, maxDie) == null) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_racial_max",
-                defaultEn = "Racial maximum reached (%1\$s)",
-                legacyRu = "Достигнут расовый максимум (%1\$s)",
-                lang = lang,
-                SwadeDie.formatSides(maxDie)
-            )
-        }
-        return true to null
-    }
+    ): Pair<Boolean, String?> =
+        SwadeAdvancementEligibility.highSkillEligibility(character, skill, lang)
 
     fun lowSkillEligibility(
         character: SwadeCharacter,
         skill: SwadeSkillDef,
         lang: AppLanguage = AppLanguageHolder.current
-    ): Pair<Boolean, String?> {
-        if (skill.id in SwadeMagicRules.ALL_ARCANE_SKILL_IDS &&
-            !SwadeMagicRules.isArcaneSkillUnlocked(character, skill.id)
-        ) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_requires_ab",
-                defaultEn = "Requires matching Arcane Background Edge",
-                legacyRu = "Требуется соответствующий «Мистический дар»",
-                lang = lang
-            )
-        }
-        val cur = character.skillDie(skill.id)
-        val attrDie = character.attributeDie(skill.linkedAttribute)
-        if (cur >= attrDie) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_at_or_above_attr",
-                defaultEn = "Equal to or above %1\$s (%2\$s)",
-                legacyRu = "Равен или выше %1\$s (%2\$s)",
-                lang = lang,
-                skill.linkedAttribute.title(lang),
-                SwadeDie.formatSides(attrDie)
-            )
-        }
-        val maxDie = SwadeCalculator.maxSkillDie(character.ancestryId, skill.id)
-        if (SwadeCalculator.nextDieSides(cur, maxDie) == null) {
-            return false to LocalizationCatalog.tr(
-                key = "model_adv_err_racial_max",
-                defaultEn = "Racial maximum reached (%1\$s)",
-                legacyRu = "Достигнут расовый максимум (%1\$s)",
-                lang = lang,
-                SwadeDie.formatSides(maxDie)
-            )
-        }
-        return true to null
-    }
+    ): Pair<Boolean, String?> =
+        SwadeAdvancementEligibility.lowSkillEligibility(character, skill, lang)
 
     fun minorVersionForMajor(majorDef: SwadeHindranceDef): SwadeHindranceDef? {
         if (majorDef.level != HindranceSeverity.MAJOR) return null
@@ -958,115 +788,7 @@ object SwadeAdvancementEngine {
     fun describeRecord(
         record: AdvanceRecord,
         lang: AppLanguage = AppLanguageHolder.current
-    ): String {
-        if (record.status == AdvanceSlotStatus.DEFERRED) {
-            return LocalizationCatalog.tr(
-                key = "model_adv_desc_deferred",
-                defaultEn = "Deferred (reward not selected yet)",
-                legacyRu = "Отложено (награда ещё не выбрана)",
-                lang = lang
-            )
-        }
-        return when (record.rewardType) {
-            AdvanceRewardType.EDGE -> {
-                val edgeName = record.edgeId?.let { SwadeCatalog.edgeById(it)?.name(lang) } ?: record.edgeId.orEmpty()
-                LocalizationCatalog.tr(
-                    key = "model_adv_desc_edge",
-                    defaultEn = "Gained Edge: %1\$s",
-                    legacyRu = "Получена черта: «%1\$s»",
-                    lang = lang,
-                    edgeName
-                )
-            }
-            AdvanceRewardType.SKILL_ABOVE_ATTR -> {
-                val change = record.skillChanges.firstOrNull()
-                if (change == null) {
-                    LocalizationCatalog.tr("model_adv_desc_skill_generic", "Raised skill", "Повышен навык", lang)
-                } else {
-                    val name = SwadeCatalog.skillById(change.skillId)?.name(lang) ?: change.skillId
-                    val fromStr = SwadeDie.formatSides(change.prevDie)
-                    val toStr = SwadeDie.formatSides(change.newDie)
-                    LocalizationCatalog.tr(
-                        key = "model_adv_desc_skill",
-                        defaultEn = "Raised %1\$s: %2\$s → %3\$s",
-                        legacyRu = "Повышен навык «%1\$s»: %2\$s → %3\$s",
-                        lang = lang,
-                        name,
-                        fromStr,
-                        toStr
-                    )
-                }
-            }
-            AdvanceRewardType.TWO_SKILLS_BELOW_ATTR -> {
-                val noneStr = LocalizationCatalog.tr("model_adv_skill_none", "none", "—", lang)
-                val parts = record.skillChanges.joinToString(", ") { change ->
-                    val name = SwadeCatalog.skillById(change.skillId)?.name(lang) ?: change.skillId
-                    val fromStr = if (change.prevDie <= 0) noneStr else SwadeDie.formatSides(change.prevDie)
-                    val toStr = SwadeDie.formatSides(change.newDie)
-                    "$name $fromStr → $toStr"
-                }
-                LocalizationCatalog.tr(
-                    key = "model_adv_desc_two_skills",
-                    defaultEn = "Raised 2 skills: %1\$s",
-                    legacyRu = "Повышены 2 навыка: %1\$s",
-                    lang = lang,
-                    parts
-                )
-            }
-            AdvanceRewardType.ATTRIBUTE -> {
-                val attrName = record.attribute?.title(lang).orEmpty()
-                val fromStr = SwadeDie.formatSides(record.prevAttributeDie ?: 4)
-                val toStr = SwadeDie.formatSides(record.newAttributeDie ?: 6)
-                LocalizationCatalog.tr(
-                    key = "model_adv_desc_attr",
-                    defaultEn = "Raised %1\$s: %2\$s → %3\$s",
-                    legacyRu = "Повышена характеристика «%1\$s»: %2\$s → %3\$s",
-                    lang = lang,
-                    attrName,
-                    fromStr,
-                    toStr
-                )
-            }
-            AdvanceRewardType.REMOVE_MINOR_HINDRANCE -> {
-                val name = record.removedHindranceId?.let { SwadeCatalog.hindranceById(it)?.name(lang) }
-                    ?: record.removedHindranceId.orEmpty()
-                LocalizationCatalog.tr(
-                    key = "model_adv_desc_minor_removed",
-                    defaultEn = "Removed Minor Hindrance: %1\$s",
-                    legacyRu = "Убран мелкий изъян: «%1\$s»",
-                    lang = lang,
-                    name
-                )
-            }
-            AdvanceRewardType.REDUCE_MAJOR_HINDRANCE -> {
-                val name = record.removedHindranceId?.let { SwadeCatalog.hindranceById(it)?.name(lang) }
-                    ?: record.removedHindranceId.orEmpty()
-                LocalizationCatalog.tr(
-                    key = "model_adv_desc_major_reduced",
-                    defaultEn = "Reduced Major Hindrance to Minor: %1\$s",
-                    legacyRu = "Крупный изъян «%1\$s» понижен до мелкого",
-                    lang = lang,
-                    name
-                )
-            }
-            AdvanceRewardType.REMOVE_MAJOR_HINDRANCE_PAIR -> {
-                val name = record.removedHindranceId?.let { SwadeCatalog.hindranceById(it)?.name(lang) }
-                    ?: record.removedHindranceId.orEmpty()
-                val s1 = minOf(record.stepIndex, record.pairedStepIndex ?: record.stepIndex)
-                val s2 = maxOf(record.stepIndex, record.pairedStepIndex ?: record.stepIndex)
-                LocalizationCatalog.tr(
-                    key = "model_adv_desc_major_removed",
-                    defaultEn = "Removed Major Hindrance \"%1\$s\" (steps #%2\$d & #%3\$d)",
-                    legacyRu = "Убран крупный изъян «%1\$s» за шаги #%2\$d и #%3\$d",
-                    lang = lang,
-                    name,
-                    s1,
-                    s2
-                )
-            }
-            null -> LocalizationCatalog.tr("model_adv_desc_completed", "Completed", "Выполнено", lang)
-        }
-    }
+    ): String = SwadeAdvancementFormatter.describeRecord(record, lang)
 
     private fun setAttributeDie(
         char: SwadeCharacter,

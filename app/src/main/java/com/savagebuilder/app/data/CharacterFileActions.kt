@@ -163,7 +163,10 @@ object CharacterFileActions {
         context: Context,
         url: String
     ): Result<Unit> = runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        val parsed = Uri.parse(url.trim())
+        val scheme = parsed.scheme?.lowercase()
+        require(scheme == "https" || scheme == "http") { "Unsupported URL scheme" }
+        val intent = Intent(Intent.ACTION_VIEW, parsed)
         val activity = findActivity(context)
         if (activity != null) {
             activity.startActivity(intent)

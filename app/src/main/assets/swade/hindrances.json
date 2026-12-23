@@ -78,7 +78,11 @@
     "creationBudget": null,
     "effects": [],
     "nameEn": "Bad Luck",
-    "descriptionEn": "Starts every game session with one fewer Benny."
+    "descriptionEn": "Starts every game session with one fewer Benny.",
+    "conflictsWithIds": [
+      "swade_core:edge_luck",
+      "swade_core:edge_great_luck"
+    ]
   },
   {
     "id": "swade_core:hindrance_big_mouth_minor",
@@ -100,7 +104,12 @@
     "creationBudget": null,
     "effects": [],
     "nameEn": "Blind",
-    "descriptionEn": "-6 to all tasks requiring vision (gains one extra Edge of choice at creation)."
+    "descriptionEn": "-6 to all tasks requiring vision (gains one extra Edge of choice at creation).",
+    "conflictsWithIds": [
+      "swade_core:hindrance_bad_eyes_minor",
+      "swade_core:hindrance_bad_eyes_major",
+      "swade_core:hindrance_one_eye_major"
+    ]
   },
   {
     "id": "swade_core:hindrance_bloodthirsty_major",
@@ -111,7 +120,11 @@
     "creationBudget": null,
     "effects": [],
     "nameEn": "Bloodthirsty",
-    "descriptionEn": "Never takes prisoners."
+    "descriptionEn": "Never takes prisoners.",
+    "conflictsWithIds": [
+      "swade_core:hindrance_pacifist_minor",
+      "swade_core:hindrance_pacifist_major"
+    ]
   },
   {
     "id": "swade_core:hindrance_cant_swim_minor",
@@ -142,7 +155,18 @@
     "level": "major",
     "descriptionRu": "−2 на проверки Осведомлённости и Внимания.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_common_knowledge",
+        "operator": "add",
+        "value": -2.0
+      },
+      {
+        "key": "skill:swade_core:skill_notice",
+        "operator": "add",
+        "value": -2.0
+      }
+    ],
     "nameEn": "Clueless",
     "descriptionEn": "-2 to Common Knowledge and Notice rolls."
   },
@@ -153,7 +177,18 @@
     "level": "major",
     "descriptionRu": "−2 на проверки Атлетики и Скрытности.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_athletics",
+        "operator": "add",
+        "value": -2.0
+      },
+      {
+        "key": "skill:swade_core:skill_stealth",
+        "operator": "add",
+        "value": -2.0
+      }
+    ],
     "nameEn": "Clumsy",
     "descriptionEn": "-2 to Athletics and Stealth rolls."
   },
@@ -257,9 +292,19 @@
       "skillPointBonus": 5,
       "skillPointBonusAttribute": "swade_core:attr_smarts"
     },
-    "effects": [],
+    "effects": [
+      {
+        "key": "derived:pace",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
     "nameEn": "Elderly",
-    "descriptionEn": "Pace -1, running die down one step, -1 to Agility, Strength, and Vigor rolls (not linked skills). Gains 5 extra skill points for Smarts-linked skills only."
+    "descriptionEn": "Pace -1, running die down one step, -1 to Agility, Strength, and Vigor rolls (not linked skills). Gains 5 extra skill points for Smarts-linked skills only.",
+    "conflictsWithIds": [
+      "swade_core:hindrance_young_minor",
+      "swade_core:hindrance_young_major"
+    ]
   },
   {
     "id": "swade_core:hindrance_enemy_minor",
@@ -380,7 +425,10 @@
     "creationBudget": null,
     "effects": [],
     "nameEn": "Illiterate",
-    "descriptionEn": "Cannot read or write."
+    "descriptionEn": "Cannot read or write.",
+    "conflictsWithIds": [
+      "swade_core:edge_scholar"
+    ]
   },
   {
     "id": "swade_core:hindrance_impulsive_major",
@@ -433,7 +481,13 @@
     "level": "minor",
     "descriptionRu": "−1 на проверки Убеждения.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
     "nameEn": "Mean",
     "descriptionEn": "-1 to Persuasion rolls."
   },
@@ -444,7 +498,13 @@
     "level": "minor",
     "descriptionRu": "−2 на проверки Запугивания.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_intimidation",
+        "operator": "add",
+        "value": -2.0
+      }
+    ],
     "nameEn": "Mild Mannered",
     "descriptionEn": "-2 to Intimidation rolls."
   },
@@ -457,7 +517,18 @@
     "creationBudget": null,
     "effects": [],
     "nameEn": "Mute",
-    "descriptionEn": "Unable to speak."
+    "descriptionEn": "Unable to speak.",
+    "conflictsWithIds": [
+      "swade_core:edge_command",
+      "swade_core:edge_command_presence",
+      "swade_core:edge_fervor",
+      "swade_core:edge_hold_the_line",
+      "swade_core:edge_inspire",
+      "swade_core:edge_humiliate",
+      "swade_core:edge_provoke",
+      "swade_core:edge_rabble_rouser",
+      "swade_core:edge_retort"
+    ]
   },
   {
     "id": "swade_core:hindrance_obese_minor",
@@ -466,7 +537,18 @@
     "level": "minor",
     "descriptionRu": "Размер +1, Шаг −1, кость бега d4. Сила считается на одну ступень ниже при определении минимальной силы.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "derived:pace",
+        "operator": "add",
+        "value": -1.0
+      },
+      {
+        "key": "derived:toughness",
+        "operator": "add",
+        "value": 1.0
+      }
+    ],
     "nameEn": "Obese",
     "descriptionEn": "Size +1, Pace -1, running die d4. Strength is treated as one die type lower for Min Str."
   },
@@ -606,7 +688,11 @@
       }
     ],
     "nameEn": "Poverty",
-    "descriptionEn": "Half starting funds and constantly strapped for cash."
+    "descriptionEn": "Half starting funds and constantly strapped for cash.",
+    "conflictsWithIds": [
+      "swade_core:edge_rich",
+      "swade_core:edge_filthy_rich"
+    ]
   },
   {
     "id": "swade_core:hindrance_quirk_minor",
@@ -692,9 +778,18 @@
     "level": "minor",
     "descriptionRu": "Шаг −1, кость бега снижается на одну ступень. Нельзя брать черту «Быстроногость».",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "derived:pace",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
     "nameEn": "Slow",
-    "descriptionEn": "Pace -1, running die reduced by one step. Cannot take Fleet-Footed."
+    "descriptionEn": "Pace -1, running die reduced by one step. Cannot take Fleet-Footed.",
+    "conflictsWithIds": [
+      "swade_core:edge_fleet_footed"
+    ]
   },
   {
     "id": "swade_core:hindrance_slow_major",
@@ -703,9 +798,23 @@
     "level": "major",
     "descriptionRu": "Шаг −2, −2 к Атлетике и проверкам сопротивления Атлетике. Нельзя брать черту «Быстроногость».",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "derived:pace",
+        "operator": "add",
+        "value": -2.0
+      },
+      {
+        "key": "skill:swade_core:skill_athletics",
+        "operator": "add",
+        "value": -2.0
+      }
+    ],
     "nameEn": "Slow",
-    "descriptionEn": "Pace -2, -2 to Athletics and resisting Athletics. Cannot take Fleet-Footed."
+    "descriptionEn": "Pace -2, -2 to Athletics and resisting Athletics. Cannot take Fleet-Footed.",
+    "conflictsWithIds": [
+      "swade_core:edge_fleet_footed"
+    ]
   },
   {
     "id": "swade_core:hindrance_small_minor",
@@ -714,9 +823,18 @@
     "level": "minor",
     "descriptionRu": "Размер и Стойкость уменьшаются на 1. Размер не может опуститься ниже −1.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "derived:toughness",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
     "nameEn": "Small",
-    "descriptionEn": "Size and Toughness reduced by 1. Size cannot drop below -1."
+    "descriptionEn": "Size and Toughness reduced by 1. Size cannot drop below -1.",
+    "conflictsWithIds": [
+      "swade_core:hindrance_obese_minor"
+    ]
   },
   {
     "id": "swade_core:hindrance_stubborn_minor",
@@ -780,7 +898,23 @@
     "level": "major",
     "descriptionRu": "Персонаж часто оговаривается или не может подобрать слова. −1 к проверкам Запугивания, Убеждения и Насмешки.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_intimidation",
+        "operator": "add",
+        "value": -1.0
+      },
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": -1.0
+      },
+      {
+        "key": "skill:swade_core:skill_taunt",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
     "nameEn": "Tongue-Tied",
     "descriptionEn": "Often misspeaks or freezes up; -1 to Intimidation, Persuasion, and Taunt."
   },
@@ -791,9 +925,19 @@
     "level": "minor",
     "descriptionRu": "Персонаж физически непривлекателен и получает −1 к проверкам Убеждения.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": -1.0
+      }
+    ],
     "nameEn": "Ugly",
-    "descriptionEn": "Physically unattractive; -1 to Persuasion rolls."
+    "descriptionEn": "Physically unattractive; -1 to Persuasion rolls.",
+    "conflictsWithIds": [
+      "swade_core:edge_attractive",
+      "swade_core:edge_very_attractive"
+    ]
   },
   {
     "id": "swade_core:hindrance_ugly_major",
@@ -802,9 +946,19 @@
     "level": "major",
     "descriptionRu": "Персонаж физически непривлекателен и получает −2 к проверкам Убеждения.",
     "creationBudget": null,
-    "effects": [],
+    "effects": [
+      {
+        "key": "skill:swade_core:skill_persuasion",
+        "operator": "add",
+        "value": -2.0
+      }
+    ],
     "nameEn": "Ugly",
-    "descriptionEn": "Physically unattractive; -2 to Persuasion rolls."
+    "descriptionEn": "Physically unattractive; -2 to Persuasion rolls.",
+    "conflictsWithIds": [
+      "swade_core:edge_attractive",
+      "swade_core:edge_very_attractive"
+    ]
   },
   {
     "id": "swade_core:hindrance_vengeful_minor",
@@ -881,7 +1035,10 @@
     "creationBudget": null,
     "effects": [],
     "nameEn": "Yellow",
-    "descriptionEn": "-2 to Fear checks and resisting Intimidation."
+    "descriptionEn": "-2 to Fear checks and resisting Intimidation.",
+    "conflictsWithIds": [
+      "swade_core:edge_brave"
+    ]
   },
   {
     "id": "swade_core:hindrance_young_minor",

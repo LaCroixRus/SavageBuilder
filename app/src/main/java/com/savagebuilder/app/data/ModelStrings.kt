@@ -452,6 +452,7 @@ object ModelStrings {
         reg("model_sheet_vm_msg_mag_full", "Magazine is already full (%d/%d)", "Магазин уже заряжен (%d/%d)")
         reg("model_sheet_vm_err_no_ammo_reload", "No ammo to reload (%s)", "Нет боеприпасов для перезарядки (%s)")
         reg("model_sheet_vm_msg_reloaded", "Reloaded: %s (%d/%d)", "Перезаряжено: %s (%d/%d)")
+        reg("model_sheet_vm_msg_identity_updated", "Character details updated", "Данные персонажа обновлены")
         reg("model_sheet_vm_err_weapon_no_dmg", "Weapon \"%s\" has no rollable damage formula", "У оружия «%s» нет числовой формулы урона")
         reg("model_sheet_vm_msg_portrait_updated", "Portrait updated", "Портрет обновлён")
         reg("model_sheet_vm_err_portrait_save", "Failed to save portrait", "Не удалось сохранить портрет")

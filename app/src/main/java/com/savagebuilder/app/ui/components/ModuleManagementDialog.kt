@@ -35,10 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -51,15 +49,10 @@ import com.savagebuilder.app.R
 import com.savagebuilder.app.data.AppSettingsRepository
 import com.savagebuilder.app.data.CharacterFileActions
 import com.savagebuilder.app.data.CustomModuleRepository
-import com.savagebuilder.app.model.CustomAbilityDraft
-import com.savagebuilder.app.model.CustomEdgeDraft
-import com.savagebuilder.app.model.CustomHindranceDraft
 import com.savagebuilder.app.model.CustomModuleFilterType
 import com.savagebuilder.app.model.CustomModuleImportFormat
 import com.savagebuilder.app.model.CustomModuleMetadata
-import com.savagebuilder.app.model.CustomModuleParsePreview
 import com.savagebuilder.app.model.CustomModuleParser
-import com.savagebuilder.app.model.CustomSkillDraft
 import com.savagebuilder.app.model.CustomTraitModuleBuilder
 import com.savagebuilder.app.model.LocalizationParser
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
@@ -81,8 +74,7 @@ fun ModuleManagementDialog(
     val settingsRepo = remember(context) { AppSettingsRepository.getInstance(context) }
     val modules by moduleRepo.modules.collectAsStateWithLifecycle()
 
-    var selectedFilter by remember { mutableStateOf(CustomModuleFilterType.ALL) }
-    var filterMenuExpanded by remember { mutableStateOf(false) }
+    val modal = rememberModuleManagementModalState()
 
     val countsByType = remember(modules) {
         mapOf(
@@ -97,36 +89,24 @@ fun ModuleManagementDialog(
             CustomModuleFilterType.PACKAGES to modules.count { it.filterType == CustomModuleFilterType.PACKAGES }
         )
     }
-    val filteredModules = remember(modules, selectedFilter) {
-        if (selectedFilter == CustomModuleFilterType.ALL) {
+    val filteredModules = remember(modules, modal.selectedFilter) {
+        if (modal.selectedFilter == CustomModuleFilterType.ALL) {
             modules
         } else {
-            modules.filter { it.filterType == selectedFilter }
+            modules.filter { it.filterType == modal.selectedFilter }
         }
     }
-
-    var showGuideDialog by remember { mutableStateOf(false) }
-    var pendingRawImport by remember { mutableStateOf<Pair<String, String?>?>(null) }
-    var pendingPreview by remember { mutableStateOf<CustomModuleParsePreview?>(null) }
-    var pendingExportModule by remember { mutableStateOf<CustomModuleMetadata?>(null) }
-    var moduleToEdit by remember { mutableStateOf<CustomModuleMetadata?>(null) }
-    var editingAbilityDraft by remember { mutableStateOf<CustomAbilityDraft?>(null) }
-    var editingEdgeDraft by remember { mutableStateOf<CustomEdgeDraft?>(null) }
-    var editingHindranceDraft by remember { mutableStateOf<CustomHindranceDraft?>(null) }
-    var editingSkillDraft by remember { mutableStateOf<CustomSkillDraft?>(null) }
-    var moduleToDelete by remember { mutableStateOf<CustomModuleMetadata?>(null) }
-    var inlineError by remember { mutableStateOf<String?>(null) }
 
     val exportModuleLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        val target = pendingExportModule
-        pendingExportModule = null
+        val target = modal.pendingExportModule
+        modal.pendingExportModule = null
         if (uri != null && target != null) {
             scope.launch {
                 val jsonText = moduleRepo.exportModuleJson(target.id)
                 if (jsonText == null) {
-                    inlineError = context.getString(R.string.roster_error_prepare_json)
+                    modal.inlineError = context.getString(R.string.roster_error_prepare_json)
                     return@launch
                 }
                 CharacterFileActions.writeJsonToUri(context, uri, jsonText)
@@ -134,7 +114,7 @@ fun ModuleManagementDialog(
                         onMessage(context.getString(R.string.modules_item_exported_msg, target.name))
                     }
                     .onFailure { err ->
-                        inlineError = err.localizedMessage ?: context.getString(R.string.roster_error_save_json)
+                        modal.inlineError = err.localizedMessage ?: context.getString(R.string.roster_error_save_json)
                     }
             }
         }
@@ -159,15 +139,15 @@ fun ModuleManagementDialog(
                             preview.format == CustomModuleImportFormat.LOCALIZATION_PACKAGE) &&
                             !preview.isValid
                         if (rejectDirectly) {
-                            inlineError = preview.errorMessage
+                            modal.inlineError = preview.errorMessage
                         } else {
-                            inlineError = null
-                            pendingRawImport = raw to fileNameHint
-                            pendingPreview = preview
+                            modal.inlineError = null
+                            modal.pendingRawImport = raw to fileNameHint
+                            modal.pendingPreview = preview
                         }
                     }
                     .onFailure { err ->
-                        inlineError = err.localizedMessage ?: context.getString(R.string.roster_error_read_file)
+                        modal.inlineError = err.localizedMessage ?: context.getString(R.string.roster_error_read_file)
                     }
             }
         }
@@ -201,7 +181,7 @@ fun ModuleManagementDialog(
                 ) {
                     Button(
                         onClick = {
-                            inlineError = null
+                            modal.inlineError = null
                             importFileLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                         },
                         shape = CutCornerShape(8.dp),
@@ -216,7 +196,7 @@ fun ModuleManagementDialog(
                     }
 
                     OutlinedButton(
-                        onClick = { showGuideDialog = true },
+                        onClick = { modal.showGuideDialog = true },
                         shape = CutCornerShape(8.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                         modifier = Modifier
@@ -230,7 +210,7 @@ fun ModuleManagementDialog(
                     }
                 }
 
-                if (!inlineError.isNullOrBlank()) {
+                if (!modal.inlineError.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
@@ -238,7 +218,7 @@ fun ModuleManagementDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = inlineError.orEmpty(),
+                            text = modal.inlineError.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.padding(10.dp)
@@ -252,34 +232,34 @@ fun ModuleManagementDialog(
                     ModulesEmptyState()
                 } else {
                     ExposedDropdownMenuBox(
-                        expanded = filterMenuExpanded,
-                        onExpandedChange = { filterMenuExpanded = !filterMenuExpanded },
+                        expanded = modal.filterMenuExpanded,
+                        onExpandedChange = { modal.filterMenuExpanded = !modal.filterMenuExpanded },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("modules_type_filter_dropdown")
                     ) {
                         OutlinedTextField(
-                            value = moduleFilterLabel(selectedFilter, countsByType[selectedFilter] ?: 0),
+                            value = moduleFilterLabel(modal.selectedFilter, countsByType[modal.selectedFilter] ?: 0),
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
                             label = { Text(stringResource(R.string.modules_filter_label)) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterMenuExpanded) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modal.filterMenuExpanded) },
                             modifier = Modifier
                                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
                         )
                         ExposedDropdownMenu(
-                            expanded = filterMenuExpanded,
-                            onDismissRequest = { filterMenuExpanded = false }
+                            expanded = modal.filterMenuExpanded,
+                            onDismissRequest = { modal.filterMenuExpanded = false }
                         ) {
                             CustomModuleFilterType.entries.forEach { filterOption ->
                                 val count = countsByType[filterOption] ?: 0
                                 DropdownMenuItem(
                                     text = { Text(moduleFilterLabel(filterOption, count)) },
                                     onClick = {
-                                        selectedFilter = filterOption
-                                        filterMenuExpanded = false
+                                        modal.selectedFilter = filterOption
+                                        modal.filterMenuExpanded = false
                                     },
                                     modifier = Modifier.testTag("modules_filter_opt_${filterOption.name.lowercase()}")
                                 )
@@ -313,7 +293,7 @@ fun ModuleManagementDialog(
                                                     }
                                             }
                                         },
-                                        onEdit = { moduleToEdit = module },
+                                        onEdit = { modal.moduleToEdit = module },
                                         onShareJson = {
                                             scope.launch {
                                                 moduleRepo.prepareShareModuleJsonFile(context, module.id)
@@ -323,22 +303,22 @@ fun ModuleManagementDialog(
                                                             file = file,
                                                             moduleName = module.name
                                                         ).onFailure { err ->
-                                                            inlineError = err.localizedMessage
+                                                            modal.inlineError = err.localizedMessage
                                                                 ?: context.getString(R.string.roster_error_share_menu)
                                                         }
                                                     }
                                                     .onFailure { err ->
-                                                        inlineError = err.localizedMessage
+                                                        modal.inlineError = err.localizedMessage
                                                             ?: context.getString(R.string.roster_error_prepare_json)
                                                     }
                                             }
                                         },
                                         onExportJson = {
-                                            pendingExportModule = module
+                                            modal.pendingExportModule = module
                                             val codeSlug = module.languageCode.ifBlank { "loc" }
                                             exportModuleLauncher.launch("localization_$codeSlug.json")
                                         },
-                                        onDelete = { moduleToDelete = module }
+                                        onDelete = { modal.moduleToDelete = module }
                                     )
                                 } else if (module.isStandaloneConstructedModule) {
                                     ConstructedItemModuleCard(
@@ -358,28 +338,28 @@ fun ModuleManagementDialog(
                                                     scope.launch {
                                                         val pkg = moduleRepo.loadPackageForModule(module.id)
                                                         val draft = pkg?.let(CustomTraitModuleBuilder::extractAbilityDraft)
-                                                        if (draft != null) editingAbilityDraft = draft
+                                                        if (draft != null) modal.editingAbilityDraft = draft
                                                     }
                                                 }
                                                 CustomModuleMetadata.MODULE_ORIGIN_EDGE_CONSTRUCTOR -> {
                                                     scope.launch {
                                                         val pkg = moduleRepo.loadPackageForModule(module.id)
                                                         val draft = pkg?.let(CustomTraitModuleBuilder::extractEdgeDraft)
-                                                        if (draft != null) editingEdgeDraft = draft
+                                                        if (draft != null) modal.editingEdgeDraft = draft
                                                     }
                                                 }
                                                 CustomModuleMetadata.MODULE_ORIGIN_HINDRANCE_CONSTRUCTOR -> {
                                                     scope.launch {
                                                         val pkg = moduleRepo.loadPackageForModule(module.id)
                                                         val draft = pkg?.let(CustomTraitModuleBuilder::extractHindranceDraft)
-                                                        if (draft != null) editingHindranceDraft = draft
+                                                        if (draft != null) modal.editingHindranceDraft = draft
                                                     }
                                                 }
                                                 CustomModuleMetadata.MODULE_ORIGIN_SKILL_CONSTRUCTOR -> {
                                                     scope.launch {
                                                         val pkg = moduleRepo.loadPackageForModule(module.id)
                                                         val draft = pkg?.let(CustomTraitModuleBuilder::extractSkillDraft)
-                                                        if (draft != null) editingSkillDraft = draft
+                                                        if (draft != null) modal.editingSkillDraft = draft
                                                     }
                                                 }
                                                 CustomModuleMetadata.MODULE_ORIGIN_GEAR_CONSTRUCTOR -> {
@@ -397,18 +377,18 @@ fun ModuleManagementDialog(
                                                             file = file,
                                                             moduleName = module.name
                                                         ).onFailure { err ->
-                                                            inlineError = err.localizedMessage
+                                                            modal.inlineError = err.localizedMessage
                                                                 ?: context.getString(R.string.roster_error_share_menu)
                                                         }
                                                     }
                                                     .onFailure { err ->
-                                                        inlineError = err.localizedMessage
+                                                        modal.inlineError = err.localizedMessage
                                                             ?: context.getString(R.string.roster_error_prepare_json)
                                                     }
                                             }
                                         },
                                         onExportJson = {
-                                            pendingExportModule = module
+                                            modal.pendingExportModule = module
                                             val safeName = module.name.trim()
                                                 .lowercase()
                                                 .replace(Regex("[^a-zа-яё0-9_-]+"), "_")
@@ -416,7 +396,7 @@ fun ModuleManagementDialog(
                                                 .ifBlank { "custom_module" }
                                             exportModuleLauncher.launch("$safeName.json")
                                         },
-                                        onDelete = { moduleToDelete = module }
+                                        onDelete = { modal.moduleToDelete = module }
                                     )
                                 } else {
                                     InstalledModuleCard(
@@ -426,8 +406,8 @@ fun ModuleManagementDialog(
                                                 moduleRepo.setModuleEnabled(module.id, enabled)
                                             }
                                         },
-                                        onEdit = { moduleToEdit = module },
-                                        onDelete = { moduleToDelete = module }
+                                        onEdit = { modal.moduleToEdit = module },
+                                        onDelete = { modal.moduleToDelete = module }
                                     )
                                 }
                             }
@@ -458,28 +438,25 @@ fun ModuleManagementDialog(
         scope = scope,
         moduleRepo = moduleRepo,
         settingsRepo = settingsRepo,
-        showGuideDialog = showGuideDialog,
-        onDismissGuide = { showGuideDialog = false },
-        pendingRawImport = pendingRawImport,
-        pendingPreview = pendingPreview,
-        onUpdatePreview = { pendingPreview = it },
-        onClearPendingImport = {
-            pendingRawImport = null
-            pendingPreview = null
-        },
-        moduleToEdit = moduleToEdit,
-        onClearModuleToEdit = { moduleToEdit = null },
-        editingAbilityDraft = editingAbilityDraft,
-        onClearAbilityDraft = { editingAbilityDraft = null },
-        editingEdgeDraft = editingEdgeDraft,
-        onClearEdgeDraft = { editingEdgeDraft = null },
-        editingHindranceDraft = editingHindranceDraft,
-        onClearHindranceDraft = { editingHindranceDraft = null },
-        editingSkillDraft = editingSkillDraft,
-        onClearSkillDraft = { editingSkillDraft = null },
-        moduleToDelete = moduleToDelete,
-        onClearModuleToDelete = { moduleToDelete = null },
+        showGuideDialog = modal.showGuideDialog,
+        onDismissGuide = { modal.showGuideDialog = false },
+        pendingRawImport = modal.pendingRawImport,
+        pendingPreview = modal.pendingPreview,
+        onUpdatePreview = { modal.pendingPreview = it },
+        onClearPendingImport = modal::clearPendingImport,
+        moduleToEdit = modal.moduleToEdit,
+        onClearModuleToEdit = { modal.moduleToEdit = null },
+        editingAbilityDraft = modal.editingAbilityDraft,
+        onClearAbilityDraft = { modal.editingAbilityDraft = null },
+        editingEdgeDraft = modal.editingEdgeDraft,
+        onClearEdgeDraft = { modal.editingEdgeDraft = null },
+        editingHindranceDraft = modal.editingHindranceDraft,
+        onClearHindranceDraft = { modal.editingHindranceDraft = null },
+        editingSkillDraft = modal.editingSkillDraft,
+        onClearSkillDraft = { modal.editingSkillDraft = null },
+        moduleToDelete = modal.moduleToDelete,
+        onClearModuleToDelete = { modal.moduleToDelete = null },
         onMessage = onMessage,
-        onInlineError = { inlineError = it }
+        onInlineError = { modal.inlineError = it }
     )
 }

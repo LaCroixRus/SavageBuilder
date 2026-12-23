@@ -102,9 +102,13 @@ object SwadeCatalog {
                 val core = withContext(Dispatchers.IO) {
                     loadCoreDataLocked(resolved)
                 }
-                val snapshot = runCatching {
+                val snapshot = try {
                     CustomModuleRepository.getInstance(resolved).loadCatalogSnapshotAsync()
-                }.getOrNull()
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    null
+                }
                 synchronized(lock) {
                     val nextRevision = _catalogState.value.revision + 1L
                     _catalogState.value = buildCatalogState(

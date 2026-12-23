@@ -2,7 +2,6 @@ package com.savagebuilder.app.data
 
 import android.content.Context
 import com.savagebuilder.app.model.CustomBadgeColors
-import com.savagebuilder.app.model.CustomModuleItemCounts
 import com.savagebuilder.app.model.CustomModuleMetadata
 import com.savagebuilder.app.model.CustomModulePackage
 import com.savagebuilder.app.model.CustomModuleParser
@@ -16,8 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 
 data class CustomCatalogSnapshot(
@@ -476,13 +473,7 @@ class CustomModuleRepository(
                             ?: error("Module not found: $moduleId")
                         CustomModuleParser.toJson(pkg)
                     }
-                    val safeName = meta.name
-                        .trim()
-                        .lowercase()
-                        .replace(Regex("[^a-zа-яё0-9_-]+"), "_")
-                        .trim('_')
-                        .ifBlank { "custom_module" }
-                        .take(40)
+                    val safeName = CustomModuleManifestCodec.sanitizeShareFileName(meta.name)
                     val shareDir = File(context.cacheDir, "shared_modules").apply {
                         if (!exists()) mkdirs()
                     }
@@ -652,19 +643,7 @@ class CustomModuleRepository(
         if (!file.isFile) return
         runCatching {
             val raw = file.readText(Charsets.UTF_8)
-            val root = JSONObject(raw)
-            val moduleObj = root.optJSONObject("module") ?: JSONObject()
-            moduleObj.put("id", meta.id)
-            moduleObj.put("name", meta.name)
-            moduleObj.put("badgeText", meta.badgeText)
-            moduleObj.put("badgeColorHex", meta.badgeColorHex)
-            moduleObj.put("enabled", meta.enabled)
-            moduleObj.put("importedAt", meta.importedAt)
-            if (meta.origin != CustomModuleMetadata.MODULE_ORIGIN_IMPORTED) {
-                moduleObj.put("origin", meta.origin)
-            }
-            root.put("module", moduleObj)
-            writeAtomic(file, root.toString(2))
+            writeAtomic(file, CustomModuleManifestCodec.updatePackageHeaderJson(raw, meta))
         }
     }
 
@@ -706,106 +685,18 @@ class CustomModuleRepository(
     }
 
     private fun sortManifest(list: List<CustomModuleMetadata>): List<CustomModuleMetadata> =
-        list.sortedWith(
-            compareByDescending<CustomModuleMetadata> { it.isBuiltinLocalization }
-                .thenByDescending { it.importedAt }
-        )
+        CustomModuleManifestCodec.sortManifest(list)
 
     private fun readManifestSafe(): List<CustomModuleMetadata> = synchronized(diskReadLock) {
         if (!manifestFile.isFile) return emptyList()
         return runCatching {
-            val raw = manifestFile.readText(Charsets.UTF_8)
-            val arr = JSONArray(raw)
-            buildList(arr.length()) {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    val id = obj.optString("id", "").trim()
-                    val name = obj.optString("name", "").trim()
-                    if (id.isBlank() || name.isBlank()) continue
-                    val badge = CustomBadgeColors.sanitizeBadgeText(obj.optString("badgeText", ""))
-                        .ifBlank { CustomModuleMetadata.suggestBadgeFromName(name) }
-                    val color = CustomBadgeColors.normalizeHexColor(obj.optString("badgeColorHex", ""))
-                        ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
-                    val countsObj = obj.optJSONObject("counts")
-                    val counts = if (countsObj != null) {
-                        CustomModuleItemCounts(
-                            ancestries = countsObj.optInt("ancestries", 0),
-                            abilities = countsObj.optInt("abilities", 0),
-                            skills = countsObj.optInt("skills", 0),
-                            hindrances = countsObj.optInt("hindrances", 0),
-                            edges = countsObj.optInt("edges", 0),
-                            gear = countsObj.optInt("gear", 0),
-                            powers = countsObj.optInt("powers", 0)
-                        )
-                    } else {
-                        CustomModuleItemCounts()
-                    }
-                    val origin = CustomModuleMetadata.normalizeOrigin(
-                        obj.optString("origin", CustomModuleMetadata.MODULE_ORIGIN_IMPORTED)
-                    )
-                    add(
-                        CustomModuleMetadata(
-                            id = id,
-                            name = name,
-                            badgeText = badge,
-                            badgeColorHex = color,
-                            enabled = obj.optBoolean("enabled", true),
-                            importedAt = obj.optLong("importedAt", 0L),
-                            description = obj.optString("description", ""),
-                            author = obj.optString("author", ""),
-                            counts = counts,
-                            origin = origin,
-                            languageCode = obj.optString("languageCode", ""),
-                            languageName = obj.optString("languageName", ""),
-                            shortCode = obj.optString("shortCode", ""),
-                            locUiCount = obj.optInt("locUiCount", 0),
-                            locCatalogCount = obj.optInt("locCatalogCount", 0)
-                        )
-                    )
-                }
-            }.let(::sortManifest)
+            CustomModuleManifestCodec.parseManifest(manifestFile.readText(Charsets.UTF_8))
         }.getOrDefault(emptyList())
     }
 
     private fun writeManifestLocked(list: List<CustomModuleMetadata>) {
         ensureDir()
-        val arr = JSONArray().apply {
-            list.forEach { meta ->
-                put(
-                    JSONObject().apply {
-                        put("id", meta.id)
-                        put("name", meta.name)
-                        put("badgeText", meta.badgeText)
-                        put("badgeColorHex", meta.badgeColorHex)
-                        put("enabled", meta.enabled)
-                        put("importedAt", meta.importedAt)
-                        if (meta.origin != CustomModuleMetadata.MODULE_ORIGIN_IMPORTED) {
-                            put("origin", meta.origin)
-                        }
-                        if (meta.languageCode.isNotBlank()) put("languageCode", meta.languageCode)
-                        if (meta.languageName.isNotBlank()) put("languageName", meta.languageName)
-                        if (meta.shortCode.isNotBlank()) put("shortCode", meta.shortCode)
-                        if (meta.locUiCount > 0) put("locUiCount", meta.locUiCount)
-                        if (meta.locCatalogCount > 0) put("locCatalogCount", meta.locCatalogCount)
-                        if (meta.description.isNotBlank()) put("description", meta.description)
-                        if (meta.author.isNotBlank()) put("author", meta.author)
-                        put(
-                            "counts",
-                            JSONObject().apply {
-                                put("ancestries", meta.counts.ancestries)
-                                put("abilities", meta.counts.abilities)
-                                put("skills", meta.counts.skills)
-                                put("hindrances", meta.counts.hindrances)
-                                put("edges", meta.counts.edges)
-                                put("gear", meta.counts.gear)
-                                put("powers", meta.counts.powers)
-                            }
-                        )
-                    }
-                )
-            }
-        }
-        writeAtomic(manifestFile, arr.toString(2))
+        writeAtomic(manifestFile, CustomModuleManifestCodec.toManifestJson(list))
     }
 
     private fun ensureDir() {

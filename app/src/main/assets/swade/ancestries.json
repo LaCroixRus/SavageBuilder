@@ -121,7 +121,8 @@
       }
     ],
     "nameEn": "Avion",
-    "summaryEn": "Avions are a winged folk with hollow, fragile bones like all flying birds. Their wings vary from feathered to leathery or scaled."
+    "summaryEn": "Avions are a winged folk with hollow, fragile bones like all flying birds. Their wings vary from feathered to leathery or scaled.",
+    "runningDieModifier": -1
   },
   {
     "id": "swade_core:race_android",
@@ -234,7 +235,8 @@
       }
     ],
     "nameEn": "Dwarf",
-    "summaryEn": "Dwarves are a stout folk of deep subterranean mines and mountain holds, proud and martial from constant clashes with neighbors. They live over 200 years."
+    "summaryEn": "Dwarves are a stout folk of deep subterranean mines and mountain holds, proud and martial from constant clashes with neighbors. They live over 200 years.",
+    "runningDieModifier": -1
   },
   {
     "id": "swade_core:race_lizardfolk",
@@ -424,7 +426,8 @@
       }
     ],
     "nameEn": "Half-Folk",
-    "summaryEn": "Half-Folk are small, nimble people known for relentless optimism and resourcefulness against larger foes, preferring quiet communities off main roads."
+    "summaryEn": "Half-Folk are small, nimble people known for relentless optimism and resourcefulness against larger foes, preferring quiet communities off main roads.",
+    "runningDieModifier": -1
   },
   {
     "id": "swade_core:race_half_elf",

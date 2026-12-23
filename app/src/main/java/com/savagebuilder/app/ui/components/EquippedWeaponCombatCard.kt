@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Backpack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -296,24 +298,47 @@ internal fun EquippedWeaponCombatCard(
                         }
                         val gearRange = profile.range
                         if (!gearRange.isNullOrBlank()) {
-                            Text(
-                                text = stringResource(R.string.combat_inline_range, gearRange),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                shape = CutCornerShape(4.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("weapon_range_chip_${entry.uid}")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.combat_chip_range, gearRange),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                         if (profile.ap != null && profile.ap > 0) {
-                            Text(
-                                text = stringResource(R.string.combat_inline_ap, profile.ap),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                shape = CutCornerShape(4.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("weapon_ap_chip_${entry.uid}")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.combat_chip_ap, profile.ap),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                         handedness?.let { hand ->
                             Text(
                                 text = hand.shortLabel(lang),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             )
                         }
                         if (ammoReq != null && ammoCount != null) {
@@ -326,20 +351,9 @@ internal fun EquippedWeaponCombatCard(
                                 } else {
                                     MaterialTheme.colorScheme.error
                                 },
-                                modifier = Modifier.testTag("weapon_ammo_${entry.uid}")
-                            )
-                        }
-                        if (maxShots != null && currentMag != null) {
-                            Text(
-                                text = "• ${stringResource(R.string.combat_weapon_mag_ratio, currentMag, maxShots)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = when {
-                                    currentMag == 0 -> MaterialTheme.colorScheme.error
-                                    currentMag == 1 && maxShots >= 2 -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.testTag("weapon_mag_${entry.uid}")
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .testTag("weapon_ammo_${entry.uid}")
                             )
                         }
                     }
@@ -377,10 +391,35 @@ internal fun EquippedWeaponCombatCard(
                     if (maxShots != null && currentMag != null) {
                         val hasReserve = ammoCount == null || ammoCount > 0
                         val canReload = currentMag < maxShots && hasReserve
+                        val isEmpty = currentMag == 0
+                        val isLastRound = currentMag == 1 && maxShots >= 2
+                        val reloadBorderColor = when {
+                            isEmpty -> MaterialTheme.colorScheme.error.copy(alpha = if (canReload) 0.9f else 0.7f)
+                            isLastRound && canReload -> MaterialTheme.colorScheme.primary
+                            canReload -> MaterialTheme.colorScheme.outline
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                        }
+                        val reloadContentColor = when {
+                            isEmpty -> MaterialTheme.colorScheme.error
+                            isLastRound && canReload -> MaterialTheme.colorScheme.primary
+                            canReload -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val reloadDisabledColor = if (isEmpty) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        }
                         OutlinedButton(
                             onClick = { onReloadWeapon(entry) },
                             enabled = canReload,
                             shape = CutCornerShape(8.dp),
+                            border = BorderStroke(1.dp, reloadBorderColor),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = reloadContentColor,
+                                disabledContentColor = reloadDisabledColor
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -393,13 +432,15 @@ internal fun EquippedWeaponCombatCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (canReload || currentMag == 0) {
-                                    stringResource(R.string.combat_weapon_reload_btn)
+                                text = if (currentMag < maxShots) {
+                                    stringResource(R.string.combat_weapon_reload_btn_mag, currentMag, maxShots)
                                 } else {
                                     stringResource(R.string.combat_weapon_mag_full, currentMag, maxShots)
                                 },
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("weapon_mag_${entry.uid}")
                             )
                         }
                     }

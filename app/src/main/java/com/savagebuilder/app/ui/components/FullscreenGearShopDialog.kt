@@ -56,8 +56,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -101,21 +99,13 @@ fun FullscreenGearShopDialog(
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val purseMoney = (character.purseMoney ?: 0L).coerceAtLeast(0L)
 
-    var purchaseMode by remember { mutableStateOf(true) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf<GearCategory?>(null) }
-    var selectedGroup by remember { mutableStateOf<String?>(null) }
-    var showOwnedOnly by remember { mutableStateOf(false) }
-    var sortOption by remember { mutableStateOf(GearSortOption.DEFAULT) }
-    var selectedContainerOverride by remember { mutableStateOf<String?>(null) }
-
-    val buyDeltas = remember { mutableStateMapOf<String, Int>() }
-    val lootDeltas = remember { mutableStateMapOf<String, Int>() }
+    val shop = rememberGearShopFilterState()
 
     val ownedRawCounts = remember(character.inventoryItems) {
         character.inventoryItems
-            .filter { it.quantity > 0 && it.catalogGearId != null }
-            .groupBy { it.catalogGearId!! }
+            .filter { it.quantity > 0 }
+            .mapNotNull { entry -> entry.catalogGearId?.let { id -> id to entry } }
+            .groupBy({ it.first }, { it.second })
             .mapValues { (_, entries) ->
                 entries.sumOf { entry ->
                     if (entry.resolvedCategory() == GearCategory.AMMO && !entry.isAmmoNormalized) {
@@ -139,14 +129,13 @@ fun FullscreenGearShopDialog(
         }
     }
 
-    var shopEditTick by remember { mutableIntStateOf(0) }
-    val activeDeltas = if (purchaseMode) buyDeltas else lootDeltas
+    val activeDeltas = shop.activeDeltas
     val effectiveSortOwnedCounts = remember(
-        purchaseMode,
+        shop.purchaseMode,
         basePackCounts,
         ownedRawCounts,
         catalogState.revision,
-        shopEditTick
+        shop.shopEditTick
     ) {
         catalogState.gear.associate { item ->
             val base = basePackCounts[item.id] ?: 0
@@ -162,24 +151,24 @@ fun FullscreenGearShopDialog(
     var sortCountsSnapshot by remember { mutableStateOf(effectiveSortOwnedCounts) }
 
     LaunchedEffect(
-        searchQuery,
-        selectedCategory,
-        selectedGroup,
-        showOwnedOnly,
-        sortOption,
-        purchaseMode,
+        shop.searchQuery,
+        shop.selectedCategory,
+        shop.selectedGroup,
+        shop.showOwnedOnly,
+        shop.sortOption,
+        shop.purchaseMode,
         lang,
         langCode,
         locRev
     ) {
-        if (!purchaseMode && (sortOption == GearSortOption.PRICE_ASC || sortOption == GearSortOption.PRICE_DESC)) {
-            sortOption = GearSortOption.DEFAULT
+        if (!shop.purchaseMode && (shop.sortOption == GearSortOption.PRICE_ASC || shop.sortOption == GearSortOption.PRICE_DESC)) {
+            shop.sortOption = GearSortOption.DEFAULT
         }
         sortCountsSnapshot = latestSortOwnedCounts
     }
 
-    LaunchedEffect(shopEditTick) {
-        if (shopEditTick > 0) {
+    LaunchedEffect(shop.shopEditTick) {
+        if (shop.shopEditTick > 0) {
             delay(2500L)
             sortCountsSnapshot = latestSortOwnedCounts
         }
@@ -188,15 +177,15 @@ fun FullscreenGearShopDialog(
     val categoryCounts = remember(catalogState.revision) {
         catalogState.gear.groupingBy { it.category }.eachCount()
     }
-    val availableGroups = remember(selectedCategory, lang, langCode, locRev, catalogState.revision) {
-        val cat = selectedCategory ?: return@remember emptyList()
+    val availableGroups = remember(shop.selectedCategory, lang, langCode, locRev, catalogState.revision) {
+        val cat = shop.selectedCategory ?: return@remember emptyList()
         catalogState.gear
             .filter { it.category == cat && it.groupRu.isNotBlank() }
             .distinctBy { it.groupRu }
             .map { it.groupRu to it.group(lang) }
     }
-    val visibleSortOptions = remember(purchaseMode) {
-        if (purchaseMode) {
+    val visibleSortOptions = remember(shop.purchaseMode) {
+        if (shop.purchaseMode) {
             GearSortOption.entries
         } else {
             GearSortOption.entries.filter {
@@ -206,11 +195,11 @@ fun FullscreenGearShopDialog(
     }
 
     val filteredGear = remember(
-        searchQuery,
-        selectedCategory,
-        selectedGroup,
-        showOwnedOnly,
-        sortOption,
+        shop.searchQuery,
+        shop.selectedCategory,
+        shop.selectedGroup,
+        shop.showOwnedOnly,
+        shop.sortOption,
         sortCountsSnapshot,
         lang,
         langCode,
@@ -218,11 +207,11 @@ fun FullscreenGearShopDialog(
         catalogState.revision
     ) {
         filterAndSortCatalogGear(
-            searchQuery = searchQuery,
-            selectedCategory = selectedCategory,
-            selectedGroup = selectedGroup,
-            showOwnedOnly = showOwnedOnly,
-            sortOption = sortOption,
+            searchQuery = shop.searchQuery,
+            selectedCategory = shop.selectedCategory,
+            selectedGroup = shop.selectedGroup,
+            showOwnedOnly = shop.showOwnedOnly,
+            sortOption = shop.sortOption,
             ownedSnapshot = sortCountsSnapshot,
             lang = lang
         )
@@ -231,15 +220,15 @@ fun FullscreenGearShopDialog(
     val ownedItemTypeCount = remember(effectiveSortOwnedCounts) {
         effectiveSortOwnedCounts.values.count { it > 0 }
     }
-    val activeBuyChanges = remember(shopEditTick) { buyDeltas.filterValues { it != 0 } }
-    val activeLootChanges = remember(shopEditTick) { lootDeltas.filterValues { it != 0 } }
+    val activeBuyChanges = remember(shop.shopEditTick) { shop.buyDeltas.filterValues { it != 0 } }
+    val activeLootChanges = remember(shop.shopEditTick) { shop.lootDeltas.filterValues { it != 0 } }
     val netBuyCost = remember(activeBuyChanges, catalogState.revision) {
         activeBuyChanges.entries.sumOf { (gearId, delta) ->
             delta.toLong() * (SwadeCatalog.gearById(gearId)?.cost ?: 0)
         }
     }
     val previewPurse = purseMoney - netBuyCost
-    val hasActiveChanges = if (purchaseMode) activeBuyChanges.isNotEmpty() else activeLootChanges.isNotEmpty()
+    val hasActiveChanges = if (shop.purchaseMode) activeBuyChanges.isNotEmpty() else activeLootChanges.isNotEmpty()
     val netLootDelta = remember(activeLootChanges) { activeLootChanges.values.sum() }
 
     BackHandler(onBack = onDismiss)
@@ -282,7 +271,7 @@ fun FullscreenGearShopDialog(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (purchaseMode) {
+                                    if (shop.purchaseMode) {
                                         Text(
                                             text = stringResource(R.string.inv_shop_purse_label, purseMoney),
                                             style = MaterialTheme.typography.bodySmall,
@@ -347,7 +336,7 @@ fun FullscreenGearShopDialog(
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    if (purchaseMode) {
+                                    if (shop.purchaseMode) {
                                         when {
                                             previewPurse < 0L -> {
                                                 Text(
@@ -394,8 +383,8 @@ fun FullscreenGearShopDialog(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
-                            val canConfirm = hasActiveChanges && (!purchaseMode || previewPurse >= 0L)
-                            val isSellingNetPositive = purchaseMode && netBuyCost < 0L
+                            val canConfirm = hasActiveChanges && (!shop.purchaseMode || previewPurse >= 0L)
+                            val isSellingNetPositive = shop.purchaseMode && netBuyCost < 0L
                             Button(
                                 onClick = {
                                     val changes = activeDeltas.entries.mapNotNull { (gearId, delta) ->
@@ -404,11 +393,11 @@ fun FullscreenGearShopDialog(
                                             GearShopChange(
                                                 gear = def,
                                                 packDelta = delta,
-                                                targetContainerId = selectedContainerOverride
+                                                targetContainerId = shop.selectedContainerOverride
                                             )
                                         }
                                     }
-                                    onApplyTransaction(changes, purchaseMode)
+                                    onApplyTransaction(changes, shop.purchaseMode)
                                 },
                                 enabled = canConfirm,
                                 shape = CutCornerShape(8.dp),
@@ -427,7 +416,7 @@ fun FullscreenGearShopDialog(
                                 Text(
                                     text = when {
                                         isSellingNetPositive -> stringResource(R.string.inv_shop_sell_btn)
-                                        purchaseMode -> stringResource(R.string.inv_shop_buy_btn)
+                                        shop.purchaseMode -> stringResource(R.string.inv_shop_buy_btn)
                                         netLootDelta < 0 -> stringResource(R.string.inv_shop_apply_btn)
                                         else -> stringResource(R.string.inv_shop_add_loot_btn)
                                     }
@@ -462,16 +451,16 @@ fun FullscreenGearShopDialog(
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         FilterChip(
-                            selected = purchaseMode,
-                            onClick = { purchaseMode = true },
+                            selected = shop.purchaseMode,
+                            onClick = { shop.purchaseMode = true },
                             label = { Text(stringResource(R.string.inv_shop_buy_mode)) },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("catalog_buy_mode_chip")
                         )
                         FilterChip(
-                            selected = !purchaseMode,
-                            onClick = { purchaseMode = false },
+                            selected = !shop.purchaseMode,
+                            onClick = { shop.purchaseMode = false },
                             label = { Text(stringResource(R.string.inv_shop_loot_mode)) },
                             modifier = Modifier
                                 .weight(1f)
@@ -494,15 +483,15 @@ fun FullscreenGearShopDialog(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 item {
                                     FilterChip(
-                                        selected = selectedContainerOverride == null,
-                                        onClick = { selectedContainerOverride = null },
+                                        selected = shop.selectedContainerOverride == null,
+                                        onClick = { shop.selectedContainerOverride = null },
                                         label = { Text(stringResource(R.string.inv_shop_auto_container)) }
                                     )
                                 }
                                 items(containers, key = { it.id }) { c ->
                                     FilterChip(
-                                        selected = selectedContainerOverride == c.id,
-                                        onClick = { selectedContainerOverride = c.id },
+                                        selected = shop.selectedContainerOverride == c.id,
+                                        onClick = { shop.selectedContainerOverride = c.id },
                                         label = { Text(InventoryContainers.containerDisplayName(c, lang)) }
                                     )
                                 }
@@ -511,13 +500,13 @@ fun FullscreenGearShopDialog(
 
                         item {
                             OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
+                                value = shop.searchQuery,
+                                onValueChange = { shop.searchQuery = it },
                                 placeholder = { Text(stringResource(R.string.builder_gear_search_placeholder)) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                                 trailingIcon = {
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
+                                    if (shop.searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { shop.searchQuery = "" }) {
                                             Icon(
                                                 Icons.Default.Clear,
                                                 contentDescription = stringResource(R.string.common_clear_search)
@@ -537,12 +526,8 @@ fun FullscreenGearShopDialog(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 item {
                                     FilterChip(
-                                        selected = selectedCategory == null && !showOwnedOnly,
-                                        onClick = {
-                                            selectedCategory = null
-                                            selectedGroup = null
-                                            showOwnedOnly = false
-                                        },
+                                        selected = shop.selectedCategory == null && !shop.showOwnedOnly,
+                                        onClick = shop::resetFilters,
                                         label = {
                                             Text(stringResource(R.string.builder_gear_all_count, catalogState.gear.size))
                                         }
@@ -550,8 +535,8 @@ fun FullscreenGearShopDialog(
                                 }
                                 item {
                                     FilterChip(
-                                        selected = showOwnedOnly,
-                                        onClick = { showOwnedOnly = !showOwnedOnly },
+                                        selected = shop.showOwnedOnly,
+                                        onClick = { shop.showOwnedOnly = !shop.showOwnedOnly },
                                         label = {
                                             Text(stringResource(R.string.builder_gear_owned_count, ownedItemTypeCount))
                                         }
@@ -560,11 +545,8 @@ fun FullscreenGearShopDialog(
                                 items(GearCategory.entries, key = { it.name }) { cat ->
                                     val countInCat = categoryCounts[cat] ?: 0
                                     FilterChip(
-                                        selected = selectedCategory == cat,
-                                        onClick = {
-                                            selectedCategory = if (selectedCategory == cat) null else cat
-                                            selectedGroup = null
-                                        },
+                                        selected = shop.selectedCategory == cat,
+                                        onClick = { shop.toggleCategory(cat) },
                                         label = { Text("${cat.title(lang)} ($countInCat)") }
                                     )
                                 }
@@ -576,17 +558,15 @@ fun FullscreenGearShopDialog(
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     item {
                                         FilterChip(
-                                            selected = selectedGroup == null,
-                                            onClick = { selectedGroup = null },
+                                            selected = shop.selectedGroup == null,
+                                            onClick = { shop.selectedGroup = null },
                                             label = { Text(stringResource(R.string.builder_gear_all_subgroups)) }
                                         )
                                     }
-                                    items(availableGroups) { (groupKey, groupLabel) ->
+                                    items(availableGroups, key = { (groupKey, _) -> groupKey }) { (groupKey, groupLabel) ->
                                         FilterChip(
-                                            selected = selectedGroup == groupKey,
-                                            onClick = {
-                                                selectedGroup = if (selectedGroup == groupKey) null else groupKey
-                                            },
+                                            selected = shop.selectedGroup == groupKey,
+                                            onClick = { shop.toggleGroup(groupKey) },
                                             label = { Text(groupLabel) }
                                         )
                                     }
@@ -598,8 +578,8 @@ fun FullscreenGearShopDialog(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(visibleSortOptions, key = { it.name }) { option ->
                                     FilterChip(
-                                        selected = sortOption == option,
-                                        onClick = { sortOption = option },
+                                        selected = shop.sortOption == option,
+                                        onClick = { shop.sortOption = option },
                                         label = { Text(option.title(lang)) },
                                         modifier = Modifier.testTag("shop_sort_${option.name.lowercase()}")
                                     )
@@ -642,7 +622,7 @@ fun FullscreenGearShopDialog(
                                 item = item,
                                 count = displayCount,
                                 warning = warning,
-                                showPrice = purchaseMode,
+                                showPrice = shop.purchaseMode,
                                 alwaysShowRemoveButton = true,
                                 canRemove = displayCount > 0,
                                 ownedRoundsHint = looseHint,
@@ -651,18 +631,8 @@ fun FullscreenGearShopDialog(
                                 cardTestTag = "shop_gear_card_${item.id}",
                                 addTestTag = "shop_gear_add_${item.id}",
                                 removeTestTag = "shop_gear_remove_${item.id}",
-                                onAdd = {
-                                    activeDeltas[item.id] = delta + 1
-                                    shopEditTick++
-                                },
-                                onRemove = {
-                                    if (displayCount > 0) {
-                                        val nextDelta = delta - 1
-                                        if (nextDelta == 0) activeDeltas.remove(item.id)
-                                        else activeDeltas[item.id] = nextDelta
-                                        shopEditTick++
-                                    }
-                                },
+                                onAdd = { shop.incrementDelta(item.id, delta) },
+                                onRemove = { shop.decrementDelta(item.id, delta, displayCount) },
                                 modifier = Modifier.animateItem()
                             )
                         }

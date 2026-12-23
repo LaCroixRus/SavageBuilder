@@ -227,8 +227,9 @@ fun WeaponsCombatCard(
 
             val ownedAmmoSummary = remember(character.inventoryItems) {
                 character.inventoryItems
-                    .filter { it.quantity > 0 && it.resolvedCategory() == GearCategory.AMMO && it.catalogGearId != null }
-                    .groupBy { it.catalogGearId!! }
+                    .filter { it.quantity > 0 && it.resolvedCategory() == GearCategory.AMMO }
+                    .mapNotNull { entry -> entry.catalogGearId?.let { id -> id to entry } }
+                    .groupBy({ it.first }, { it.second })
                     .map { (ammoId, entries) ->
                         val totalRounds = entries.sumOf {
                             if (it.isAmmoNormalized) it.quantity else it.quantity * SwadeAmmoRules.ammoPackSize(ammoId)

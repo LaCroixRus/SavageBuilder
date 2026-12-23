@@ -421,6 +421,7 @@ object SwadeDiceRoller {
             val term = rawToken.trimStart('+', '-')
             if (term.isEmpty()) continue
 
+            val diceMatch = diceTokenRegex.matchEntire(term)
             when {
                 term.equals("сил", ignoreCase = true) ||
                     term.equals("сила", ignoreCase = true) ||
@@ -446,8 +447,8 @@ object SwadeDiceRoller {
                     val strShort = LocalizationCatalog.tr("model_roll_str_short", "Str", "Сил", lang)
                     parts.add("$strShort ${SwadeDie.formatSides(strengthDieSides)} [${strRolls.joinToString("+")}]")
                 }
-                diceTokenRegex.matches(term) -> {
-                    val m = diceTokenRegex.matchEntire(term)!!
+                diceMatch != null -> {
+                    val m = diceMatch
                     val count = (m.groupValues[1].toIntOrNull() ?: 1).coerceIn(1, 12)
                     val sides = (m.groupValues[2].toIntOrNull() ?: 6).coerceIn(4, 20)
                     val rolledGroups = (1..count).map {

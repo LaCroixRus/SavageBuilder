@@ -59,7 +59,10 @@
     "descriptionEn": "Standard hunting or short bow.",
     "groupEn": "Medieval",
     "damageEn": "2d6",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_arrows_bolts"
+    ]
   },
   {
     "id": "swade_core:gear_crossbow",
@@ -82,7 +85,10 @@
     "descriptionEn": "Takes 1 action to reload.",
     "groupEn": "Medieval",
     "damageEn": "2d6",
-    "rangeEn": "15/30/60"
+    "rangeEn": "15/30/60",
+    "ammoGearIds": [
+      "swade_core:gear_arrows_bolts"
+    ]
   },
   {
     "id": "swade_core:gear_english_longbow",
@@ -105,7 +111,10 @@
     "descriptionEn": "Long-range war bow. Deals 2d6 with Min Str d8.",
     "groupEn": "Medieval",
     "damageEn": "2d6",
-    "rangeEn": "15/30/60"
+    "rangeEn": "15/30/60",
+    "ammoGearIds": [
+      "swade_core:gear_arrows_bolts"
+    ]
   },
   {
     "id": "swade_core:gear_throwing_knife",
@@ -151,7 +160,10 @@
     "descriptionEn": "Simple leather sling for stones or lead bullets (Athletics).",
     "groupEn": "Medieval",
     "damageEn": "Str+d4",
-    "rangeEn": "4/8/16"
+    "rangeEn": "4/8/16",
+    "ammoGearIds": [
+      "swade_core:gear_sling_stones"
+    ]
   },
   {
     "id": "swade_core:gear_throwing_spear",
@@ -197,7 +209,10 @@
     "descriptionEn": "Smoothbore flintlock musket. Reload 3 actions.",
     "groupEn": "Black Powder",
     "damageEn": "2d8",
-    "rangeEn": "10/20/40"
+    "rangeEn": "10/20/40",
+    "ammoGearIds": [
+      "swade_core:gear_shot_powder"
+    ]
   },
   {
     "id": "swade_core:gear_blunderbuss",
@@ -220,7 +235,10 @@
     "descriptionEn": "+2 Shooting (shot), damage 3d6/2d6/1d6 by range. Reload 3 actions.",
     "groupEn": "Black Powder",
     "damageEn": "1-3d6",
-    "rangeEn": "10/20/40"
+    "rangeEn": "10/20/40",
+    "ammoGearIds": [
+      "swade_core:gear_shot_powder"
+    ]
   },
   {
     "id": "swade_core:gear_flintlock_pistol",
@@ -243,7 +261,10 @@
     "descriptionEn": "Reload 3 actions.",
     "groupEn": "Black Powder",
     "damageEn": "2d6+1",
-    "rangeEn": "5/10/20"
+    "rangeEn": "5/10/20",
+    "ammoGearIds": [
+      "swade_core:gear_shot_powder"
+    ]
   },
   {
     "id": "swade_core:gear_kentucky_rifle",
@@ -266,7 +287,10 @@
     "descriptionEn": "Rifled muzzle-loader. Reload 3 actions.",
     "groupEn": "Black Powder",
     "damageEn": "2d8",
-    "rangeEn": "15/30/60"
+    "rangeEn": "15/30/60",
+    "ammoGearIds": [
+      "swade_core:gear_shot_powder"
+    ]
   },
   {
     "id": "swade_core:gear_springfield_52",
@@ -289,7 +313,10 @@
     "descriptionEn": "Reload 3 actions.",
     "groupEn": "Black Powder",
     "damageEn": "2d8",
-    "rangeEn": "15/30/60"
+    "rangeEn": "15/30/60",
+    "ammoGearIds": [
+      "swade_core:gear_shot_powder"
+    ]
   },
   {
     "id": "swade_core:gear_derringer",
@@ -312,7 +339,10 @@
     "descriptionEn": "Pocket double-barrel pistol (-2 Notice when concealed).",
     "groupEn": "Pistols",
     "damageEn": "2d6",
-    "rangeEn": "3/6/12"
+    "rangeEn": "3/6/12",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_colt_dragoon",
@@ -335,7 +365,10 @@
     "descriptionEn": "Heavy cap-and-ball revolver.",
     "groupEn": "Pistols",
     "damageEn": "2d6+1",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_colt_peacemaker",
@@ -358,7 +391,10 @@
     "descriptionEn": "Classic Old West revolver. Single-round reload.",
     "groupEn": "Pistols",
     "damageEn": "2d6+1",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_colt_1911",
@@ -381,7 +417,10 @@
     "descriptionEn": "Semi-auto military sidearm.",
     "groupEn": "Pistols",
     "damageEn": "2d6+1",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_glock_9mm",
@@ -404,7 +443,10 @@
     "descriptionEn": "Reliable modern semi-auto pistol.",
     "groupEn": "Pistols",
     "damageEn": "2d6",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_desert_eagle",
@@ -427,7 +469,10 @@
     "descriptionEn": "Heavy semi-auto magnum pistol.",
     "groupEn": "Pistols",
     "damageEn": "2d8",
-    "rangeEn": "15/30/60"
+    "rangeEn": "15/30/60",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_ruger_22",
@@ -450,7 +495,10 @@
     "descriptionEn": "Light small-caliber semi-auto pistol.",
     "groupEn": "Pistols",
     "damageEn": "2d6-1",
-    "rangeEn": "10/20/40"
+    "rangeEn": "10/20/40",
+    "ammoGearIds": [
+      "swade_core:gear_small_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_sw_357",
@@ -473,7 +521,10 @@
     "descriptionEn": "Double-action police magnum revolver.",
     "groupEn": "Pistols",
     "damageEn": "2d6+1",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_sw_44",
@@ -496,7 +547,10 @@
     "descriptionEn": "Heavy Magnum revolver.",
     "groupEn": "Pistols",
     "damageEn": "2d6+1",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_mp5",
@@ -519,7 +573,10 @@
     "descriptionEn": "Full-auto capable submachine gun.",
     "groupEn": "Submachine Guns",
     "damageEn": "2d6",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_mp40",
@@ -542,7 +599,10 @@
     "descriptionEn": "Full-auto submachine gun.",
     "groupEn": "Submachine Guns",
     "damageEn": "2d6",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_tommy_gun",
@@ -565,7 +625,10 @@
     "descriptionEn": "Full-auto capable. 50-round drum magazine.",
     "groupEn": "Submachine Guns",
     "damageEn": "2d6+1",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_uzi",
@@ -588,7 +651,10 @@
     "descriptionEn": "Compact submachine gun. Full-auto capable.",
     "groupEn": "Submachine Guns",
     "damageEn": "2d6",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_medium_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_double_barrel_shotgun",
@@ -611,7 +677,11 @@
     "descriptionEn": "+2 Shooting (buckshot), 3d6/2d6/1d6. Can fire both barrels.",
     "groupEn": "Shotguns",
     "damageEn": "1-3d6",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_shotgun_buckshot",
+      "swade_core:gear_shotgun_slugs"
+    ]
   },
   {
     "id": "swade_core:gear_pump_shotgun",
@@ -634,7 +704,11 @@
     "descriptionEn": "+2 Shooting (buckshot), 3d6/2d6/1d6.",
     "groupEn": "Shotguns",
     "damageEn": "1-3d6",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_shotgun_buckshot",
+      "swade_core:gear_shotgun_slugs"
+    ]
   },
   {
     "id": "swade_core:gear_sawed_off_shotgun",
@@ -657,7 +731,11 @@
     "descriptionEn": "Concealable. +2 Shooting (shot), can fire both barrels.",
     "groupEn": "Shotguns",
     "damageEn": "1-3d6",
-    "rangeEn": "5/10/20"
+    "rangeEn": "5/10/20",
+    "ammoGearIds": [
+      "swade_core:gear_shotgun_buckshot",
+      "swade_core:gear_shotgun_slugs"
+    ]
   },
   {
     "id": "swade_core:gear_streetsweeper",
@@ -680,7 +758,11 @@
     "descriptionEn": "Drum-fed combat shotgun. Reloading 12 shells takes 4 actions.",
     "groupEn": "Shotguns",
     "damageEn": "1-3d6",
-    "rangeEn": "12/24/48"
+    "rangeEn": "12/24/48",
+    "ammoGearIds": [
+      "swade_core:gear_shotgun_buckshot",
+      "swade_core:gear_shotgun_slugs"
+    ]
   },
   {
     "id": "swade_core:gear_barrett_50",
@@ -703,7 +785,10 @@
     "descriptionEn": "Heavy Weapon, Snapfire. Anti-materiel sniper rifle.",
     "groupEn": "Rifles",
     "damageEn": "2d10",
-    "rangeEn": "50/100/200"
+    "rangeEn": "50/100/200",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_m1_garand",
@@ -726,7 +811,10 @@
     "descriptionEn": "Semi-automatic battle rifle.",
     "groupEn": "Rifles",
     "damageEn": "2d8",
-    "rangeEn": "24/48/96"
+    "rangeEn": "24/48/96",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_hunting_rifle",
@@ -749,7 +837,10 @@
     "descriptionEn": "Bolt-action rifled carbine.",
     "groupEn": "Rifles",
     "damageEn": "2d8",
-    "rangeEn": "24/48/96"
+    "rangeEn": "24/48/96",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_sharps_big_50",
@@ -772,7 +863,10 @@
     "descriptionEn": "Snapfire. Single-shot big-bore rifle.",
     "groupEn": "Rifles",
     "damageEn": "2d10",
-    "rangeEn": "30/60/120"
+    "rangeEn": "30/60/120",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_spencer_carbine",
@@ -795,7 +889,10 @@
     "descriptionEn": "Repeating cavalry carbine.",
     "groupEn": "Rifles",
     "damageEn": "2d8",
-    "rangeEn": "20/40/80"
+    "rangeEn": "20/40/80",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_winchester_73",
@@ -818,7 +915,10 @@
     "descriptionEn": "Classic lever-action repeating rifle.",
     "groupEn": "Rifles",
     "damageEn": "2d8-1",
-    "rangeEn": "24/48/96"
+    "rangeEn": "24/48/96",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_ak47",
@@ -841,7 +941,10 @@
     "descriptionEn": "Full-auto capable. Legendary rugged reliability.",
     "groupEn": "Assault Rifles",
     "damageEn": "2d8+1",
-    "rangeEn": "24/48/96"
+    "rangeEn": "24/48/96",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_m16",
@@ -864,7 +967,10 @@
     "descriptionEn": "Full-auto capable, 3-round burst.",
     "groupEn": "Assault Rifles",
     "damageEn": "2d8",
-    "rangeEn": "24/48/96"
+    "rangeEn": "24/48/96",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_hk_g3",
@@ -887,7 +993,10 @@
     "descriptionEn": "Full-auto capable, 3-round burst.",
     "groupEn": "Assault Rifles",
     "damageEn": "2d8",
-    "rangeEn": "24/48/96"
+    "rangeEn": "24/48/96",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_steyr_aug",
@@ -910,7 +1019,10 @@
     "descriptionEn": "Bullpup with integrated optics. Full-auto capable.",
     "groupEn": "Assault Rifles",
     "damageEn": "2d8",
-    "rangeEn": "24/48/96"
+    "rangeEn": "24/48/96",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_gatling_gun",
@@ -933,7 +1045,10 @@
     "descriptionEn": "Hand-cranked mounted machine gun.",
     "groupEn": "Machine Guns",
     "damageEn": "2d8",
-    "rangeEn": "24/48/96"
+    "rangeEn": "24/48/96",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_fn_minimi",
@@ -956,7 +1071,10 @@
     "descriptionEn": "5.56mm light machine gun. Snapfire, full-auto.",
     "groupEn": "Machine Guns",
     "damageEn": "2d8",
-    "rangeEn": "30/60/120"
+    "rangeEn": "30/60/120",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_m60",
@@ -979,7 +1097,10 @@
     "descriptionEn": "General-purpose machine gun. Snapfire, full-auto.",
     "groupEn": "Machine Guns",
     "damageEn": "2d8+1",
-    "rangeEn": "30/60/120"
+    "rangeEn": "30/60/120",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_browning_m2",
@@ -1002,7 +1123,10 @@
     "descriptionEn": "Heavy Weapon. Requires tripod or vehicle mount.",
     "groupEn": "Machine Guns",
     "damageEn": "2d10",
-    "rangeEn": "50/100/200"
+    "rangeEn": "50/100/200",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_minigun",
@@ -1025,7 +1149,10 @@
     "descriptionEn": "Ultra-high rate of fire (RoF 5), Snapfire.",
     "groupEn": "Machine Guns",
     "damageEn": "2d8+1",
-    "rangeEn": "30/60/120"
+    "rangeEn": "30/60/120",
+    "ammoGearIds": [
+      "swade_core:gear_heavy_bullets"
+    ]
   },
   {
     "id": "swade_core:gear_laser_pistol",
@@ -1048,7 +1175,10 @@
     "descriptionEn": "Coherent beam, no recoil. Damage 1-3d6 by charge.",
     "groupEn": "Futuristic",
     "damageEn": "1-3d6",
-    "rangeEn": "15/30/60"
+    "rangeEn": "15/30/60",
+    "ammoGearIds": [
+      "swade_core:gear_laser_battery_pistol"
+    ]
   },
   {
     "id": "swade_core:gear_laser_smg",
@@ -1071,7 +1201,10 @@
     "descriptionEn": "Full-auto capable.",
     "groupEn": "Futuristic",
     "damageEn": "1-3d6",
-    "rangeEn": "15/30/60"
+    "rangeEn": "15/30/60",
+    "ammoGearIds": [
+      "swade_core:gear_laser_battery_rifle"
+    ]
   },
   {
     "id": "swade_core:gear_laser_rifle",
@@ -1094,7 +1227,10 @@
     "descriptionEn": "Full-auto capable. High long-range precision.",
     "groupEn": "Futuristic",
     "damageEn": "1-3d6",
-    "rangeEn": "30/60/120"
+    "rangeEn": "30/60/120",
+    "ammoGearIds": [
+      "swade_core:gear_laser_battery_rifle"
+    ]
   },
   {
     "id": "swade_core:gear_gatling_laser",
@@ -1117,7 +1253,10 @@
     "descriptionEn": "Snapfire, full-auto capable.",
     "groupEn": "Futuristic",
     "damageEn": "1-3d6",
-    "rangeEn": "50/100/200"
+    "rangeEn": "50/100/200",
+    "ammoGearIds": [
+      "swade_core:gear_laser_battery_gatling"
+    ]
   },
   {
     "id": "swade_core:gear_flamethrower",
@@ -1324,6 +1463,9 @@
     "descriptionEn": "Heavy Weapon. Black powder or light artillery piece.",
     "groupEn": "Special Weapons",
     "damageEn": "3d6+1",
-    "rangeEn": "50/100/200"
+    "rangeEn": "50/100/200",
+    "ammoGearIds": [
+      "swade_core:gear_shot_powder"
+    ]
   }
 ]

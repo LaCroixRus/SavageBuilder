@@ -284,8 +284,14 @@ class AppUpdateRepository(
                             }
                             val read = input.read(buffer)
                             if (read == -1) break
-                            output.write(buffer, 0, read)
                             downloaded += read
+                            if (downloaded > MAX_APK_SIZE_BYTES) {
+                                throw UpdateDownloadException(
+                                    UpdateErrorKind.SIZE_MISMATCH,
+                                    "APK exceeds maximum allowed size"
+                                )
+                            }
+                            output.write(buffer, 0, read)
                             val nowMs = System.currentTimeMillis()
                             if (nowMs - lastReportMs >= PROGRESS_THROTTLE_MS ||
                                 (totalBytes > 0L && downloaded >= totalBytes)
@@ -327,6 +333,7 @@ class AppUpdateRepository(
         private const val MIN_RATE_LIMIT_WAIT_MS = 60L * 1000L // 1 minute per GitHub docs
         private const val MAX_RATE_LIMIT_WAIT_MS = 65L * 60L * 1000L // cap at 65 min safety bound
         private const val PROGRESS_THROTTLE_MS = 100L
+        internal const val MAX_APK_SIZE_BYTES = 150L * 1024L * 1024L // 150 MiB safety cap
 
         internal fun parseRateLimitResetEpochMs(
             statusCode: Int,
@@ -370,6 +377,7 @@ class AppUpdateRepository(
             val dlClient = OkHttpClient.Builder()
                 .connectTimeout(20, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(10, TimeUnit.MINUTES)
                 .followRedirects(true)
                 .followSslRedirects(false)
                 .build()

@@ -41,7 +41,6 @@
     <string name="roster_stat_parry">Parry: %1$d</string>
     <string name="roster_stat_toughness">Toughness: %1$d (%2$d)</string>
     <string name="roster_open_sheet">Sheet</string>
-    <string name="roster_share">Share</string>
     <string name="roster_export_json">JSON</string>
     <string name="roster_export_pdf">Export to PDF</string>
     <string name="roster_coming_soon">Soon</string>
@@ -212,8 +211,6 @@
 
     <!-- Sheet & Dice -->
     <string name="sheet_default_title">Character Sheet</string>
-    <string name="sheet_rename_cd">Rename character</string>
-    <string name="sheet_rename_dialog_title">Rename Character</string>
     <string name="sheet_rename_input_label">Character Name</string>
     <string name="sheet_rename_empty_error">Enter character name</string>
     <string name="sheet_tab_overview">Character</string>
@@ -232,7 +229,6 @@
     <string name="sheet_bennies">Bennies</string>
     <string name="sheet_bennies_dec_cd">Spend Benny</string>
     <string name="sheet_bennies_inc_cd">Add Benny</string>
-    <string name="sheet_attrs_skills_roll">Attributes &amp; Skills</string>
     <string name="sheet_attributes_card_title">Attributes</string>
     <string name="sheet_skills_card_title">Skills</string>
     <string name="sheet_learned_skills">Trained Skills:</string>
@@ -291,6 +287,8 @@
     <string name="combat_inline_damage">• Dmg: %1$s</string>
     <string name="combat_inline_range">• Range: %1$s</string>
     <string name="combat_inline_ap">• AP %1$d</string>
+    <string name="combat_chip_range">Range: %1$s</string>
+    <string name="combat_chip_ap">AP: %1$d</string>
     <string name="combat_inline_ammo_pcs">• %1$s: %2$d pcs</string>
     <string name="combat_ammo_chip_pcs">%1$s: %2$d pcs</string>
     <string name="combat_ammo_available_title">Available Ammunition</string>
@@ -338,7 +336,6 @@
     <string name="traits_hindrance_pts">Hindrance points: %1$d</string>
     <string name="traits_edge_badge">Edge • %1$s</string>
     <string name="traits_edge_reqs">Requirements: %1$s</string>
-    <string name="traits_background_label">Background</string>
     <string name="traits_notes_label">Player Notes</string>
     <string name="traits_show_desc_cd">Show description: %1$s</string>
     <string name="magic_pp_available">Power Points</string>
@@ -455,7 +452,6 @@
     <string name="inv_shop_purse_after">After: $%1$d</string>
     <string name="inv_shop_insufficient_funds">Insufficient funds (short $%1$d)</string>
     <string name="inv_shop_loot_summary">Staged changes: %1$d</string>
-    <string name="inv_shop_no_changes_hint">Adjust gear quantities with + and −</string>
     <string name="inv_custom_dialog_title">Add Custom Item</string>
     <string name="inv_custom_name_label">Item name</string>
     <string name="inv_custom_qty_label">Qty</string>
@@ -484,8 +480,9 @@
     <string name="combat_natural_weapon_badge">Natural</string>
     <string name="combat_weapon_mag_ratio">Magazine: %1$d / %2$d</string>
     <string name="combat_weapon_reload_btn">Reload</string>
+    <string name="combat_weapon_reload_btn_mag">Reload • Magazine: %1$d/%2$d</string>
     <string name="combat_weapon_reload_cd">Reload %1$s</string>
-    <string name="combat_weapon_mag_full">Loaded (%1$d/%2$d)</string>
+    <string name="combat_weapon_mag_full">Loaded: %1$d/%2$d</string>
     <string name="combat_mag_last_round">Last round in the magazine!</string>
     <string name="combat_mag_empty_reload">Magazine empty — reload required.</string>
     <string name="dice_overlay_tap_hint">Tap anywhere to skip</string>
@@ -999,7 +996,6 @@
     <string name="notes_open_editor_cd">Open full-screen notes editor</string>
     <string name="notes_empty_hint">Tap to add notes, checklists, or numbered lists…</string>
     <string name="notes_preview_more_hint">Tap to view and edit all notes…</string>
-    <string name="notes_tab_edit">Edit</string>
     <string name="notes_tab_preview">Preview</string>
     <string name="notes_editor_placeholder">Supports # headings, **bold**, *italic*, &lt;u&gt;underline&lt;/u&gt;, ~~strikethrough~~, 1. lists and - [ ] checkboxes.</string>
     <string name="notes_fmt_bold">Bold</string>
@@ -1072,7 +1068,6 @@
     <string name="ancestry_conflict_use_snapshot">Use file snapshot (read-only)</string>
     <string name="ancestry_conflict_save_new_module">Save file version as new module</string>
     <string name="ancestry_conflict_diff_toggle">Differences (%1$d)</string>
-    <string name="ancestry_missing_snapshot_banner">Ancestry \"%1$s\" is not installed on this device and this file has no embedded snapshot.</string>
     <string name="ancestry_embedded_imported_hint">Embedded ancestry \"%1$s\" preserved (read-only). Open the ancestry card to save it as a module.</string>
 
     <!-- Embedded Custom Traits (Skills, Hindrances, Edges) -->

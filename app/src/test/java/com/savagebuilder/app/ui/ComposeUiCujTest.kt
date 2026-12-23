@@ -1115,7 +1115,8 @@ class ComposeUiCujTest {
         composeRule.waitForIdle()
 
         // 2. Revolver magazine countdown: 2 -> 1 warns "Последний патрон в магазине!"
-        composeRule.onNodeWithTag("weapon_mag_rev_1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("weapon_reload_rev_1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("weapon_mag_rev_1", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("weapon_attack_rev_1").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("dice_roll_fullscreen_overlay").performClick()
@@ -1143,6 +1144,9 @@ class ComposeUiCujTest {
         composeRule.waitForIdle()
         assertEquals(6, sheetVm.uiState.value.character.inventoryItems.first { it.uid == "rev_1" }.loadedAmmo)
         assertEquals(6, sheetVm.uiState.value.character.inventoryItems.first { it.uid == "ammo_1" }.quantity)
+        composeRule.onNodeWithTag("weapon_mag_rev_1", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals(String.format(ruStr(R.string.combat_weapon_mag_full), 6, 6))
         composeRule.mainClock.advanceTimeBy(4500L)
         composeRule.waitForIdle()
 

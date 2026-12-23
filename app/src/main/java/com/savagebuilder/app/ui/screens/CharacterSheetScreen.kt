@@ -1,6 +1,5 @@
 package com.savagebuilder.app.ui.screens
 
-import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -45,7 +44,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +56,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.savagebuilder.app.ui.theme.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -67,45 +64,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.savagebuilder.app.R
 import com.savagebuilder.app.data.AppSettingsRepository
-import com.savagebuilder.app.model.AdvanceRecord
 import com.savagebuilder.app.model.InventoryContainers
-import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
-import com.savagebuilder.app.data.CustomModuleRepository
-import com.savagebuilder.app.model.SwadeMagicRules
 import com.savagebuilder.app.model.SwadeRank
-import com.savagebuilder.app.ui.components.AddContainerDialog
-import com.savagebuilder.app.ui.components.AdvanceInfoDialog
-import com.savagebuilder.app.ui.components.AdvancementRewardModal
 import com.savagebuilder.app.ui.components.AdvancementRibbonBar
-import com.savagebuilder.app.ui.components.AncestryDetailsDialog
 import com.savagebuilder.app.ui.components.CharacterSheetExpandingTabBar
-import com.savagebuilder.app.ui.components.ConfirmAdvanceDialog
-import com.savagebuilder.app.ui.components.CustomGearDialog
 import com.savagebuilder.app.ui.components.DiceRollFloatingPopup
 import com.savagebuilder.app.ui.components.DiceRollPresentationHost
-import com.savagebuilder.app.ui.components.SheetTabItem
-import com.savagebuilder.app.ui.components.FullscreenGearShopDialog
-import com.savagebuilder.app.model.MissingEmbeddedBundle
-import com.savagebuilder.app.ui.components.SaveAncestryAsModuleDialog
-import com.savagebuilder.app.ui.components.SaveBundleAsModuleDialog
-import com.savagebuilder.app.ui.components.ItemActionsDialog
-import com.savagebuilder.app.ui.components.ItemModifierDialog
-import com.savagebuilder.app.ui.components.PlayerNotesEditorDialog
-import com.savagebuilder.app.ui.components.PortraitCropDialog
 import com.savagebuilder.app.ui.components.PortraitDecodeError
 import com.savagebuilder.app.ui.components.PortraitDecodeResult
 import com.savagebuilder.app.ui.components.PortraitImageProcessor
-import com.savagebuilder.app.ui.components.PortraitPreviewDialog
-import com.savagebuilder.app.ui.components.PowerPointsManageDialog
-import com.savagebuilder.app.ui.components.PowerShopDialog
-import com.savagebuilder.app.ui.components.PurseManageDialog
-import com.savagebuilder.app.ui.components.RenameCharacterDialog
-import com.savagebuilder.app.ui.components.RevertAdvanceDialog
 import com.savagebuilder.app.ui.components.RollHistoryTopBarButton
-import com.savagebuilder.app.ui.components.TraitDetailDialog
-import com.savagebuilder.app.ui.components.TraitDetailInfo
+import com.savagebuilder.app.ui.components.SheetTabItem
 import com.savagebuilder.app.ui.components.artDecoSunburst
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
 import com.savagebuilder.app.ui.theme.ProvideAppLocale
@@ -171,71 +142,10 @@ fun CharacterSheetScreen(
     val magicListState = rememberLazyListState()
     val notesListState = rememberLazyListState()
 
-    var showPurseDialog by remember { mutableStateOf(false) }
-    var showAddContainerDialog by remember { mutableStateOf(false) }
-    var showCatalogPicker by remember { mutableStateOf(false) }
-    var showCustomItemDialog by remember { mutableStateOf(false) }
-    var pendingConfirmStepIndex by remember { mutableStateOf<Int?>(null) }
-    var activeRewardStepIndex by remember { mutableStateOf<Int?>(null) }
-    var pendingRevertRecord by remember { mutableStateOf<AdvanceRecord?>(null) }
-    var selectedInfoRecord by remember { mutableStateOf<AdvanceRecord?>(null) }
-    var showPowerShopDialog by remember { mutableStateOf(false) }
-    var showPowerPointsDialog by remember { mutableStateOf(false) }
-    var showPortraitPreview by remember { mutableStateOf(false) }
-    var showRenameDialog by remember { mutableStateOf(false) }
-    var showAncestryDialog by remember { mutableStateOf(false) }
-    var showSaveAncestryModuleDialog by remember { mutableStateOf(false) }
-    var activeSaveBundle by remember { mutableStateOf<MissingEmbeddedBundle?>(null) }
-    var pendingCropBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var selectedItemForActions by remember { mutableStateOf<InventoryEntry?>(null) }
-    var modifyingItemEntry by remember { mutableStateOf<InventoryEntry?>(null) }
-    var selectedTraitForDetails by remember { mutableStateOf<TraitDetailInfo?>(null) }
-    var showNotesEditor by remember { mutableStateOf(false) }
+    val modals = rememberCharacterSheetModalState()
 
-    val hasOpenModal = showPurseDialog ||
-        showAddContainerDialog ||
-        showCatalogPicker ||
-        showCustomItemDialog ||
-        pendingConfirmStepIndex != null ||
-        activeRewardStepIndex != null ||
-        pendingRevertRecord != null ||
-        selectedInfoRecord != null ||
-        showPowerShopDialog ||
-        showPowerPointsDialog ||
-        showPortraitPreview ||
-        showRenameDialog ||
-        showAncestryDialog ||
-        showSaveAncestryModuleDialog ||
-        activeSaveBundle != null ||
-        pendingCropBitmap != null ||
-        selectedItemForActions != null ||
-        modifyingItemEntry != null ||
-        selectedTraitForDetails != null ||
-        showNotesEditor
-
-    BackHandler(enabled = hasOpenModal) {
-        when {
-            pendingCropBitmap != null -> pendingCropBitmap = null
-            modifyingItemEntry != null -> modifyingItemEntry = null
-            selectedItemForActions != null -> selectedItemForActions = null
-            selectedTraitForDetails != null -> selectedTraitForDetails = null
-            activeSaveBundle != null -> activeSaveBundle = null
-            showSaveAncestryModuleDialog -> showSaveAncestryModuleDialog = false
-            showAncestryDialog -> showAncestryDialog = false
-            showNotesEditor -> showNotesEditor = false
-            showPortraitPreview -> showPortraitPreview = false
-            showRenameDialog -> showRenameDialog = false
-            showCatalogPicker -> showCatalogPicker = false
-            showCustomItemDialog -> showCustomItemDialog = false
-            showPurseDialog -> showPurseDialog = false
-            showAddContainerDialog -> showAddContainerDialog = false
-            pendingConfirmStepIndex != null -> pendingConfirmStepIndex = null
-            activeRewardStepIndex != null -> activeRewardStepIndex = null
-            pendingRevertRecord != null -> pendingRevertRecord = null
-            selectedInfoRecord != null -> selectedInfoRecord = null
-            showPowerShopDialog -> showPowerShopDialog = false
-            showPowerPointsDialog -> showPowerPointsDialog = false
-        }
+    BackHandler(enabled = modals.hasOpenModal) {
+        modals.dismissTopModal()
     }
 
     var handlePickedPortraitUri by remember { mutableStateOf<(android.net.Uri) -> Unit>({}) }
@@ -255,7 +165,7 @@ fun CharacterSheetScreen(
             }
             when (result) {
                 is PortraitDecodeResult.Success -> {
-                    pendingCropBitmap = result.bitmap
+                    modals.pendingCropBitmap = result.bitmap
                 }
                 is PortraitDecodeResult.Failure -> {
                     val reason = when (result.error) {
@@ -360,7 +270,7 @@ fun CharacterSheetScreen(
                     title = {
                         Column(
                             modifier = Modifier
-                                .clickable { showRenameDialog = true }
+                                .clickable { modals.showRenameDialog = true }
                                 .testTag("sheet_topbar_title_area")
                         ) {
                             Text(
@@ -460,13 +370,13 @@ fun CharacterSheetScreen(
         bottomBar = {
             AdvancementRibbonBar(
                 character = character,
-                onTapNextEmpty = { stepIndex -> pendingConfirmStepIndex = stepIndex },
-                onTapDeferred = { stepIndex -> activeRewardStepIndex = stepIndex },
+                onTapNextEmpty = { stepIndex -> modals.pendingConfirmStepIndex = stepIndex },
+                onTapDeferred = { stepIndex -> modals.activeRewardStepIndex = stepIndex },
                 onTapCompleted = { record, isRightmost ->
                     if (isRightmost) {
-                        pendingRevertRecord = record
+                        modals.pendingRevertRecord = record
                     } else {
-                        selectedInfoRecord = record
+                        modals.selectedInfoRecord = record
                     }
                 }
             )
@@ -532,13 +442,13 @@ fun CharacterSheetScreen(
                                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                         )
                                     } else {
-                                        showPortraitPreview = true
+                                        modals.showPortraitPreview = true
                                     }
                                 },
-                                onRenameClick = { showRenameDialog = true },
-                                onAncestryClick = { showAncestryDialog = true },
-                                onSelectTraitDetails = { trait -> selectedTraitForDetails = trait },
-                                onSaveBundleClick = { bundle -> activeSaveBundle = bundle },
+                                onRenameClick = { modals.showRenameDialog = true },
+                                onAncestryClick = { modals.showAncestryDialog = true },
+                                onSelectTraitDetails = { trait -> modals.selectedTraitForDetails = trait },
+                                onSaveBundleClick = { bundle -> modals.activeSaveBundle = bundle },
                                 listState = overviewListState
                             )
                             1 -> CharacterInventoryPage(
@@ -547,11 +457,11 @@ fun CharacterSheetScreen(
                                 containers = containers,
                                 itemsByContainer = itemsByContainer,
                                 viewModel = viewModel,
-                                onShowPurseDialog = { showPurseDialog = true },
-                                onShowCatalogPicker = { showCatalogPicker = true },
-                                onShowCustomItemDialog = { showCustomItemDialog = true },
-                                onShowAddContainerDialog = { showAddContainerDialog = true },
-                                onSelectItemActions = { entry -> selectedItemForActions = entry },
+                                onShowPurseDialog = { modals.showPurseDialog = true },
+                                onShowCatalogPicker = { modals.showCatalogPicker = true },
+                                onShowCustomItemDialog = { modals.showCustomItemDialog = true },
+                                onShowAddContainerDialog = { modals.showAddContainerDialog = true },
+                                onSelectItemActions = { entry -> modals.selectedItemForActions = entry },
                                 listState = inventoryListState
                             )
                             2 -> CharacterCombatPage(
@@ -559,21 +469,21 @@ fun CharacterSheetScreen(
                                 derived = derived,
                                 containers = containers,
                                 viewModel = viewModel,
-                                onModifyWeapon = { entry -> modifyingItemEntry = entry },
+                                onModifyWeapon = { entry -> modals.modifyingItemEntry = entry },
                                 listState = combatListState
                             )
                             3 -> CharacterMagicPage(
                                 character = character,
                                 derived = derived,
                                 viewModel = viewModel,
-                                onOpenPowerShop = { showPowerShopDialog = true },
-                                onOpenPpDialog = { showPowerPointsDialog = true },
+                                onOpenPowerShop = { modals.showPowerShopDialog = true },
+                                onOpenPpDialog = { modals.showPowerPointsDialog = true },
                                 listState = magicListState
                             )
                             4 -> CharacterNotesPage(
                                 notes = character.notes,
                                 onNotesChange = viewModel::updateNotes,
-                                onOpenEditor = { showNotesEditor = true },
+                                onOpenEditor = { modals.showNotesEditor = true },
                                 listState = notesListState
                             )
                             else -> CharacterAlliesPage()
@@ -592,341 +502,28 @@ fun CharacterSheetScreen(
     }
     }
 
-    if (showCatalogPicker) {
-        FullscreenGearShopDialog(
-            character = character,
-            containers = containers,
-            onApplyTransaction = { changes, purchase ->
-                viewModel.applyGearShopTransaction(
-                    changes = changes,
-                    purchase = purchase,
-                    onApplied = { showCatalogPicker = false }
-                )
-            },
-            onDismiss = { showCatalogPicker = false }
-        )
-    }
-    }
-
-    if (showRenameDialog) {
-        RenameCharacterDialog(
-            currentName = character.name,
-            currentConcept = character.concept,
-            currentBackground = character.background,
-            onConfirmIdentity = { updatedName, updatedConcept, updatedBackground ->
-                viewModel.updateCharacterIdentity(
-                    newName = updatedName,
-                    newConcept = updatedConcept,
-                    newBackground = updatedBackground
-                ) {
-                    showRenameDialog = false
-                }
-            },
-            onDismiss = { showRenameDialog = false }
-        )
-    }
-
-    if (showAncestryDialog) {
-        AncestryDetailsDialog(
-            ancestry = ancestry,
-            ancestryId = character.ancestryId,
-            halfElfHeritage = character.halfElfHeritage,
-            isEmbedded = isAncestryEmbedded,
-            snapshot = character.ancestrySnapshot,
-            onSaveAsModule = if (isAncestryEmbedded && character.ancestrySnapshot != null) {
-                {
-                    showAncestryDialog = false
-                    showSaveAncestryModuleDialog = true
-                }
-            } else null,
-            onDismiss = { showAncestryDialog = false }
-        )
-    }
-
-    val embeddedSnapshot = character.ancestrySnapshot
-    if (showSaveAncestryModuleDialog && embeddedSnapshot != null) {
-        SaveAncestryAsModuleDialog(
-            snapshot = embeddedSnapshot,
-            onConfirmSave = { modName, badgeText, badgeColorHex ->
-                showSaveAncestryModuleDialog = false
-                val moduleRepo = CustomModuleRepository.getInstance(context)
-                val forceNewIds = SwadeCatalog.ancestryByIdOrNull(character.ancestryId) != null
-                coroutineScope.launch {
-                    moduleRepo.saveExtractedBundleModule(
-                        bundle = MissingEmbeddedBundle(ancestry = embeddedSnapshot),
-                        name = modName,
-                        badgeText = badgeText,
-                        badgeColorHex = badgeColorHex,
-                        forceNewIds = forceNewIds
-                    ).onSuccess { savedResult ->
-                        viewModel.linkExtractedBundleModule(savedResult)
-                    }.onFailure { err ->
-                        viewModel.showSaveModuleError(err.localizedMessage)
-                    }
-                }
-            },
-            onDismiss = { showSaveAncestryModuleDialog = false }
-        )
-    }
-
-    val bundleToSave = activeSaveBundle
-    if (bundleToSave != null) {
-        val defaultModuleFallback = stringResource(R.string.trait_default_module_name)
-        val defaultBundleTitle = remember(bundleToSave, character.name, lang, defaultModuleFallback) {
-            if (bundleToSave.totalCount == 1) {
-                bundleToSave.ancestry?.let { it.sourceModuleName ?: it.ancestry.name(lang) }
-                    ?: bundleToSave.edges.firstOrNull()?.let { it.sourceModuleName ?: it.item.name(lang) }
-                    ?: bundleToSave.hindrances.firstOrNull()?.let { it.sourceModuleName ?: it.item.name(lang) }
-                    ?: bundleToSave.skills.firstOrNull()?.let { it.sourceModuleName ?: it.item.name(lang) }
-                    ?: character.name.ifBlank { defaultModuleFallback }
-            } else {
-                val hintSource = bundleToSave.ancestry?.sourceModuleName
-                    ?: bundleToSave.edges.firstOrNull()?.sourceModuleName
-                    ?: bundleToSave.hindrances.firstOrNull()?.sourceModuleName
-                    ?: bundleToSave.skills.firstOrNull()?.sourceModuleName
-                hintSource?.takeIf { it.isNotBlank() }
-                    ?: character.name.takeIf { it.isNotBlank() }
-                    ?: defaultModuleFallback
-            }
+    CharacterSheetModalsHost(
+        modals = modals,
+        character = character,
+        ancestry = ancestry,
+        isAncestryEmbedded = isAncestryEmbedded,
+        derived = derived,
+        containers = containers,
+        lang = lang,
+        context = context,
+        coroutineScope = coroutineScope,
+        viewModel = viewModel,
+        onLaunchPhotoPicker = {
+            portraitPickerLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        },
+        onLaunchDocumentPicker = {
+            openDocumentPortraitLauncher.launch(arrayOf("image/*"))
         }
-        SaveBundleAsModuleDialog(
-            bundle = bundleToSave,
-            defaultTitle = defaultBundleTitle,
-            onConfirm = { modName, badgeText, badgeColorHex ->
-                activeSaveBundle = null
-                val moduleRepo = CustomModuleRepository.getInstance(context)
-                val hasLocalCollision = (bundleToSave.ancestry != null && SwadeCatalog.ancestryByIdOrNull(bundleToSave.ancestry.ancestry.id) != null) ||
-                    bundleToSave.skills.any { SwadeCatalog.skillById(it.item.id) != null } ||
-                    bundleToSave.hindrances.any { SwadeCatalog.hindranceById(it.item.id) != null } ||
-                    bundleToSave.edges.any { SwadeCatalog.edgeById(it.item.id) != null }
-                coroutineScope.launch {
-                    moduleRepo.saveExtractedBundleModule(
-                        bundle = bundleToSave,
-                        name = modName,
-                        badgeText = badgeText,
-                        badgeColorHex = badgeColorHex,
-                        forceNewIds = hasLocalCollision
-                    ).onSuccess { savedResult ->
-                        viewModel.linkExtractedBundleModule(savedResult)
-                    }.onFailure { err ->
-                        viewModel.showSaveModuleError(err.localizedMessage)
-                    }
-                }
-            },
-            onDismiss = { activeSaveBundle = null }
-        )
+    )
     }
-
-    if (showPortraitPreview) {
-        PortraitPreviewDialog(
-            characterName = character.name,
-            fullPath = character.portraitFullPath,
-            croppedPath = character.portraitCroppedPath,
-            fullBase64 = character.portraitFullBase64,
-            croppedBase64 = character.portraitCroppedBase64,
-            onUploadNew = {
-                showPortraitPreview = false
-                portraitPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            },
-            onUploadFromFiles = {
-                showPortraitPreview = false
-                openDocumentPortraitLauncher.launch(arrayOf("image/*"))
-            },
-            onRemove = {
-                viewModel.removePortrait()
-                showPortraitPreview = false
-            },
-            onDismiss = { showPortraitPreview = false }
-        )
-    }
-
-    if (pendingCropBitmap != null) {
-        val cropSrc = pendingCropBitmap!!
-        DisposableEffect(cropSrc) {
-            onDispose {
-                if (!cropSrc.isRecycled) {
-                    cropSrc.recycle()
-                }
-            }
-        }
-        PortraitCropDialog(
-            sourceBitmap = cropSrc,
-            onConfirmCrop = { croppedBytes, fullBytes ->
-                viewModel.updatePortrait(croppedBytes, fullBytes)
-                pendingCropBitmap = null
-            },
-            onCancel = {
-                pendingCropBitmap = null
-            }
-        )
-    }
-
-    if (showPurseDialog) {
-        PurseManageDialog(
-            currentMoney = character.purseMoney ?: 0L,
-            onAdd = viewModel::addPurseMoney,
-            onSubtract = viewModel::subtractPurseMoney,
-            onSet = viewModel::setPurseMoney,
-            onDismiss = { showPurseDialog = false }
-        )
-    }
-
-    if (showAddContainerDialog) {
-        AddContainerDialog(
-            onCreate = viewModel::addCustomContainer,
-            onDismiss = { showAddContainerDialog = false }
-        )
-    }
-
-    if (showCustomItemDialog) {
-        CustomGearDialog(
-            purseMoney = character.purseMoney ?: 0L,
-            containers = containers,
-            onCreateCustomItem = { name, qty, weight, cost, category, containerId, purchase ->
-                viewModel.addCustomItem(name, qty, weight, cost, category, containerId, purchase)
-            },
-            onDismiss = { showCustomItemDialog = false }
-        )
-    }
-
-    if (selectedItemForActions != null) {
-        val targetEntry = selectedItemForActions!!
-        ItemActionsDialog(
-            entry = targetEntry,
-            containers = containers,
-            onSetQuantity = { qty -> viewModel.setItemQuantity(targetEntry.uid, qty) },
-            onMoveToContainer = { destId -> viewModel.moveItemToContainer(targetEntry.uid, destId) },
-            onDeleteItem = { viewModel.removeItem(targetEntry.uid) },
-            onModifyItem = if (targetEntry.isModifiableGear()) {
-                { modifyingItemEntry = targetEntry }
-            } else null,
-            onDismiss = { selectedItemForActions = null }
-        )
-    }
-
-    val modTarget = modifyingItemEntry?.let { stale ->
-        character.inventoryItems.firstOrNull { it.uid == stale.uid } ?: stale
-    }
-    if (modTarget != null) {
-        ItemModifierDialog(
-            entry = modTarget,
-            trademarkWeaponBonus = SwadeCalculator.trademarkWeaponBonus(character),
-            onSave = { overrides, upgrades, splitSingle, newCost, newWeight ->
-                viewModel.modifyInventoryItem(
-                    targetUid = modTarget.uid,
-                    overrides = overrides,
-                    upgrades = upgrades,
-                    splitSingleFromStack = splitSingle,
-                    newCost = newCost,
-                    newWeightKg = newWeight
-                )
-                modifyingItemEntry = null
-            },
-            onReset = {
-                viewModel.resetInventoryItemModifications(modTarget.uid)
-                modifyingItemEntry = null
-            },
-            onDismiss = { modifyingItemEntry = null }
-        )
-    }
-
-    if (pendingConfirmStepIndex != null) {
-        val step = pendingConfirmStepIndex!!
-        ConfirmAdvanceDialog(
-            targetStepIndex = step,
-            onConfirm = {
-                pendingConfirmStepIndex = null
-                activeRewardStepIndex = step
-            },
-            onDismiss = { pendingConfirmStepIndex = null }
-        )
-    }
-
-    if (activeRewardStepIndex != null) {
-        val step = activeRewardStepIndex!!
-        AdvancementRewardModal(
-            character = character,
-            targetStepIndex = step,
-            onDefer = {
-                viewModel.deferNextAdvance()
-                activeRewardStepIndex = null
-            },
-            onCancelDeferred = {
-                viewModel.cancelDeferredLatestAdvance(step) {
-                    activeRewardStepIndex = null
-                }
-            },
-            onConfirmReward = { action ->
-                viewModel.applyAdvanceReward(step, action) {
-                    activeRewardStepIndex = null
-                }
-            },
-            onDismiss = { activeRewardStepIndex = null }
-        )
-    }
-
-    if (pendingRevertRecord != null) {
-        val rec = pendingRevertRecord!!
-        RevertAdvanceDialog(
-            record = rec,
-            onConfirmRevert = {
-                viewModel.revertLatestAdvance {
-                    pendingRevertRecord = null
-                }
-            },
-            onDismiss = { pendingRevertRecord = null }
-        )
-    }
-
-    if (selectedInfoRecord != null) {
-        AdvanceInfoDialog(
-            record = selectedInfoRecord!!,
-            onDismiss = { selectedInfoRecord = null }
-        )
-    }
-
-    if (selectedTraitForDetails != null) {
-        TraitDetailDialog(
-            trait = selectedTraitForDetails!!,
-            onSaveAsModule = { bundle ->
-                selectedTraitForDetails = null
-                activeSaveBundle = bundle
-            },
-            onDismiss = { selectedTraitForDetails = null }
-        )
-    }
-
-    if (showNotesEditor) {
-        PlayerNotesEditorDialog(
-            characterName = character.name,
-            notes = character.notes,
-            onNotesChange = viewModel::updateNotes,
-            onDismiss = { showNotesEditor = false }
-        )
-    }
-
-    if (showPowerShopDialog) {
-        PowerShopDialog(
-            character = character,
-            onTogglePower = viewModel::togglePowerSelection,
-            onDismiss = { showPowerShopDialog = false }
-        )
-    }
-
-    if (showPowerPointsDialog) {
-        PowerPointsManageDialog(
-            availablePp = SwadeMagicRules.availablePowerPoints(character, derived.maxPowerPoints),
-            maxPp = derived.maxPowerPoints,
-            onAdd = viewModel::addPowerPoints,
-            onSubtract = viewModel::subtractPowerPoints,
-            onSet = viewModel::setPowerPoints,
-            onRestoreFull = viewModel::restoreFullPowerPoints,
-            onDismiss = { showPowerPointsDialog = false }
-        )
-    }
-    }
+}
 }
 
 private const val VIRTUAL_PAGER_CYCLES = 100_000

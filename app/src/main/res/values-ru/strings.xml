@@ -37,7 +37,6 @@
     <string name="roster_stat_parry">Защита: %1$d</string>
     <string name="roster_stat_toughness">Стойкость: %1$d (%2$d)</string>
     <string name="roster_open_sheet">Чарник</string>
-    <string name="roster_share">Поделиться</string>
     <string name="roster_export_json">JSON</string>
     <string name="roster_export_pdf">Экспорт в PDF</string>
     <string name="roster_coming_soon">Скоро</string>
@@ -202,8 +201,6 @@
     <string name="gear_detail_price">Цена: $%1$d</string>
     <string name="gear_detail_weight">Вес: %1$s кг</string>
     <string name="sheet_default_title">Чарник героя</string>
-    <string name="sheet_rename_cd">Переименовать персонажа</string>
-    <string name="sheet_rename_dialog_title">Переименовать персонажа</string>
     <string name="sheet_rename_input_label">Имя персонажа</string>
     <string name="sheet_rename_empty_error">Введите имя персонажа</string>
     <string name="sheet_tab_overview">Персонаж</string>
@@ -222,7 +219,6 @@
     <string name="sheet_bennies">Фишки</string>
     <string name="sheet_bennies_dec_cd">Потратить фишку</string>
     <string name="sheet_bennies_inc_cd">Добавить фишку</string>
-    <string name="sheet_attrs_skills_roll">Характеристики и Навыки</string>
     <string name="sheet_attributes_card_title">Характеристики</string>
     <string name="sheet_skills_card_title">Навыки</string>
     <string name="sheet_learned_skills">Изученные навыки:</string>
@@ -279,6 +275,8 @@
     <string name="combat_inline_damage">• Урон: %1$s</string>
     <string name="combat_inline_range">• Дист.: %1$s</string>
     <string name="combat_inline_ap">• ББ %1$d</string>
+    <string name="combat_chip_range">Дист.: %1$s</string>
+    <string name="combat_chip_ap">ББ: %1$d</string>
     <string name="combat_inline_ammo_pcs">• %1$s: %2$d шт.</string>
     <string name="combat_ammo_chip_pcs">%1$s: %2$d шт.</string>
     <string name="combat_ammo_available_title">Боеприпасы в наличии</string>
@@ -324,7 +322,6 @@
     <string name="traits_hindrance_pts">Очков за изъян: %1$d</string>
     <string name="traits_edge_badge">Черта • %1$s</string>
     <string name="traits_edge_reqs">Требования: %1$s</string>
-    <string name="traits_background_label">Предыстория</string>
     <string name="traits_notes_label">Заметки</string>
     <string name="traits_show_desc_cd">Показать описание: %1$s</string>
     <string name="magic_pp_available">Пункты Силы</string>
@@ -439,7 +436,6 @@
     <string name="inv_shop_purse_after">После: $%1$d</string>
     <string name="inv_shop_insufficient_funds">Недостаточно средств (не хватает $%1$d)</string>
     <string name="inv_shop_loot_summary">Изменений в списке: %1$d</string>
-    <string name="inv_shop_no_changes_hint">Выберите снаряжение кнопками + и −</string>
     <string name="inv_custom_dialog_title">Добавить свой предмет</string>
     <string name="inv_custom_name_label">Название предмета</string>
     <string name="inv_custom_qty_label">Кол-во</string>
@@ -464,8 +460,9 @@
     <string name="combat_natural_weapon_badge">Врождённое</string>
     <string name="combat_weapon_mag_ratio">Магазин: %1$d / %2$d</string>
     <string name="combat_weapon_reload_btn">Перезарядить</string>
+    <string name="combat_weapon_reload_btn_mag">Перезарядить • Магазин: %1$d/%2$d</string>
     <string name="combat_weapon_reload_cd">Перезарядить %1$s</string>
-    <string name="combat_weapon_mag_full">Заряжен (%1$d/%2$d)</string>
+    <string name="combat_weapon_mag_full">Заряжен: %1$d/%2$d</string>
     <string name="combat_mag_last_round">Последний патрон в магазине!</string>
     <string name="combat_mag_empty_reload">Патроны закончились, нужна перезарядка.</string>
     <string name="dice_overlay_tap_hint">Нажмите в любом месте, чтобы пропустить</string>
@@ -941,7 +938,6 @@
     <string name="notes_open_editor_cd">Открыть заметки на весь экран</string>
     <string name="notes_empty_hint">Нажмите, чтобы добавить заметки, чек-листы или списки…</string>
     <string name="notes_preview_more_hint">Нажмите, чтобы открыть все заметки…</string>
-    <string name="notes_tab_edit">Правка</string>
     <string name="notes_tab_preview">Просмотр</string>
     <string name="notes_editor_placeholder">Поддерживаются # заголовки, **жирный**, *курсив*, &lt;u&gt;подчёркнутый&lt;/u&gt;, ~~зачёркнутый~~, 1. списки и - [ ] чекбоксы.</string>
     <string name="notes_fmt_bold">Жирный</string>
@@ -1014,7 +1010,6 @@
     <string name="ancestry_conflict_use_snapshot">Использовать снимок (только чтение)</string>
     <string name="ancestry_conflict_save_new_module">Сохранить как новый модуль</string>
     <string name="ancestry_conflict_diff_toggle">Различия (%1$d)</string>
-    <string name="ancestry_missing_snapshot_banner">Раса «%1$s» не установлена на устройстве, и в файле нет встроенного снимка.</string>
     <string name="ancestry_embedded_imported_hint">Встроенная раса «%1$s» сохранена (только чтение). Откройте карточку расы, чтобы сохранить её как модуль.</string>
 
     <!-- Embedded Custom Traits (Skills, Hindrances, Edges) -->

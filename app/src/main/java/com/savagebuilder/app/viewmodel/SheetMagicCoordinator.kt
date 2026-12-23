@@ -183,8 +183,10 @@ internal class SheetMagicCoordinator(
         val lang = AppLanguageHolder.current
         val char = host.currentCharacter
         val powerName = power.name(lang)
-        val spec = (damageSpecOverride ?: power.damage(lang))?.trim()
-        if (!SwadeDiceRoller.canRollDamage(spec)) {
+        val spec = (damageSpecOverride ?: power.damage(lang))
+            ?.trim()
+            ?.takeIf { SwadeDiceRoller.canRollDamage(it) }
+        if (spec == null) {
             host.emitError(
                 LocalizationCatalog.tr(
                     "model_sheet_vm_err_power_no_dmg",
@@ -198,7 +200,7 @@ internal class SheetMagicCoordinator(
         }
         val baseRoll = SwadeDiceRoller.rollWeaponDamage(
             weaponName = powerName,
-            damageSpec = spec!!,
+            damageSpec = spec,
             strengthDieSides = char.strengthDie.toInt(),
             withRaise = withRaise,
             lang = lang

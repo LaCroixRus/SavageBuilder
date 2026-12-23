@@ -30,7 +30,8 @@
     "coverageRu": null,
     "nameEn": "Arrows / Bolts (5)",
     "descriptionEn": "Ammunition for bows and crossbows.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 5
   },
   {
     "id": "swade_core:gear_sling_stones",
@@ -50,7 +51,8 @@
     "coverageRu": null,
     "nameEn": "Sling Stones (20)",
     "descriptionEn": "Lead bullets or smooth stones for a sling.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 20
   },
   {
     "id": "swade_core:gear_shot_powder",
@@ -70,7 +72,8 @@
     "coverageRu": null,
     "nameEn": "Shot & Powder (10 shots)",
     "descriptionEn": "Black powder, wadding, and lead balls or shot.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 10
   },
   {
     "id": "swade_core:gear_small_bullets",
@@ -90,7 +93,8 @@
     "coverageRu": null,
     "nameEn": "Small Bullets .22–.32 (50)",
     "descriptionEn": "Small-caliber cartridges.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 50
   },
   {
     "id": "swade_core:gear_medium_bullets",
@@ -110,7 +114,8 @@
     "coverageRu": null,
     "nameEn": "Medium Bullets 9mm–.45 (50)",
     "descriptionEn": "Standard pistol and SMG ammunition.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 50
   },
   {
     "id": "swade_core:gear_heavy_bullets",
@@ -130,7 +135,8 @@
     "coverageRu": null,
     "nameEn": "Heavy / Rifle Bullets (50)",
     "descriptionEn": "Rifle and large-caliber ammunition.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 50
   },
   {
     "id": "swade_core:gear_shotgun_buckshot",
@@ -150,7 +156,8 @@
     "coverageRu": null,
     "nameEn": "Shotgun Shells 12G (25)",
     "descriptionEn": "Standard buckshot shells (+2 Shooting).",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 25
   },
   {
     "id": "swade_core:gear_shotgun_slugs",
@@ -170,7 +177,8 @@
     "coverageRu": null,
     "nameEn": "Shotgun Slugs 12G (25)",
     "descriptionEn": "Slugs: 2d10 damage, no +2 bonus, normal range.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 25
   },
   {
     "id": "swade_core:gear_laser_battery_pistol",
@@ -190,7 +198,8 @@
     "coverageRu": null,
     "nameEn": "Laser Battery (Pistol)",
     "descriptionEn": "Rechargeable cell good for 24 shots.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 24
   },
   {
     "id": "swade_core:gear_laser_battery_rifle",
@@ -210,7 +219,8 @@
     "coverageRu": null,
     "nameEn": "Laser Battery (SMG/Rifle)",
     "descriptionEn": "Rechargeable cell good for 48 shots.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 48
   },
   {
     "id": "swade_core:gear_laser_battery_gatling",
@@ -230,7 +240,8 @@
     "coverageRu": null,
     "nameEn": "Gatling Laser Power Pack",
     "descriptionEn": "Heavy power pack good for 200 shots.",
-    "groupEn": "Ammunition"
+    "groupEn": "Ammunition",
+    "ammoPackSize": 200
   },
   {
     "id": "swade_core:gear_backpack",

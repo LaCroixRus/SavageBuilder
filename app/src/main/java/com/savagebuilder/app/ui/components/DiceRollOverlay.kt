@@ -545,41 +545,14 @@ fun FullscreenArtDecoDiceOverlay(
     }
 }
 
-private fun DrawScope.drawArtDecoPolyDie(
+internal fun buildArtDecoPolyDieVertices(
     sides: Int,
-    isWildDie: Boolean,
-    isExploded: Boolean,
-    isCriticalFailure: Boolean,
+    cx: Float,
+    cy: Float,
     dieRadius: Float
-) {
-    val cx = size.width / 2f
-    val cy = size.height / 2f
+): List<Offset> {
     val r = dieRadius
-
-    val (fillStart, fillEnd, rimColor) = when {
-        isCriticalFailure -> Triple(
-            Color(0xFF4B1412),
-            Color(0xFF210807),
-            Color(0xFFFF6B5B)
-        )
-        isExploded -> Triple(
-            Color(0xFFF3D56E),
-            Color(0xFFAC841F),
-            Color(0xFFFFF5CC)
-        )
-        isWildDie -> Triple(
-            Color(0xFF8A2722),
-            Color(0xFF3E100E),
-            DarkPrimary
-        )
-        else -> Triple(
-            Color(0xFF282832),
-            Color(0xFF101014),
-            DarkPrimary
-        )
-    }
-
-    val vertices: List<Offset> = when {
+    return when {
         sides <= 4 -> {
             // d4 equilateral pyramid triangle
             (0 until 3).map { i ->
@@ -637,6 +610,24 @@ private fun DrawScope.drawArtDecoPolyDie(
             }
         }
     }
+}
+
+internal fun DrawScope.drawArtDecoPolyDieShape(
+    sides: Int,
+    dieRadius: Float,
+    fillStart: Color,
+    fillEnd: Color,
+    rimColor: Color,
+    facetColor: Color,
+    outerStrokePx: Float,
+    facetStrokePx: Float,
+    drawShadow: Boolean = true,
+    shadowStrokePx: Float = 6.dp.toPx()
+) {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val r = dieRadius
+    val vertices = buildArtDecoPolyDieVertices(sides = sides, cx = cx, cy = cy, dieRadius = r)
 
     val outerPath = Path().apply {
         vertices.forEachIndexed { idx, pt ->
@@ -645,12 +636,13 @@ private fun DrawScope.drawArtDecoPolyDie(
         close()
     }
 
-    // Subtle drop shadow
-    drawPath(
-        path = outerPath,
-        color = Color.Black.copy(alpha = 0.42f),
-        style = Stroke(width = 6.dp.toPx(), join = StrokeJoin.Miter)
-    )
+    if (drawShadow) {
+        drawPath(
+            path = outerPath,
+            color = Color.Black.copy(alpha = 0.42f),
+            style = Stroke(width = shadowStrokePx, join = StrokeJoin.Miter)
+        )
+    }
 
     // Faceted gradient fill
     drawPath(
@@ -663,7 +655,6 @@ private fun DrawScope.drawArtDecoPolyDie(
     )
 
     // Inner Art-Deco geometric facet ribs
-    val innerFacetColor = rimColor.copy(alpha = if (isExploded) 0.45f else 0.34f)
     val innerRadiusScale = 0.62f
     val innerPath = Path().apply {
         vertices.forEachIndexed { idx, pt ->
@@ -673,22 +664,66 @@ private fun DrawScope.drawArtDecoPolyDie(
         }
         close()
     }
-    drawPath(innerPath, color = innerFacetColor, style = Stroke(width = 1.dp.toPx()))
+    drawPath(innerPath, color = facetColor, style = Stroke(width = facetStrokePx))
     vertices.forEach { pt ->
         val ix = cx + (pt.x - cx) * innerRadiusScale
         val iy = cy + (pt.y - cy) * innerRadiusScale
         drawLine(
-            color = innerFacetColor,
+            color = facetColor,
             start = pt,
             end = Offset(ix, iy),
-            strokeWidth = 0.9.dp.toPx()
+            strokeWidth = (facetStrokePx * 0.9f).coerceAtLeast(0.6f)
         )
     }
 
-    // Outer double brass rim
+    // Outer brass/accent rim
     drawPath(
         path = outerPath,
         color = rimColor,
-        style = Stroke(width = 2.4.dp.toPx(), join = StrokeJoin.Miter)
+        style = Stroke(width = outerStrokePx, join = StrokeJoin.Miter)
+    )
+}
+
+private fun DrawScope.drawArtDecoPolyDie(
+    sides: Int,
+    isWildDie: Boolean,
+    isExploded: Boolean,
+    isCriticalFailure: Boolean,
+    dieRadius: Float
+) {
+    val (fillStart, fillEnd, rimColor) = when {
+        isCriticalFailure -> Triple(
+            Color(0xFF4B1412),
+            Color(0xFF210807),
+            Color(0xFFFF6B5B)
+        )
+        isExploded -> Triple(
+            Color(0xFFF3D56E),
+            Color(0xFFAC841F),
+            Color(0xFFFFF5CC)
+        )
+        isWildDie -> Triple(
+            Color(0xFF8A2722),
+            Color(0xFF3E100E),
+            DarkPrimary
+        )
+        else -> Triple(
+            Color(0xFF282832),
+            Color(0xFF101014),
+            DarkPrimary
+        )
+    }
+
+    drawArtDecoPolyDieShape(
+        sides = sides,
+        dieRadius = dieRadius,
+        fillStart = fillStart,
+        fillEnd = fillEnd,
+        rimColor = rimColor,
+        facetColor = rimColor.copy(alpha = if (isExploded) 0.45f else 0.34f),
+        outerStrokePx = 2.4.dp.toPx(),
+        facetStrokePx = 1.dp.toPx(),
+        drawShadow = true,
+        shadowStrokePx = 6.dp.toPx()
     )
 }
