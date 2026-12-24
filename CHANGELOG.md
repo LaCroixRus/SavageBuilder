@@ -15,6 +15,20 @@ Template for future releases:
 - Опишите добавленные, изменённые или исправленные возможности.
 -->
 
+## [1.0.7] - 2026-12-24
+
+### English
+- **Reliability & Security:** Removed unsafe non-null (`!!`) assertions across UI and rule layers, added `http`/`https` scheme validation for external links, bounded APK download size and timeouts, made signature verification fail-closed on empty certificates, preserved coroutine cancellation during catalog loading, and added stable `LazyRow` keys in shop dialogs.
+- **Data-Driven Rules:** Moved ammunition compatibility lists, ammo pack sizes, hindrance static modifiers and conflict sets, and ancestry running-die modifiers from Kotlin code into JSON assets for cleaner separation between rules and data.
+- **Memory & APK Size:** Converted four large raster drawables to resized WebP assets (-93.4% disk size), removed unused string resources, and preallocated calculator die-step arrays.
+- **Architecture & Maintainability:** Split the largest screens, dialogs, serializers, and rule engines into smaller focused modules, consolidated fragmented local UI state inside dialogs and the character sheet, and added regression tests for security, encoding/localization parity, and data-driven rules.
+
+### Русский
+- **Надёжность и безопасность:** убраны небезопасные проверки `!!` во всех слоях интерфейса и правил, добавлена проверка схемы `http`/`https` для внешних ссылок, ограничены размер и таймауты загрузки APK, усилена проверка подписи (отказ при пустых сертификатах), сохранена корректная отмена корутин при загрузке каталога и добавлены стабильные ключи списков в диалогах магазинов.
+- **Данные правил в JSON:** совместимость боеприпасов, размеры пачек, статические эффекты и конфликты изъянов, а также модификаторы кубика бега рас перенесены из кода в JSON-ассеты для чёткого разделения данных и логики правил.
+- **Память и размер APK:** 4 крупных растровых изображения переведены в оптимизированный WebP (−93,4% на диске), удалены неиспользуемые строковые ресурсы, заранее выделен массив ступеней кубиков в калькуляторе.
+- **Архитектура и поддержка:** самые крупные экраны, диалоги, сериализаторы и движки правил разделены на компактные модули, разрозненное локальное состояние диалогов и листа персонажа объединено в отдельные классы, добавлены тесты безопасности, кодировки/паритета локализации и JSON-правил.
+
 ## [1.0.6] - 2026-12-23
 
 ### English

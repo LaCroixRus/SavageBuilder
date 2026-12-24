@@ -1045,9 +1045,6 @@
     <string name="ancestry_mod_racial_hindrance">Hindrance: %1$s</string>
     <string name="ancestry_mod_racial_power">Power: %1$s</string>
 
-    <!-- Acknowledgements -->
-    <string name="about_acknowledgements_button">Acknowledgements</string>
-
     <!-- Embedded Ancestry Snapshot -->
     <string name="ancestry_embedded_badge">Embedded</string>
     <string name="ancestry_embedded_readonly_banner">Read-only snapshot embedded in this character file. Save it as a custom module to edit or reuse it for other heroes.</string>

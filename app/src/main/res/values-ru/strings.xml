@@ -987,9 +987,6 @@
     <string name="ancestry_mod_racial_hindrance">Изъян: %1$s</string>
     <string name="ancestry_mod_racial_power">Сила: %1$s</string>
 
-    <!-- Acknowledgements -->
-    <string name="about_acknowledgements_button">Благодарности</string>
-
     <!-- Embedded Ancestry Snapshot -->
     <string name="ancestry_embedded_badge">Встроенная</string>
     <string name="ancestry_embedded_readonly_banner">Снимок только для чтения из файла персонажа. Сохраните расу как отдельный пользовательский модуль, чтобы редактировать её или использовать для других героев.</string>

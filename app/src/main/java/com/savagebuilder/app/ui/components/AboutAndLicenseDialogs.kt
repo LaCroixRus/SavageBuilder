@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
@@ -30,10 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -192,8 +187,6 @@ fun AboutAppDialog(
     onOpenLicense: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var showAcknowledgements by remember { mutableStateOf(false) }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.large,
@@ -254,23 +247,6 @@ fun AboutAppDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.about_license_button))
                 }
-                OutlinedButton(
-                    onClick = { showAcknowledgements = true },
-                    shape = CutCornerShape(8.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("about_acknowledgements_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Favorite,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.about_acknowledgements_button))
-                }
             }
         },
         confirmButton = {
@@ -282,67 +258,4 @@ fun AboutAppDialog(
             }
         }
     )
-
-    if (showAcknowledgements) {
-        AcknowledgementsDialog(onDismiss = { showAcknowledgements = false })
-    }
 }
-
-private const val ACKNOWLEDGEMENTS_TEXT_RU =
-    "Огромное спасибо моей любимой жене, Кристине, за поддержку меня и всех моих начинаний. Без тебя я бы не был тем кто я есть!\n" +
-        "Отдельная благодарность Паше и Ире - без вашей помощи не было бы и этого приложения. Вы классные!\n" +
-        "Большая благодарность моему первому мастеру - Даня, спасибо что открыл для меня мир НРИ.\n\n" +
-        "А также, посылаю свою любовь по проводам всему ролевому сообществу. Давайте и дальше создавать новые миры, делиться своими открытиями, вместе хихикать над хорошими шутками и плакать над драматичными моментами. Пусть всё будет как надо.\n\n" +
-        "Увидимся за игровым столом!"
-
-@Composable
-fun AcknowledgementsDialog(
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.large,
-        containerColor = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.testTag("acknowledgements_dialog"),
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Favorite,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(text = "Благодарности")
-            }
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                ArtDecoChevronDivider()
-                Text(
-                    text = ACKNOWLEDGEMENTS_TEXT_RU,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                ArtDecoChevronDivider()
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag("acknowledgements_close_button")
-            ) {
-                Text(stringResource(R.string.common_close))
-            }
-        }
-    )
-}
-

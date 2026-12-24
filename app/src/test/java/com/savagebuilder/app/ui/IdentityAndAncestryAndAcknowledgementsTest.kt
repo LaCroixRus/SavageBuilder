@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -90,26 +89,22 @@ class IdentityAndAncestryAndAcknowledgementsTest {
     }
 
     @Test
-    fun aboutAppDialog_opensAcknowledgementsWithExactRussianText() {
+    fun aboutAppDialog_showsLicenseButtonWithoutAcknowledgements() {
+        var licenseOpened = false
         composeRule.setContent {
             SavageBuilderTheme {
                 AboutAppDialog(
-                    onOpenLicense = {},
+                    onOpenLicense = { licenseOpened = true },
                     onDismiss = {}
                 )
             }
         }
 
         composeRule.onNodeWithTag("about_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("about_acknowledgements_button").performScrollTo().performClick()
-        composeRule.onNodeWithTag("acknowledgements_dialog").assertIsDisplayed()
-
-        composeRule.onNodeWithText("Кристине", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Паше и Ире", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Даня", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Увидимся за игровым столом!", substring = true).assertIsDisplayed()
-
-        composeRule.onNodeWithTag("acknowledgements_close_button").performClick()
+        assertTrue(composeRule.onAllNodesWithTag("about_acknowledgements_button").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithTag("acknowledgements_dialog").fetchSemanticsNodes().isEmpty())
+
+        composeRule.onNodeWithTag("about_license_button").performScrollTo().performClick()
+        assertTrue(licenseOpened)
     }
 }
