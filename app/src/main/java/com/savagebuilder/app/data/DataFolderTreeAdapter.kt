@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.OutputStream
 
 data class DataFolderEntry(
     val name: String,
@@ -64,7 +65,7 @@ class SafDataFolderTreeAdapter(
         val sizeBytes: Long
     )
 
-    private fun queryChildren(): List<ChildRow> = runCatching {
+    private fun queryChildrenOrNull(): List<ChildRow>? = runCatching {
         val projection = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -84,7 +85,9 @@ class SafDataFolderTreeAdapter(
             }
         }
         rows
-    }.getOrDefault(emptyList())
+    }.getOrNull()
+
+    private fun queryChildren(): List<ChildRow> = queryChildrenOrNull().orEmpty()
 
     override fun listEntries(): List<DataFolderEntry> =
         queryChildren().map { row ->
@@ -97,7 +100,7 @@ class SafDataFolderTreeAdapter(
         }
 
     override fun findSubdir(name: String): DataFolderTreeAdapter? {
-        val existing = queryChildren().firstOrNull {
+        val existing = queryChildrenOrNull()?.firstOrNull {
             it.mimeType == DocumentsContract.Document.MIME_TYPE_DIR &&
                 it.name.equals(name, ignoreCase = false)
         } ?: return null
@@ -110,7 +113,18 @@ class SafDataFolderTreeAdapter(
     }
 
     override fun ensureSubdir(name: String): DataFolderTreeAdapter? {
-        findSubdir(name)?.let { return it }
+        val children = queryChildrenOrNull() ?: return null
+        children.firstOrNull {
+            it.mimeType == DocumentsContract.Document.MIME_TYPE_DIR &&
+                it.name.equals(name, ignoreCase = false)
+        }?.let { existing ->
+            return SafDataFolderTreeAdapter(
+                contentResolver = contentResolver,
+                treeUri = treeUri,
+                documentId = existing.documentId,
+                displayNameCache = existing.name
+            )
+        }
         val createdUri = runCatching {
             DocumentsContract.createDocument(
                 contentResolver,
@@ -129,7 +143,7 @@ class SafDataFolderTreeAdapter(
     }
 
     override fun readBytes(name: String): ByteArray? {
-        val target = queryChildren().firstOrNull {
+        val target = queryChildrenOrNull()?.firstOrNull {
             it.mimeType != DocumentsContract.Document.MIME_TYPE_DIR && it.name == name
         } ?: return null
         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, target.documentId)
@@ -147,8 +161,13 @@ class SafDataFolderTreeAdapter(
         }.getOrNull()
     }
 
-    override fun writeBytes(name: String, mimeType: String, bytes: ByteArray): Boolean = runCatching {
-        val existing = queryChildren().firstOrNull {
+    private fun writeDocument(
+        name: String,
+        mimeType: String,
+        writer: (OutputStream) -> Unit
+    ): Boolean = runCatching {
+        val children = queryChildrenOrNull() ?: return false
+        val existing = children.firstOrNull {
             it.mimeType != DocumentsContract.Document.MIME_TYPE_DIR && it.name == name
         }
         val createdNew = existing == null
@@ -166,9 +185,10 @@ class SafDataFolderTreeAdapter(
             val mode = if (existing != null) "wt" else "w"
             val stream = runCatching {
                 contentResolver.openOutputStream(docUri, mode)
-            }.getOrNull() ?: contentResolver.openOutputStream(docUri, "w") ?: error("Failed to open output stream")
+            }.getOrNull() ?: contentResolver.openOutputStream(docUri, "w")
+                ?: error("Failed to open output stream")
             stream.use { out ->
-                out.write(bytes)
+                writer(out)
                 out.flush()
             }
             true
@@ -180,49 +200,27 @@ class SafDataFolderTreeAdapter(
         }
     }.getOrDefault(false)
 
-    override fun writeFromFile(name: String, mimeType: String, sourceFile: File): Boolean = runCatching {
+    override fun writeBytes(name: String, mimeType: String, bytes: ByteArray): Boolean =
+        writeDocument(name, mimeType) { out ->
+            out.write(bytes)
+        }
+
+    override fun writeFromFile(name: String, mimeType: String, sourceFile: File): Boolean {
         if (!sourceFile.isFile) return false
-        val existing = queryChildren().firstOrNull {
-            it.mimeType != DocumentsContract.Document.MIME_TYPE_DIR && it.name == name
-        }
-        val createdNew = existing == null
-        val docUri = if (existing != null) {
-            DocumentsContract.buildDocumentUriUsingTree(treeUri, existing.documentId)
-        } else {
-            DocumentsContract.createDocument(
-                contentResolver,
-                selfDocumentUri(),
-                mimeType,
-                name
-            ) ?: return false
-        }
-        try {
-            val mode = if (existing != null) "wt" else "w"
-            val stream = runCatching {
-                contentResolver.openOutputStream(docUri, mode)
-            }.getOrNull() ?: contentResolver.openOutputStream(docUri, "w") ?: error("Failed to open output stream")
+        return writeDocument(name, mimeType) { out ->
             FileInputStream(sourceFile).use { input ->
-                stream.use { out ->
-                    val buffer = ByteArray(32 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        out.write(buffer, 0, read)
-                    }
-                    out.flush()
+                val buffer = ByteArray(32 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    out.write(buffer, 0, read)
                 }
             }
-            true
-        } catch (e: Exception) {
-            if (createdNew) {
-                runCatching { DocumentsContract.deleteDocument(contentResolver, docUri) }
-            }
-            throw e
         }
-    }.getOrDefault(false)
+    }
 
     override fun deleteEntry(name: String): Boolean {
-        val target = queryChildren().firstOrNull { it.name == name } ?: return false
+        val target = queryChildrenOrNull()?.firstOrNull { it.name == name } ?: return false
         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, target.documentId)
         return runCatching {
             DocumentsContract.deleteDocument(contentResolver, docUri)

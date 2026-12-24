@@ -52,10 +52,12 @@ import androidx.compose.ui.unit.dp
 import com.savagebuilder.app.R
 import com.savagebuilder.app.data.ApkVerificationResult
 import com.savagebuilder.app.data.CharacterFileActions
+import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.data.ReleaseInfo
 import com.savagebuilder.app.data.SavedApkLocation
 import com.savagebuilder.app.data.Sha256Source
 import com.savagebuilder.app.data.UpdateErrorKind
+import com.savagebuilder.app.ui.theme.LocalAppLanguageCode
 import com.savagebuilder.app.ui.theme.stringResource
 import com.savagebuilder.app.viewmodel.UpdateUiState
 import java.text.DateFormat
@@ -384,8 +386,9 @@ private fun UpdateAvailableContent(state: UpdateUiState.UpdateAvailable) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     if (asset != null) {
+                        val activeLocale = LocalizationCatalog.localeForCode(LocalAppLanguageCode.current)
                         val sizeText = if (asset.sizeBytes > 0L) {
-                            stringResource(R.string.update_apk_size, formatBytes(asset.sizeBytes))
+                            stringResource(R.string.update_apk_size, formatBytes(asset.sizeBytes, activeLocale))
                         } else {
                             stringResource(R.string.update_apk_size_unknown)
                         }
@@ -509,17 +512,19 @@ private fun DownloadingContent(state: UpdateUiState.Downloading) {
                     .clip(CutCornerShape(4.dp))
                     .testTag("update_download_progress")
             )
+            val activeLocale = LocalizationCatalog.localeForCode(LocalAppLanguageCode.current)
             Text(
                 text = stringResource(
                     R.string.update_downloading_progress_known,
-                    formatBytes(state.bytesDownloaded),
-                    formatBytes(state.totalBytes),
+                    formatBytes(state.bytesDownloaded, activeLocale),
+                    formatBytes(state.totalBytes, activeLocale),
                     (fraction * 100f).toInt()
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
+            val activeLocale = LocalizationCatalog.localeForCode(LocalAppLanguageCode.current)
             LinearProgressIndicator(
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -532,7 +537,7 @@ private fun DownloadingContent(state: UpdateUiState.Downloading) {
             Text(
                 text = stringResource(
                     R.string.update_downloading_progress_unknown,
-                    formatBytes(state.bytesDownloaded)
+                    formatBytes(state.bytesDownloaded, activeLocale)
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -787,16 +792,16 @@ fun updateErrorMessage(kind: UpdateErrorKind): String = when (kind) {
     UpdateErrorKind.FILE_MISSING -> stringResource(R.string.update_error_file_missing)
 }
 
-fun formatBytes(bytes: Long): String {
+fun formatBytes(bytes: Long, locale: Locale = Locale.US): String {
     if (bytes < 0L) return "0 B"
     return when {
-        bytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
-        bytes >= 1024L -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
+        bytes >= 1024L * 1024L -> String.format(locale, "%.1f MB", bytes / (1024.0 * 1024.0))
+        bytes >= 1024L -> String.format(locale, "%.0f KB", bytes / 1024.0)
         else -> "$bytes B"
     }
 }
 
-fun formatUpdateTimestamp(epochMs: Long): String {
+fun formatUpdateTimestamp(epochMs: Long, locale: Locale = Locale.getDefault()): String {
     if (epochMs <= 0L) return ""
-    return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(epochMs))
+    return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale).format(Date(epochMs))
 }

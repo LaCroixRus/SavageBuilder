@@ -63,12 +63,16 @@ import com.savagebuilder.app.data.AppSettings
 import com.savagebuilder.app.model.DiceRollResult
 import com.savagebuilder.app.model.RolledDieVisual
 import com.savagebuilder.app.ui.theme.DarkBackground
+import com.savagebuilder.app.ui.theme.DarkError
+import com.savagebuilder.app.ui.theme.DarkOnBackground
 import com.savagebuilder.app.ui.theme.DarkOnPrimary
+import com.savagebuilder.app.ui.theme.DarkOnSecondaryContainer
 import com.savagebuilder.app.ui.theme.DarkPrimary
 import com.savagebuilder.app.ui.theme.DarkSecondary
 import com.savagebuilder.app.ui.theme.DarkSecondaryContainer
 import com.savagebuilder.app.ui.theme.DarkSurface
 import com.savagebuilder.app.ui.theme.DarkSurfaceVariant
+import com.savagebuilder.app.ui.theme.DiceOverlayColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -439,9 +443,9 @@ fun FullscreenArtDecoDiceOverlay(
                                     },
                                     fontWeight = FontWeight.ExtraBold,
                                     color = when {
-                                        isCrit -> Color(0xFFFFDAD6)
+                                        isCrit -> DarkOnSecondaryContainer
                                         isExploded -> DarkOnPrimary
-                                        else -> Color(0xFFFDF5DF)
+                                        else -> DiceOverlayColors.DieTextIvory
                                     }
                                 )
                                 Text(
@@ -495,7 +499,7 @@ fun FullscreenArtDecoDiceOverlay(
                                     text = badgeText,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = when {
-                                        die.isWildDie -> Color(0xFFFFDAD6)
+                                        die.isWildDie -> DarkOnSecondaryContainer
                                         die.isBonusDamageDie -> MaterialTheme.colorScheme.onTertiaryContainer
                                         else -> primaryGold
                                     },
@@ -526,7 +530,7 @@ fun FullscreenArtDecoDiceOverlay(
                     Text(
                         text = stringResource(R.string.dice_overlay_crit_fail_banner),
                         style = MaterialTheme.typography.titleSmall,
-                        color = Color(0xFFFFDAD6),
+                        color = DarkOnSecondaryContainer,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
@@ -538,7 +542,7 @@ fun FullscreenArtDecoDiceOverlay(
                     else R.string.dice_overlay_tap_hint
                 ),
                 style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFFF5EFE0).copy(alpha = 0.78f),
+                color = DarkOnBackground.copy(alpha = 0.78f),
                 textAlign = TextAlign.Center
             )
         }
@@ -693,23 +697,23 @@ private fun DrawScope.drawArtDecoPolyDie(
 ) {
     val (fillStart, fillEnd, rimColor) = when {
         isCriticalFailure -> Triple(
-            Color(0xFF4B1412),
-            Color(0xFF210807),
-            Color(0xFFFF6B5B)
+            DiceOverlayColors.CritFillStart,
+            DiceOverlayColors.CritFillEnd,
+            DarkError
         )
         isExploded -> Triple(
-            Color(0xFFF3D56E),
-            Color(0xFFAC841F),
-            Color(0xFFFFF5CC)
+            DiceOverlayColors.ExplodedFillStart,
+            DiceOverlayColors.ExplodedFillEnd,
+            DiceOverlayColors.ExplodedRim
         )
         isWildDie -> Triple(
-            Color(0xFF8A2722),
-            Color(0xFF3E100E),
+            DiceOverlayColors.WildFillStart,
+            DiceOverlayColors.WildFillEnd,
             DarkPrimary
         )
         else -> Triple(
-            Color(0xFF282832),
-            Color(0xFF101014),
+            DiceOverlayColors.DefaultFillStart,
+            DiceOverlayColors.DefaultFillEnd,
             DarkPrimary
         )
     }

@@ -56,7 +56,7 @@
 
 ---
 
-> **Open Beta Notice:** Versions `1.x.x` is an beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
+> **Open Beta Notice:** Versions `1.x.x` are in beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
 
 > **Примечание об открытой бете:** Версии `1.x.x` — это бета-версии. Пожалуйста, экспортируйте JSON-резервные копии важных персонажей перед обновлением или тестированием экспериментальных пользовательских модулей.
 

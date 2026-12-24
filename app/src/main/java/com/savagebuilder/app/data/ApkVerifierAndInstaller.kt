@@ -15,6 +15,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.savagebuilder.app.BuildConfig
+import com.savagebuilder.app.model.runCancellableCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -294,7 +295,7 @@ object ApkVerifierAndInstaller {
         sourceApk: File,
         assetName: String
     ): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
+        runCancellableCatching {
             require(sourceApk.isFile) { "APK file not found" }
             check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "Direct MediaStore.Downloads requires Android 10+" }
             val safeName = sanitizeApkFileName(assetName)
@@ -382,7 +383,7 @@ object ApkVerifierAndInstaller {
         sourceApk: File,
         targetUri: Uri
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
+        runCancellableCatching {
             require(sourceApk.isFile) { "APK file not found" }
             val outStream = context.contentResolver.openOutputStream(targetUri, "w")
                 ?: error("Could not open selected destination")

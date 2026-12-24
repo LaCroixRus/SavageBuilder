@@ -73,6 +73,7 @@ import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeDie
 import com.savagebuilder.app.model.SwadeRank
+import com.savagebuilder.app.ui.theme.DarkBackground
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
 
 private fun buildFanProductContourPath(width: Float, height: Float, insetFraction: Float = 0f): Path {
@@ -153,7 +154,7 @@ fun FanProductBadgeCard(
                             center = Offset(size.width * 0.5f, size.height * 0.5f),
                             radius = size.width * 0.56f
                         )
-                        val outerBg = Color(0xFF0C0C0E).copy(alpha = 0.90f)
+                        val outerBg = DarkBackground.copy(alpha = 0.90f)
                         val outerStrokeColor = goldColor.copy(alpha = 0.88f)
                         val innerStrokeColor = goldColor.copy(alpha = 0.42f)
                         val outerStroke = Stroke(

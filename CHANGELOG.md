@@ -15,6 +15,18 @@ Template for future releases:
 - Опишите добавленные, изменённые или исправленные возможности.
 -->
 
+## [1.0.9] - 2026-12-24
+
+### English
+- **Human-Readable Sync Filenames:** Characters and custom modules in the external sync folder are now saved using their actual names in their original language and letter case (e.g., `Артём Волков.json`, `Deadlands Weird West.json`) instead of opaque UUID filenames. Internal storage remains ID-keyed, while sync matches files by JSON ID, deterministically disambiguates duplicate names with a short ID suffix, cleans up old filenames on rename, and migrates legacy UUID files automatically.
+- **Sync & Coroutine Reliability:** Fixed module `importedAt` timestamp extraction to read the actual `module` JSON header (with `metadata` fallback), prevented `pullAll(..., replaceLocalExtras = true)` from deleting local files when an external read fails, deduplicated SAF document writes with empty-file cleanup and query error guards, and switched suspend operations in folder sync and APK export to `runCancellableCatching`.
+- **Theme, UI & Repository Cleanup:** Moved remaining hardcoded colors from roster cards and the dice overlay into centralized theme tokens (`Color.kt`), respected the active in-app locale for update timestamps and file sizes, enforced a `48dp` minimum height on the Settings **Done** button, removed unused `CONTRIBUTING.md`, and fixed a grammar typo in `README.md`.
+
+### Русский
+- **Читаемые имена файлов в папке синхронизации:** персонажи и пользовательские модули во внешней папке теперь сохраняются под своими реальными именами и названиями на исходном языке с сохранением регистра (например, `Артём Волков.json`, `Deadlands Weird West.json`) вместо UUID. Внутреннее хранилище остаётся привязанным к ID, а синхронизация сопоставляет файлы по ID внутри JSON, добавляет короткий суффикс при совпадении имён, удаляет старый файл при переименовании и автоматически переносит старые UUID-файлы.
+- **Надёжность синхронизации и корутин:** исправлено чтение метки времени `importedAt` у модулей из фактического блока `module` (с резервным чтением `metadata`), добавлена защита от удаления локальных файлов в режиме полной замены при ошибке чтения внешнего файла, объединена и защищена запись документов SAF (с очисткой пустого файла и проверкой ошибок запроса), а асинхронные операции папки и сохранения APK переведены на `runCancellableCatching`.
+- **Тема, интерфейс и очистка репозитория:** оставшиеся захардкоженные цвета из карточек ростера и оверлея броска кубиков вынесены в централизованную палитру (`Color.kt`), даты и размеры файлов в диалогах обновлений и настроек учитывают выбранный в приложении язык, для кнопки «Готово» в настройках закреплена высота нажатия не ниже `48dp`, удалён неиспользуемый `CONTRIBUTING.md`, исправлена опечатка в `README.md`.
+
 ## [1.0.8] - 2026-12-24
 
 ### English

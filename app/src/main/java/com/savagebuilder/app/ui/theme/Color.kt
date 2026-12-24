@@ -54,3 +54,16 @@ object CombatStatusColors {
     val Distracted = Color(0xFF6D4C9E)  // Amethyst Facet
     val Vulnerable = Color(0xFFC23B2B)  // Garnet Lacquer
 }
+
+object DiceOverlayColors {
+    val DieTextIvory = Color(0xFFFDF5DF)
+    val CritFillStart = Color(0xFF4B1412)
+    val CritFillEnd = Color(0xFF210807)
+    val ExplodedFillStart = Color(0xFFF3D56E)
+    val ExplodedFillEnd = Color(0xFFAC841F)
+    val ExplodedRim = Color(0xFFFFF5CC)
+    val WildFillStart = Color(0xFF8A2722)
+    val WildFillEnd = Color(0xFF3E100E)
+    val DefaultFillStart = Color(0xFF282832)
+    val DefaultFillEnd = Color(0xFF101014)
+}

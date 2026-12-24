@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.savagebuilder.app.model.runCancellableCatching
 import java.io.File
 
 enum class DataFolderSyncStatus {
@@ -80,7 +81,7 @@ class ExternalDataFolderManager private constructor(
         createDefaultSubdir: Boolean
     ): Result<ConnectFolderResult> = withContext(Dispatchers.IO) {
         syncMutex.withLock {
-            runCatching {
+            runCancellableCatching {
                 val (resolvedDocUri, label) = SafDataFolderHelper.resolveTargetForSelection(
                     context = appContext,
                     selectedTreeUri = selectedTreeUri,
@@ -92,7 +93,7 @@ class ExternalDataFolderManager private constructor(
 
                 val inspection = ExternalDataFolderSyncEngine.inspect(localRoot, adapter)
                 if (inspection.hasConflict) {
-                    return@runCatching ConnectFolderResult.ConflictDetected(
+                    return@runCancellableCatching ConnectFolderResult.ConflictDetected(
                         resolvedDocumentUri = resolvedDocUri.toString(),
                         label = label,
                         inspection = inspection
@@ -136,7 +137,7 @@ class ExternalDataFolderManager private constructor(
         mode: DataFolderConflictMode
     ): Result<DataFolderSyncReport> = withContext(Dispatchers.IO) {
         syncMutex.withLock {
-            runCatching {
+            runCancellableCatching {
                 val adapter = SafDataFolderHelper.resolveAdapter(appContext, resolvedDocumentUri)
                     ?: error("Selected folder is no longer accessible")
 
@@ -177,7 +178,7 @@ class ExternalDataFolderManager private constructor(
 
     suspend fun syncNow(): Result<DataFolderSyncReport> = withContext(Dispatchers.IO) {
         syncMutex.withLock {
-            runCatching {
+            runCancellableCatching {
                 val settings = settingsRepository.settings.value
                 val uriStr = settings.dataFolderUri ?: error("No external data folder configured")
                 val label = settings.dataFolderLabel ?: SafDataFolderHelper.DEFAULT_FOLDER_NAME
@@ -286,7 +287,7 @@ class ExternalDataFolderManager private constructor(
         assetName: String
     ): Result<Pair<String, String>> = withContext(Dispatchers.IO) {
         syncMutex.withLock {
-            runCatching {
+            runCancellableCatching {
                 require(sourceApk.isFile) { "Source APK file not found" }
                 val settings = settingsRepository.settings.value
                 val uriStr = settings.dataFolderUri ?: error("No external data folder configured")

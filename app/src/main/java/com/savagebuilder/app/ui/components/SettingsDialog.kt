@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,8 +47,10 @@ import com.savagebuilder.app.data.AppThemeMode
 import com.savagebuilder.app.data.AvailableLanguageOption
 import com.savagebuilder.app.data.DataFolderSyncStatus
 import com.savagebuilder.app.data.DataFolderUiState
+import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.data.LocalizationCatalogState
 import com.savagebuilder.app.data.RollPopupDuration
+import com.savagebuilder.app.ui.theme.LocalAppLanguageCode
 import com.savagebuilder.app.viewmodel.UpdateCheckStatus
 import com.savagebuilder.app.viewmodel.UpdateSettingsSummary
 
@@ -295,7 +298,10 @@ fun SettingsDialog(
                             if (effectiveFolder.lastSyncEpochMs > 0L) {
                                 stringResource(
                                     R.string.data_folder_status_last_sync,
-                                    formatUpdateTimestamp(effectiveFolder.lastSyncEpochMs)
+                                    formatUpdateTimestamp(
+                                        effectiveFolder.lastSyncEpochMs,
+                                        LocalizationCatalog.localeForCode(LocalAppLanguageCode.current)
+                                    )
                                 )
                             } else {
                                 stringResource(R.string.data_folder_status_ready)
@@ -432,7 +438,10 @@ fun SettingsDialog(
                     val lastCheckLine = if (updateSummary.lastCheckEpochMs > 0L) {
                         stringResource(
                             R.string.update_status_last_checked,
-                            formatUpdateTimestamp(updateSummary.lastCheckEpochMs)
+                            formatUpdateTimestamp(
+                                updateSummary.lastCheckEpochMs,
+                                LocalizationCatalog.localeForCode(LocalAppLanguageCode.current)
+                            )
                         )
                     } else {
                         stringResource(R.string.update_status_never_checked)
@@ -530,7 +539,9 @@ fun SettingsDialog(
             Button(
                 onClick = onDismiss,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
-                modifier = Modifier.testTag("settings_close_button")
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("settings_close_button")
             ) {
                 Text(stringResource(R.string.common_done))
             }

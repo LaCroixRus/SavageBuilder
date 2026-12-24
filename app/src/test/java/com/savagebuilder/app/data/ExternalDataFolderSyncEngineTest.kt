@@ -116,13 +116,17 @@ class ExternalDataFolderSyncEngineTest {
         assertEquals(0, report.errors)
         assertTrue(report.charactersChanged)
 
-        // Newer local wins and gets uploaded to external
-        assertTrue(extChars.readBytes("shared.json")!!.toString(Charsets.UTF_8).contains("LocalNewer"))
-        // Newer external wins and gets downloaded to local
+        // Newer local wins and gets uploaded under human-readable name
+        assertTrue(extChars.readBytes("LocalNewer.json")!!.toString(Charsets.UTF_8).contains("LocalNewer"))
+        assertNull(extChars.readBytes("shared.json"))
+        // Newer external wins, gets downloaded to local, and migrates external name
         assertTrue(File(local, "characters/other.json").readText().contains("ExtNewer"))
+        assertNotNull(extChars.readBytes("ExtNewer.json"))
+        assertNull(extChars.readBytes("other.json"))
         // Unique files exist on both sides
-        assertNotNull(extChars.readBytes("only_local.json"))
+        assertNotNull(extChars.readBytes("LocalOnly.json"))
         assertTrue(File(local, "characters/only_ext.json").isFile)
+        assertNotNull(extChars.readBytes("ExtOnly.json"))
         // Folders unioned
         val mergedFolders = File(local, "folders.json").readText()
         assertTrue(mergedFolders.contains("f_local") && mergedFolders.contains("f_ext"))
@@ -206,6 +210,148 @@ class ExternalDataFolderSyncEngineTest {
         val report = ExternalDataFolderSyncEngine.mergeNewest(local, external)
         assertEquals(1, report.errors)
         assertFalse(report.charactersChanged)
+    }
+
+    @Test
+    fun pushAllAndPullAll_preservesCyrillicAndOriginalCaseNamesInExternalFolder() {
+        val localOld = tempFolder.newFolder("local_ru_old")
+        val localNew = tempFolder.newFolder("local_ru_new")
+        val external = InMemoryTreeAdapter("SavageBuilder")
+
+        File(localOld, "characters").mkdirs()
+        File(localOld, "characters/9a1eb83d-8e98-44b7-ad55-0e01e6526540.json").writeText(
+            """{"id":"9a1eb83d-8e98-44b7-ad55-0e01e6526540","name":"Артём Волков","updatedAt":1000}"""
+        )
+        File(localOld, "custom_modules").mkdirs()
+        File(localOld, "custom_modules/mod_ru.json").writeText(
+            """{"module":{"id":"mod_ru","name":"Русский модуль","importedAt":2000}}"""
+        )
+        File(localOld, "custom_modules/mod_en.json").writeText(
+            """{"module":{"id":"mod_en","name":"Deadlands: Weird West","importedAt":2100}}"""
+        )
+        File(localOld, "custom_modules/manifest.json").writeText("""[{"id":"mod_ru"}]""")
+
+        val pushReport = ExternalDataFolderSyncEngine.pushAll(localOld, external)
+        assertEquals(0, pushReport.errors)
+
+        val extChars = external.findSubdir(ExternalDataFolderSyncEngine.EXT_CHARACTERS_DIR)!!
+        assertNotNull(extChars.readBytes("Артём Волков.json"))
+        assertNull(extChars.readBytes("9a1eb83d-8e98-44b7-ad55-0e01e6526540.json"))
+
+        val extMods = external.findSubdir(ExternalDataFolderSyncEngine.EXT_MODULES_DIR)!!
+        assertNotNull(extMods.readBytes("Русский модуль.json"))
+        assertNotNull(extMods.readBytes("Deadlands Weird West.json"))
+        assertNotNull(extMods.readBytes("manifest.json"))
+
+        val pullReport = ExternalDataFolderSyncEngine.pullAll(localNew, external)
+        assertEquals(0, pullReport.errors)
+        assertTrue(File(localNew, "characters/9a1eb83d-8e98-44b7-ad55-0e01e6526540.json").readText().contains("Артём Волков"))
+        assertTrue(File(localNew, "custom_modules/mod_ru.json").readText().contains("Русский модуль"))
+        assertTrue(File(localNew, "custom_modules/mod_en.json").readText().contains("Deadlands: Weird West"))
+        assertTrue(File(localNew, "custom_modules/manifest.json").isFile)
+    }
+
+    @Test
+    fun pushAll_disambiguatesDuplicateNamesCaseInsensitively() {
+        val localOld = tempFolder.newFolder("local_dup_old")
+        val localNew = tempFolder.newFolder("local_dup_new")
+        val external = InMemoryTreeAdapter("SavageBuilder")
+
+        File(localOld, "characters").mkdirs()
+        File(localOld, "characters/9a1eb83d-aaaa.json").writeText(
+            """{"id":"9a1eb83d-aaaa","name":"Новый герой","updatedAt":1000}"""
+        )
+        File(localOld, "characters/4f2c11ab-bbbb.json").writeText(
+            """{"id":"4f2c11ab-bbbb","name":"новый герой","updatedAt":2000}"""
+        )
+
+        val pushReport = ExternalDataFolderSyncEngine.pushAll(localOld, external)
+        assertEquals(0, pushReport.errors)
+
+        val extChars = external.findSubdir(ExternalDataFolderSyncEngine.EXT_CHARACTERS_DIR)!!
+        val names = extChars.listEntries().map { it.name }.sorted()
+        assertEquals(listOf("Новый герой (9a1eb8).json", "новый герой (4f2c11).json").sorted(), names)
+
+        val pullReport = ExternalDataFolderSyncEngine.pullAll(localNew, external)
+        assertEquals(0, pullReport.errors)
+        assertTrue(File(localNew, "characters/9a1eb83d-aaaa.json").isFile)
+        assertTrue(File(localNew, "characters/4f2c11ab-bbbb.json").isFile)
+    }
+
+    @Test
+    fun pushAndDeleteRelativeFile_handlesRenameAndDeletesObsoleteExternalCopy() {
+        val local = tempFolder.newFolder("local_rename")
+        val external = InMemoryTreeAdapter("SavageBuilder")
+        val charFile = File(local, "characters/9a1eb83d-8e98-44b7-ad55-0e01e6526540.json").apply {
+            parentFile?.mkdirs()
+            writeText("""{"id":"9a1eb83d-8e98-44b7-ad55-0e01e6526540","name":"Артём","updatedAt":1000}""")
+        }
+
+        assertTrue(ExternalDataFolderSyncEngine.pushRelativeFile(local, external, "characters/9a1eb83d-8e98-44b7-ad55-0e01e6526540.json"))
+        val extChars = external.findSubdir(ExternalDataFolderSyncEngine.EXT_CHARACTERS_DIR)!!
+        assertNotNull(extChars.readBytes("Артём.json"))
+
+        charFile.writeText("""{"id":"9a1eb83d-8e98-44b7-ad55-0e01e6526540","name":"Артём Старший","updatedAt":2000}""")
+        assertTrue(ExternalDataFolderSyncEngine.pushRelativeFile(local, external, "characters/9a1eb83d-8e98-44b7-ad55-0e01e6526540.json"))
+        assertNull(extChars.readBytes("Артём.json"))
+        assertNotNull(extChars.readBytes("Артём Старший.json"))
+
+        charFile.delete()
+        assertTrue(ExternalDataFolderSyncEngine.deleteRelativeFile(external, "characters/9a1eb83d-8e98-44b7-ad55-0e01e6526540.json"))
+        assertNull(extChars.readBytes("Артём Старший.json"))
+    }
+
+    @Test
+    fun mergeNewest_migratesLegacyUuidFileAndUsesModuleHeaderTimestamp() {
+        val local = tempFolder.newFolder("local_migrate")
+        val external = InMemoryTreeAdapter("SavageBuilder")
+
+        File(local, "custom_modules").mkdirs()
+        File(local, "custom_modules/m1.json").writeText(
+            """{"module":{"id":"m1","name":"Земли","importedAt":2000}}"""
+        )
+
+        val extChars = external.ensureSubdir(ExternalDataFolderSyncEngine.EXT_CHARACTERS_DIR)!!
+        extChars.writeBytes(
+            "9a1eb83d-8e98-44b7-ad55-0e01e6526540.json",
+            "application/json",
+            """{"id":"9a1eb83d-8e98-44b7-ad55-0e01e6526540","name":"Артём","updatedAt":5000}""".toByteArray()
+        )
+        val extMods = external.ensureSubdir(ExternalDataFolderSyncEngine.EXT_MODULES_DIR)!!
+        extMods.writeBytes(
+            "m1.json",
+            "application/json",
+            """{"module":{"id":"m1","name":"Земли Мёртвых","importedAt":9000}}""".toByteArray()
+        )
+
+        val report = ExternalDataFolderSyncEngine.mergeNewest(local, external)
+        assertEquals(0, report.errors)
+        assertTrue(report.charactersChanged)
+        assertTrue(report.modulesChanged)
+        assertNull(extChars.readBytes("9a1eb83d-8e98-44b7-ad55-0e01e6526540.json"))
+        assertNotNull(extChars.readBytes("Артём.json"))
+        assertTrue(File(local, "custom_modules/m1.json").readText().contains("Земли Мёртвых"))
+        assertNotNull(extMods.readBytes("Земли Мёртвых.json"))
+        assertNull(extMods.readBytes("m1.json"))
+    }
+
+    @Test
+    fun pullAll_replaceLocalExtras_doesNotDeleteLocalFilesWhenExternalReadFails() {
+        val local = tempFolder.newFolder("local_pull_safe")
+        val external = InMemoryTreeAdapter("SavageBuilder")
+
+        File(local, "characters").mkdirs()
+        val keepLocal = File(local, "characters/local_keep.json").apply {
+            writeText("""{"id":"local_keep","name":"Keep","updatedAt":1000}""")
+        }
+        val extChars = external.ensureSubdir(ExternalDataFolderSyncEngine.EXT_CHARACTERS_DIR)!!
+        extChars.writeBytes("broken.json", "application/json", """{"id":"broken","name":"Broken","updatedAt":2000}""".toByteArray())
+        extChars.failReadNames.add("broken.json")
+
+        val report = ExternalDataFolderSyncEngine.pullAll(local, external, replaceLocalExtras = true)
+        assertEquals(1, report.errors)
+        assertEquals(0, report.deleted)
+        assertTrue(keepLocal.isFile)
     }
 
     private class InMemoryTreeAdapter(private val displayName: String) : DataFolderTreeAdapter {
