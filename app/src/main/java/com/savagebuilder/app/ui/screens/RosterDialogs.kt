@@ -33,6 +33,7 @@ import com.savagebuilder.app.data.AppSettings
 import com.savagebuilder.app.data.AppSettingsRepository
 import com.savagebuilder.app.data.AvailableLanguageOption
 import com.savagebuilder.app.data.CustomModuleRepository
+import com.savagebuilder.app.data.DataFolderUiState
 import com.savagebuilder.app.model.AncestryImportResolution
 import com.savagebuilder.app.model.CharacterFolder
 import com.savagebuilder.app.model.CharacterImportResolution
@@ -111,7 +112,12 @@ internal fun RosterOverlayDialogs(
     onOpenRaceConstructor: (moduleId: String?) -> Unit,
     onOpenGearConstructor: (moduleId: String?) -> Unit,
     updateSummary: UpdateSettingsSummary? = null,
-    onCheckForUpdates: () -> Unit = {}
+    onToggleIncludePrerelease: (Boolean) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    dataFolderState: DataFolderUiState? = null,
+    onChooseDataFolder: () -> Unit = {},
+    onSyncDataFolderNow: () -> Unit = {},
+    onDisconnectDataFolder: () -> Unit = {}
 ) {
     val allFolders = successData?.allFolders.orEmpty()
 
@@ -301,7 +307,15 @@ internal fun RosterOverlayDialogs(
             },
             updateSummary = updateSummary,
             onToggleAutoUpdateCheck = settingsRepository::setAutoUpdateCheckEnabled,
+            onToggleIncludePrerelease = { enabled ->
+                settingsRepository.setIncludePrereleaseUpdates(enabled)
+                onToggleIncludePrerelease(enabled)
+            },
             onCheckForUpdates = onCheckForUpdates,
+            dataFolderState = dataFolderState,
+            onChooseDataFolder = onChooseDataFolder,
+            onSyncDataFolderNow = onSyncDataFolderNow,
+            onDisconnectDataFolder = onDisconnectDataFolder,
             onDismiss = { onShowSettingsChange(false) }
         )
     }

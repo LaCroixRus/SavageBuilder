@@ -74,7 +74,12 @@ fun RosterScreen(
     onOpenRaceConstructor: (moduleId: String?) -> Unit = {},
     onOpenGearConstructor: (moduleId: String?) -> Unit = {},
     updateSummary: UpdateSettingsSummary? = null,
-    onCheckForUpdates: () -> Unit = {}
+    onToggleIncludePrerelease: (Boolean) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    dataFolderState: com.savagebuilder.app.data.DataFolderUiState? = null,
+    onChooseDataFolder: () -> Unit = {},
+    onSyncDataFolderNow: () -> Unit = {},
+    onDisconnectDataFolder: () -> Unit = {}
 ) {
     val state by viewModel.rosterState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -492,7 +497,12 @@ fun RosterScreen(
             onOpenRaceConstructor = onOpenRaceConstructor,
             onOpenGearConstructor = onOpenGearConstructor,
             updateSummary = updateSummary,
-            onCheckForUpdates = onCheckForUpdates
+            onToggleIncludePrerelease = onToggleIncludePrerelease,
+            onCheckForUpdates = onCheckForUpdates,
+            dataFolderState = dataFolderState,
+            onChooseDataFolder = onChooseDataFolder,
+            onSyncDataFolderNow = onSyncDataFolderNow,
+            onDisconnectDataFolder = onDisconnectDataFolder
         )
     }
 }

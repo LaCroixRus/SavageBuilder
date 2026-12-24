@@ -918,7 +918,7 @@
     <string name="update_error_size_mismatch">Размер скачанного файла не совпадает с данными релиза. Файл удалён.</string>
     <string name="update_error_sha256_mismatch">Не совпала контрольная сумма SHA-256. Повреждённый файл удалён.</string>
     <string name="update_error_package_mismatch">Скачанный APK относится к другому приложению.</string>
-    <string name="update_error_signature_mismatch">Не совпадает сертификат подписи. Этот APK не может обновить текущую сборку (например, debug и release ключи отличаются).</string>
+    <string name="update_error_signature_mismatch">Не совпадает сертификат подписи. Этот APK не может обновить текущую сборку (например, pre-release и stable подписаны разными ключами). Если подключена внешняя папка данных, персонажи и модули сохранятся в ней — удалите текущую версию, установите новый APK вручную и снова подключите папку.</string>
     <string name="update_error_downgrade_blocked">Код версии скачанного APK ниже установленного приложения.</string>
     <string name="update_error_invalid_archive">Скачанный файл не является корректным APK-пакетом Android.</string>
     <string name="update_error_permission_denied">Разрешение на установку не предоставлено.</string>
@@ -1032,4 +1032,58 @@
     <string name="trait_category_skill">Навык</string>
     <string name="trait_category_hindrance">Изъян</string>
     <string name="trait_category_edge">Черта</string>
+
+    <!-- Канал нестабильных (pre-release) обновлений -->
+    <string name="settings_include_prerelease_title">Получать нестабильные версии</string>
+    <string name="settings_include_prerelease_desc">Проверяет pre-release и stable релизы и предлагает новейший</string>
+    <string name="update_channel_changed_hint">Канал обновлён — кэш сброшен. Нажмите кнопку ниже для проверки.</string>
+    <string name="update_status_no_releases">Релизы пока не опубликованы</string>
+    <string name="update_prerelease_badge">Нестабильная версия (pre-release)</string>
+
+    <!-- Внешняя папка данных (SAF) -->
+    <string name="settings_data_folder_section">Папка данных</string>
+    <string name="settings_data_folder_connected">Папка: %1$s</string>
+    <string name="settings_data_folder_internal">Хранение внутри памяти приложения</string>
+    <string name="settings_data_folder_internal_hint">Подключите папку на телефоне, чтобы персонажи, портреты и модули не терялись при удалении и ручной смене канала.</string>
+    <string name="settings_select_data_folder_button">Выбрать папку данных</string>
+    <string name="settings_change_data_folder_button">Изменить папку данных</string>
+    <string name="settings_sync_data_folder_button">Синхронизировать</string>
+    <string name="settings_disconnect_data_folder_button">Отвязать</string>
+    <string name="data_folder_status_syncing">Синхронизация…</string>
+    <string name="data_folder_status_access_lost">Доступ к папке потерян — выберите её снова</string>
+    <string name="data_folder_status_error">Синхронизация завершилась с ошибками</string>
+    <string name="data_folder_status_last_sync">Синхронизация: %1$s</string>
+    <string name="data_folder_status_ready">Папка подключена</string>
+    <string name="data_folder_connected_toast">Подключена папка данных: %1$s</string>
+    <string name="data_folder_connect_error_toast">Не удалось получить доступ к выбранной папке</string>
+    <string name="data_folder_sync_done_toast">Папка данных синхронизирована</string>
+    <string name="data_folder_sync_error_toast">Не удалось синхронизировать папку данных</string>
+    <string name="data_folder_onboarding_title">Где хранить ваши данные?</string>
+    <string name="data_folder_onboarding_body">Выберите папку на телефоне для персонажей, портретов и пользовательских модулей, чтобы они сохранялись при удалении и переходе между pre-release и stable версиями.</string>
+    <string name="data_folder_onboarding_hint">Совет: выберите Documents (или другую папку), и приложение автоматически создаст внутри папку «%1$s».</string>
+    <string name="data_folder_btn_create_default">Создать папку %1$s</string>
+    <string name="data_folder_btn_choose_custom">Выбрать свою папку</string>
+    <string name="data_folder_btn_keep_internal">Пока хранить в приложении</string>
+    <string name="data_folder_conflict_title">Обнаружены сохранённые данные</string>
+    <string name="data_folder_conflict_body">Данные есть и в приложении, и в папке «%1$s». Как поступить?</string>
+    <string name="data_folder_conflict_local_stats">В приложении: персонажей — %1$d, модулей — %2$d</string>
+    <string name="data_folder_conflict_external_stats">В папке: персонажей — %1$d, модулей — %2$d</string>
+    <string name="data_folder_conflict_merge">Объединить (оставить новейшие)</string>
+    <string name="data_folder_conflict_load">Загрузить из папки (заменить локальные)</string>
+    <string name="data_folder_conflict_overwrite">Перезаписать папку данными приложения</string>
+
+    <!-- Сохранение APK при ручной переустановке -->
+    <string name="update_manual_reinstall_title">Требуется ручная переустановка</string>
+    <string name="update_manual_reinstall_reason">Скачанное обновление проверено, но его ключ подписи отличается от установленной сборки, поэтому Android не может установить его поверх.</string>
+    <string name="update_manual_reinstall_saving">Сохранение проверенного APK…</string>
+    <string name="update_manual_reinstall_saved_folder">Сохранено в %1$s/updates/%2$s</string>
+    <string name="update_manual_reinstall_saved_downloads">Сохранено в Загрузки/%1$s</string>
+    <string name="update_manual_reinstall_saved_custom">Сохранено как %1$s</string>
+    <string name="update_manual_reinstall_steps_with_folder">Ваши персонажи и модули сохранены в подключённой папке. Нажмите кнопку ниже, чтобы удалить текущую версию, откройте сохранённый APK для установки новой сборки и затем снова подключите папку.</string>
+    <string name="update_manual_reinstall_steps_no_folder">Убедитесь, что сохранили нужных персонажей (экспорт в файл). Нажмите кнопку ниже, чтобы удалить текущую версию, затем откройте сохранённый APK для установки новой сборки.</string>
+    <string name="update_manual_reinstall_fallback_folder_error">Не удалось автоматически сохранить файл в подключённую папку данных. Сохраните проверенный APK в «Загрузки» перед удалением приложения.</string>
+    <string name="update_manual_reinstall_need_save_no_folder">Внешняя папка данных не подключена. Сначала сохраните проверенный APK в «Загрузки» (и при необходимости экспортируйте персонажей), после чего можно удалить текущую версию.</string>
+    <string name="update_manual_reinstall_save_error">Не удалось сохранить APK-файл. Попробуйте ещё раз.</string>
+    <string name="update_btn_uninstall_current">Удалить текущую версию</string>
+    <string name="update_btn_save_to_downloads">Сохранить в Загрузки</string>
 </resources>

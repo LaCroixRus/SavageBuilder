@@ -4,8 +4,10 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -34,16 +40,22 @@ import androidx.navigation.navArgument
 import com.savagebuilder.app.data.AppSettingsRepository
 import com.savagebuilder.app.data.AppThemeMode
 import com.savagebuilder.app.data.CharacterRepository
+import com.savagebuilder.app.data.ConnectFolderResult
 import com.savagebuilder.app.data.CustomModuleRepository
+import com.savagebuilder.app.data.DataFolderUiState
+import com.savagebuilder.app.data.ExternalDataFolderManager
 import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.data.UpdateErrorKind
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.ui.components.AppUpdateDialog
+import com.savagebuilder.app.ui.components.DataFolderConflictDialog
+import com.savagebuilder.app.ui.components.FirstLaunchDataFolderDialog
 import com.savagebuilder.app.ui.screens.BuilderScreen
 import com.savagebuilder.app.ui.screens.CharacterSheetScreen
 import com.savagebuilder.app.ui.screens.GearConstructorScreen
 import com.savagebuilder.app.ui.screens.RaceConstructorScreen
 import com.savagebuilder.app.ui.screens.RosterScreen
+import kotlinx.coroutines.launch
 import com.savagebuilder.app.ui.theme.ProvideAppLocale
 import com.savagebuilder.app.ui.theme.SavageBuilderTheme
 import com.savagebuilder.app.viewmodel.AppUpdateViewModel
@@ -97,22 +109,70 @@ class MainActivity : ComponentActivity() {
                     val updateViewModel: AppUpdateViewModel = viewModel()
                     val updateDialogState by updateViewModel.dialogState.collectAsStateWithLifecycle()
                     val updateSummary by updateViewModel.settingsSummary.collectAsStateWithLifecycle()
+                    val dataFolderManager = remember(applicationContext) {
+                        ExternalDataFolderManager.getInstance(applicationContext)
+                    }
+                    val dataFolderState by dataFolderManager.state.collectAsStateWithLifecycle()
+                    val appScope = rememberCoroutineScope()
                     val localizedContext = LocalContext.current
                     val lifecycleOwner = LocalLifecycleOwner.current
 
-                    LaunchedEffect(updateViewModel, appSettings.autoUpdateCheckEnabled) {
-                        updateViewModel.checkOnStartupIfEnabled(appSettings.autoUpdateCheckEnabled)
+                    var pendingCreateDefaultSubdir by remember { mutableStateOf(false) }
+                    var pendingFolderConflict by remember {
+                        mutableStateOf<ConnectFolderResult.ConflictDetected?>(null)
                     }
 
-                    DisposableEffect(lifecycleOwner, updateViewModel, this@MainActivity) {
+                    val openDocumentTreeLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.OpenDocumentTree()
+                    ) { treeUri ->
+                        if (treeUri == null) return@rememberLauncherForActivityResult
+                        val createSubdir = pendingCreateDefaultSubdir
+                        appScope.launch {
+                            dataFolderManager.connectSelectedTree(
+                                selectedTreeUri = treeUri,
+                                createDefaultSubdir = createSubdir
+                            ).onSuccess { result ->
+                                when (result) {
+                                    is ConnectFolderResult.ConnectedAndSynced -> {
+                                        Toast.makeText(
+                                            localizedContext,
+                                            localizedContext.getString(R.string.data_folder_connected_toast, result.label),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    is ConnectFolderResult.ConflictDetected -> {
+                                        pendingFolderConflict = result
+                                    }
+                                }
+                            }.onFailure {
+                                Toast.makeText(
+                                    localizedContext,
+                                    localizedContext.getString(R.string.data_folder_connect_error_toast),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+
+                    LaunchedEffect(updateViewModel, appSettings.autoUpdateCheckEnabled) {
+                        updateViewModel.checkOnStartupIfEnabled(
+                            autoUpdateEnabled = appSettings.autoUpdateCheckEnabled,
+                            includePrerelease = appSettings.includePrereleaseUpdates
+                        )
+                    }
+
+                    DisposableEffect(lifecycleOwner, updateViewModel, dataFolderManager, this@MainActivity) {
                         val observer = LifecycleEventObserver { _, event ->
                             if (event == Lifecycle.Event.ON_RESUME) {
                                 updateViewModel.onHostResumed(this@MainActivity)
+                                dataFolderManager.triggerBackgroundPull()
                             }
                         }
                         lifecycleOwner.lifecycle.addObserver(observer)
                         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                     }
+
+                    val latestIncludePrerelease by rememberUpdatedState(appSettings.includePrereleaseUpdates)
 
                     LaunchedEffect(updateViewModel, localizedContext) {
                         updateViewModel.feedbackEvents.collect { event ->
@@ -127,7 +187,11 @@ class MainActivity : ComponentActivity() {
                                     UpdateErrorKind.FORBIDDEN ->
                                         localizedContext.getString(R.string.update_error_forbidden)
                                     UpdateErrorKind.NO_STABLE_RELEASE ->
-                                        localizedContext.getString(R.string.update_error_no_stable)
+                                        if (latestIncludePrerelease) {
+                                            localizedContext.getString(R.string.update_status_no_releases)
+                                        } else {
+                                            localizedContext.getString(R.string.update_error_no_stable)
+                                        }
                                     UpdateErrorKind.SERVER_ERROR ->
                                         localizedContext.getString(R.string.update_error_server)
                                     UpdateErrorKind.INVALID_RESPONSE ->
@@ -142,8 +206,85 @@ class MainActivity : ComponentActivity() {
 
                     AppNavigation(
                         updateSummary = updateSummary,
-                        onCheckForUpdates = updateViewModel::checkManually
+                        onToggleIncludePrerelease = updateViewModel::onIncludePrereleaseChanged,
+                        onCheckForUpdates = {
+                            updateViewModel.checkManually(appSettings.includePrereleaseUpdates)
+                        },
+                        dataFolderState = dataFolderState,
+                        onChooseDataFolder = {
+                            pendingCreateDefaultSubdir = false
+                            openDocumentTreeLauncher.launch(null)
+                        },
+                        onSyncDataFolderNow = {
+                            appScope.launch {
+                                dataFolderManager.syncNow().onSuccess {
+                                    Toast.makeText(
+                                        localizedContext,
+                                        localizedContext.getString(R.string.data_folder_sync_done_toast),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }.onFailure {
+                                    Toast.makeText(
+                                        localizedContext,
+                                        localizedContext.getString(R.string.data_folder_sync_error_toast),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        },
+                        onDisconnectDataFolder = dataFolderManager::disconnectFolder
                     )
+
+                    val activeConflict = pendingFolderConflict
+                    if (activeConflict != null) {
+                        DataFolderConflictDialog(
+                            folderLabel = activeConflict.label,
+                            inspection = activeConflict.inspection,
+                            onChooseMode = { mode ->
+                                pendingFolderConflict = null
+                                appScope.launch {
+                                    dataFolderManager.resolveConnectConflict(
+                                        resolvedDocumentUri = activeConflict.resolvedDocumentUri,
+                                        label = activeConflict.label,
+                                        mode = mode
+                                    ).onSuccess {
+                                        Toast.makeText(
+                                            localizedContext,
+                                            localizedContext.getString(R.string.data_folder_connected_toast, activeConflict.label),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            localizedContext,
+                                            localizedContext.getString(R.string.data_folder_connect_error_toast),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            },
+                            onCancel = { pendingFolderConflict = null }
+                        )
+                    } else if (!appSettings.dataFolderSetupCompleted) {
+                        FirstLaunchDataFolderDialog(
+                            onCreateDefaultFolder = {
+                                pendingCreateDefaultSubdir = true
+                                openDocumentTreeLauncher.launch(null)
+                            },
+                            onChooseCustomFolder = {
+                                pendingCreateDefaultSubdir = false
+                                openDocumentTreeLauncher.launch(null)
+                            },
+                            onSkipForNow = dataFolderManager::skipInitialSetup
+                        )
+                    }
+
+                    val saveApkDocumentLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+                    ) { targetUri ->
+                        if (targetUri != null) {
+                            updateViewModel.saveManualReinstallApkToDocumentUri(targetUri)
+                        }
+                    }
 
                     AppUpdateDialog(
                         state = updateDialogState,
@@ -156,6 +297,18 @@ class MainActivity : ComponentActivity() {
                         onInstallNow = {
                             updateViewModel.triggerInstall(this@MainActivity)
                         },
+                        onSaveApkToDownloads = { assetName ->
+                            if (com.savagebuilder.app.data.ApkVerifierAndInstaller.isDirectDownloadsSaveSupported()) {
+                                updateViewModel.saveManualReinstallApkToDownloads()
+                            } else {
+                                saveApkDocumentLauncher.launch(
+                                    com.savagebuilder.app.data.ApkVerifierAndInstaller.sanitizeApkFileName(assetName)
+                                )
+                            }
+                        },
+                        onUninstallCurrentApp = {
+                            updateViewModel.uninstallCurrentApp(this@MainActivity)
+                        },
                         onDismiss = updateViewModel::dismissDialog
                     )
                 }
@@ -167,7 +320,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppNavigation(
     updateSummary: UpdateSettingsSummary? = null,
-    onCheckForUpdates: () -> Unit = {}
+    onToggleIncludePrerelease: (Boolean) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    dataFolderState: DataFolderUiState? = null,
+    onChooseDataFolder: () -> Unit = {},
+    onSyncDataFolderNow: () -> Unit = {},
+    onDisconnectDataFolder: () -> Unit = {}
 ) {
     val navController = rememberNavController()
 
@@ -223,7 +381,12 @@ fun AppNavigation(
                     navController.navigate("gear_constructor?moduleId=$param")
                 },
                 updateSummary = updateSummary,
-                onCheckForUpdates = onCheckForUpdates
+                onToggleIncludePrerelease = onToggleIncludePrerelease,
+                onCheckForUpdates = onCheckForUpdates,
+                dataFolderState = dataFolderState,
+                onChooseDataFolder = onChooseDataFolder,
+                onSyncDataFolderNow = onSyncDataFolderNow,
+                onDisconnectDataFolder = onDisconnectDataFolder
             )
         }
 

@@ -77,7 +77,8 @@ class AppUpdateRepository(
     private val downloadClient: OkHttpClient,
     private val userAgent: String,
     private val clockMs: () -> Long = System::currentTimeMillis,
-    private val latestReleaseUrl: String = LATEST_RELEASE_API_URL
+    private val latestReleaseUrl: String = LATEST_RELEASE_API_URL,
+    private val allReleasesUrl: String = RELEASES_LIST_API_URL
 ) {
 
     fun getCacheState(): UpdateCacheState = storage.read()
@@ -95,13 +96,41 @@ class AppUpdateRepository(
         }
     }
 
+    fun clearChannelCache() {
+        val current = storage.read()
+        storage.write(
+            current.copy(
+                lastCheckEpochMs = 0L,
+                etag = null,
+                lastModified = null,
+                cachedReleaseJson = null,
+                cachedChannel = null,
+                dismissedVersion = null
+            )
+        )
+    }
+
     suspend fun checkForUpdates(
         isManual: Boolean,
-        currentVersionName: String
+        currentVersionName: String,
+        includePrerelease: Boolean = false
     ): UpdateCheckResult {
         val now = clockMs()
         val cache = storage.read()
-        val cachedRelease = cache.cachedReleaseJson?.let(GitHubReleaseParser::parseRelease)
+        val targetChannel = if (includePrerelease) {
+            UpdateCacheState.CHANNEL_ALL
+        } else {
+            UpdateCacheState.CHANNEL_STABLE
+        }
+        val targetUrl = if (includePrerelease) allReleasesUrl else latestReleaseUrl
+        // Legacy caches written before cachedChannel existed belonged exclusively to /releases/latest.
+        val cacheChannelMatches = cache.cachedChannel == targetChannel ||
+            (cache.cachedChannel == null && targetChannel == UpdateCacheState.CHANNEL_STABLE)
+        val cachedRelease = if (cacheChannelMatches) {
+            cache.cachedReleaseJson?.let(GitHubReleaseParser::parseRelease)
+        } else {
+            null
+        }
 
         // Always respect active rate-limit backoff so we never hammer GitHub after 403/429.
         if (cache.rateLimitResetEpochMs > now) {
@@ -111,16 +140,20 @@ class AppUpdateRepository(
             )
         }
 
-        // Throttle automatic startup checks to once every 24 hours.
-        if (!isManual && cache.lastCheckEpochMs > 0L && (now - cache.lastCheckEpochMs) < CHECK_INTERVAL_MS) {
+        // Throttle automatic startup checks to once every 24 hours within the same channel.
+        if (!isManual &&
+            cacheChannelMatches &&
+            cache.lastCheckEpochMs > 0L &&
+            (now - cache.lastCheckEpochMs) < CHECK_INTERVAL_MS
+        ) {
             return UpdateCheckResult.SkippedThrottled(cachedRelease)
         }
 
         val httpResult = try {
             transport.getReleaseJson(
-                url = latestReleaseUrl,
-                etag = if (cachedRelease != null) cache.etag else null,
-                lastModified = if (cachedRelease != null) cache.lastModified else null
+                url = targetUrl,
+                etag = if (cachedRelease != null && cacheChannelMatches) cache.etag else null,
+                lastModified = if (cachedRelease != null && cacheChannelMatches) cache.lastModified else null
             )
         } catch (ce: CancellationException) {
             throw ce
@@ -137,14 +170,39 @@ class AppUpdateRepository(
 
         return when (httpResult.code) {
             200 -> {
-                val parsed = GitHubReleaseParser.parseRelease(httpResult.body)
-                    ?: return UpdateCheckResult.Failure(UpdateErrorKind.INVALID_RESPONSE)
+                val (parsed, jsonToCache) = if (includePrerelease) {
+                    val trimmed = httpResult.body.trim()
+                    if (!trimmed.startsWith("[")) {
+                        return UpdateCheckResult.Failure(UpdateErrorKind.INVALID_RESPONSE)
+                    }
+                    GitHubReleaseParser.pickLatestReleaseWithJson(
+                        jsonArrayText = trimmed,
+                        includePrerelease = true
+                    ) ?: run {
+                        storage.write(
+                            cache.copy(
+                                lastCheckEpochMs = now,
+                                etag = httpResult.headers["etag"],
+                                lastModified = httpResult.headers["last-modified"],
+                                cachedReleaseJson = null,
+                                cachedChannel = targetChannel,
+                                rateLimitResetEpochMs = 0L
+                            )
+                        )
+                        return UpdateCheckResult.Failure(UpdateErrorKind.NO_STABLE_RELEASE)
+                    }
+                } else {
+                    val single = GitHubReleaseParser.parseRelease(httpResult.body)
+                        ?: return UpdateCheckResult.Failure(UpdateErrorKind.INVALID_RESPONSE)
+                    single to httpResult.body
+                }
 
                 val newCache = cache.copy(
                     lastCheckEpochMs = now,
-                    etag = httpResult.headers["etag"] ?: cache.etag,
-                    lastModified = httpResult.headers["last-modified"] ?: cache.lastModified,
-                    cachedReleaseJson = httpResult.body,
+                    etag = httpResult.headers["etag"] ?: if (cacheChannelMatches) cache.etag else null,
+                    lastModified = httpResult.headers["last-modified"] ?: if (cacheChannelMatches) cache.lastModified else null,
+                    cachedReleaseJson = jsonToCache,
+                    cachedChannel = targetChannel,
                     rateLimitResetEpochMs = 0L
                 )
                 storage.write(newCache)
@@ -162,8 +220,9 @@ class AppUpdateRepository(
                 // 24h throttle as primary quota protection while still saving bandwidth.
                 val newCache = cache.copy(
                     lastCheckEpochMs = now,
-                    etag = httpResult.headers["etag"] ?: cache.etag,
-                    lastModified = httpResult.headers["last-modified"] ?: cache.lastModified,
+                    etag = httpResult.headers["etag"] ?: if (cacheChannelMatches) cache.etag else null,
+                    lastModified = httpResult.headers["last-modified"] ?: if (cacheChannelMatches) cache.lastModified else null,
+                    cachedChannel = targetChannel,
                     rateLimitResetEpochMs = 0L
                 )
                 storage.write(newCache)
@@ -181,6 +240,8 @@ class AppUpdateRepository(
                 storage.write(
                     cache.copy(
                         lastCheckEpochMs = now,
+                        cachedReleaseJson = if (cacheChannelMatches) cache.cachedReleaseJson else null,
+                        cachedChannel = targetChannel,
                         rateLimitResetEpochMs = 0L
                     )
                 )
@@ -329,6 +390,8 @@ class AppUpdateRepository(
     companion object {
         const val LATEST_RELEASE_API_URL =
             "https://api.github.com/repos/LaCroixRus/SavageBuilder/releases/latest"
+        const val RELEASES_LIST_API_URL =
+            "https://api.github.com/repos/LaCroixRus/SavageBuilder/releases?per_page=20"
         const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L // 24 hours
         private const val MIN_RATE_LIMIT_WAIT_MS = 60L * 1000L // 1 minute per GitHub docs
         private const val MAX_RATE_LIMIT_WAIT_MS = 65L * 60L * 1000L // cap at 65 min safety bound

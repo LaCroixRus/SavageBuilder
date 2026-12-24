@@ -2,6 +2,7 @@ package com.savagebuilder.app.data
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -9,6 +10,8 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.savagebuilder.app.BuildConfig
@@ -186,8 +189,9 @@ object ApkVerifierAndInstaller {
         val matches = archiveCerts.any { it in installedCerts }
         if (!matches) {
             return@withContext ApkVerificationResult.Failed(
-                UpdateErrorKind.SIGNATURE_MISMATCH,
-                "APK signing certificate does not match installed app"
+                kind = UpdateErrorKind.SIGNATURE_MISMATCH,
+                detail = "APK signing certificate does not match installed app",
+                canSaveForManualReinstall = true
             )
         }
 
@@ -281,6 +285,148 @@ object ApkVerifierAndInstaller {
             sha.joinToString("") { "%02x".format(Locale.ROOT, it) }
         }.toSet()
     }
+
+    fun isDirectDownloadsSaveSupported(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
+    suspend fun saveApkToDownloads(
+        context: Context,
+        sourceApk: File,
+        assetName: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(sourceApk.isFile) { "APK file not found" }
+            check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "Direct MediaStore.Downloads requires Android 10+" }
+            val safeName = sanitizeApkFileName(assetName)
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+
+            // Capture existing app-owned SavageBuilder APKs to replace them after the new write succeeds.
+            val oldIds = mutableListOf<Long>()
+            runCatching {
+                val projection = arrayOf(
+                    MediaStore.Downloads._ID,
+                    MediaStore.Downloads.DISPLAY_NAME
+                )
+                resolver.query(collection, projection, null, null, null)?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(0)
+                        val name = cursor.getString(1).orEmpty()
+                        if (name.endsWith(".apk", ignoreCase = true) &&
+                            name.startsWith("SavageBuilder", ignoreCase = true)
+                        ) {
+                            oldIds.add(id)
+                        }
+                    }
+                }
+            }
+
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                put(MediaStore.Downloads.MIME_TYPE, APK_MIME_TYPE)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val itemUri = resolver.insert(collection, values)
+                ?: error("Could not create Downloads entry")
+            val newId = runCatching { android.content.ContentUris.parseId(itemUri) }.getOrNull()
+            try {
+                val outStream = resolver.openOutputStream(itemUri, "w")
+                    ?: error("Could not open Downloads output stream")
+                FileInputStream(sourceApk).use { input ->
+                    outStream.use { out ->
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            out.write(buffer, 0, read)
+                        }
+                        out.flush()
+                    }
+                }
+                val finalizeValues = ContentValues().apply {
+                    put(MediaStore.Downloads.IS_PENDING, 0)
+                }
+                resolver.update(itemUri, finalizeValues, null, null)
+            } catch (e: Exception) {
+                runCatching { resolver.delete(itemUri, null, null) }
+                throw e
+            }
+
+            // Delete older app-owned APK entries only after the new file is committed successfully.
+            for (oldId in oldIds) {
+                if (oldId != newId) {
+                    val oldUri = android.content.ContentUris.withAppendedId(collection, oldId)
+                    runCatching { resolver.delete(oldUri, null, null) }
+                }
+            }
+            resolveDisplayName(context, itemUri, safeName)
+        }
+    }
+
+    fun resolveDisplayName(context: Context, uri: Uri, fallback: String): String =
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0)?.takeIf { it.isNotBlank() } else null
+            }
+        }.getOrNull() ?: fallback
+
+    suspend fun copyApkToDocumentUri(
+        context: Context,
+        sourceApk: File,
+        targetUri: Uri
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(sourceApk.isFile) { "APK file not found" }
+            val outStream = context.contentResolver.openOutputStream(targetUri, "w")
+                ?: error("Could not open selected destination")
+            FileInputStream(sourceApk).use { input ->
+                outStream.use { out ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        out.write(buffer, 0, read)
+                    }
+                    out.flush()
+                }
+            }
+        }
+    }
+
+    fun launchUninstallCurrentApp(context: Context): Result<Unit> = runCatching {
+        val packageUri = Uri.parse("package:${context.packageName}")
+        val deleteIntent = Intent(Intent.ACTION_DELETE, packageUri)
+        val activity = findActivity(context)
+        val started = runCatching {
+            if (activity != null) {
+                activity.startActivity(deleteIntent)
+            } else {
+                deleteIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(deleteIntent)
+            }
+        }.isSuccess
+        if (!started) {
+            val detailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+            if (activity != null) {
+                activity.startActivity(detailsIntent)
+            } else {
+                detailsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(detailsIntent)
+            }
+        }
+    }
+
+    fun sanitizeApkFileName(rawName: String): String =
+        rawName.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+            .takeIf { it.endsWith(".apk", ignoreCase = true) }
+            ?: "update.apk"
 
     private fun findActivity(context: Context): Activity? {
         var current: Context? = context

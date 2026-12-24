@@ -74,6 +74,17 @@ class CharacterRepository(
         _isLoaded.value = true
     }
 
+    suspend fun reloadFromDisk() {
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                appContext?.let { com.savagebuilder.app.model.SwadeCatalog.initAsync(it) }
+                refreshLocked()
+                loaded = true
+                _isLoaded.value = true
+            }
+        }
+    }
+
     fun flushCharacterAsync(character: SwadeCharacter) {
         if (character.id.isBlank()) return
         synchronized(pendingFlushesLock) {
@@ -148,6 +159,8 @@ class CharacterRepository(
                     )
                 )
                 writeAtomic(fileForId(newId), CharacterJsonSerializer.toJson(sanitized, includePortraitBase64 = false))
+                ExternalDataFolderManager.maybeNotifyPortraitPathWritten(appContext, croppedPath)
+                ExternalDataFolderManager.maybeNotifyPortraitPathWritten(appContext, fullPath)
                 refreshLocked()
                 newId
             }
@@ -192,6 +205,10 @@ class CharacterRepository(
                     fileForId(sanitized.id),
                     CharacterJsonSerializer.toJson(sanitized, includePortraitBase64 = false)
                 )
+                if (!character.portraitCroppedBase64.isNullOrBlank() || !character.portraitFullBase64.isNullOrBlank()) {
+                    ExternalDataFolderManager.maybeNotifyPortraitPathWritten(appContext, croppedPath)
+                    ExternalDataFolderManager.maybeNotifyPortraitPathWritten(appContext, fullPath)
+                }
                 refreshLocked()
             }
         }
@@ -420,8 +437,9 @@ class CharacterRepository(
                         val file = fileForId(ch.id)
                         if (file.exists()) {
                             file.delete()
+                            ExternalDataFolderManager.maybeNotifyFileDeleted(appContext, file)
                         }
-                        portraitStorage.deletePortraits(ch.id)
+                        deletePortraitFilesWithSync(ch.id)
                     }
                 }
 
@@ -442,7 +460,10 @@ class CharacterRepository(
                 require(characterId.isNotBlank()) {
                     LocalizationCatalog.tr("model_repo_err_missing_char_id", "Character ID is missing", "Идентификатор персонажа не задан")
                 }
-                portraitStorage.savePortraits(characterId, croppedJpeg, fullJpeg)
+                val saved = portraitStorage.savePortraits(characterId, croppedJpeg, fullJpeg)
+                ExternalDataFolderManager.maybeNotifyPortraitPathWritten(appContext, saved.first)
+                ExternalDataFolderManager.maybeNotifyPortraitPathWritten(appContext, saved.second)
+                saved
             }
         }
     }
@@ -450,7 +471,7 @@ class CharacterRepository(
     suspend fun deletePortraitFiles(characterId: String): Result<Unit> = withContext(Dispatchers.IO) {
         mutex.withLock {
             runCatching {
-                portraitStorage.deletePortraits(characterId)
+                deletePortraitFilesWithSync(characterId)
             }
         }
     }
@@ -466,7 +487,8 @@ class CharacterRepository(
                 if (file.exists() && !file.delete()) {
                     error(LocalizationCatalog.tr("model_repo_err_delete_char_failed", "Could not delete character file", "Не удалось удалить файл персонажа"))
                 }
-                portraitStorage.deletePortraits(characterId)
+                ExternalDataFolderManager.maybeNotifyFileDeleted(appContext, file)
+                deletePortraitFilesWithSync(characterId)
                 refreshLocked()
             }
         }
@@ -574,6 +596,8 @@ class CharacterRepository(
                     fileForId(newId),
                     CharacterJsonSerializer.toJson(imported, includePortraitBase64 = false, prettyPrint = false)
                 )
+                ExternalDataFolderManager.maybeNotifyPortraitPathWritten(appContext, croppedPath)
+                ExternalDataFolderManager.maybeNotifyPortraitPathWritten(appContext, fullPath)
                 refreshLocked()
                 CharacterImportResult(
                     character = imported,
@@ -717,8 +741,18 @@ class CharacterRepository(
         )
     }
 
-    private fun writeAtomic(target: File, content: String) =
+    private fun deletePortraitFilesWithSync(characterId: String) {
+        val cropped = portraitStorage.croppedFileForId(characterId)
+        val full = portraitStorage.fullFileForId(characterId)
+        portraitStorage.deletePortraits(characterId)
+        ExternalDataFolderManager.maybeNotifyFileDeleted(appContext, cropped)
+        ExternalDataFolderManager.maybeNotifyFileDeleted(appContext, full)
+    }
+
+    private fun writeAtomic(target: File, content: String) {
         AtomicFileWriter.writeText(target, content)
+        ExternalDataFolderManager.maybeNotifyFileWritten(appContext, target)
+    }
 
     private fun loadAllFoldersSorted(): List<CharacterFolder> {
         if (!foldersFile.exists()) return emptyList()

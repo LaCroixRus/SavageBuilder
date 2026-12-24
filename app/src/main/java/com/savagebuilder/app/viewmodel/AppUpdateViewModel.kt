@@ -4,11 +4,15 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.net.Uri
 import com.savagebuilder.app.data.ApkVerifierAndInstaller
 import com.savagebuilder.app.data.ApkVerificationResult
+import com.savagebuilder.app.data.AppSettingsRepository
 import com.savagebuilder.app.data.AppUpdateRepository
+import com.savagebuilder.app.data.ExternalDataFolderManager
 import com.savagebuilder.app.data.InstallLaunchResult
 import com.savagebuilder.app.data.ReleaseInfo
+import com.savagebuilder.app.data.SavedApkLocation
 import com.savagebuilder.app.data.SemVer
 import com.savagebuilder.app.data.UpdateCheckResult
 import com.savagebuilder.app.data.UpdateDownloadException
@@ -56,6 +60,16 @@ sealed interface UpdateUiState {
         val verification: ApkVerificationResult
     ) : UpdateUiState
 
+    data class ManualReinstallRequired(
+        val release: ReleaseInfo,
+        val internalApkFile: File?,
+        val assetName: String,
+        val hasExternalFolderConfigured: Boolean,
+        val savedLocation: SavedApkLocation? = null,
+        val isSaving: Boolean = false,
+        val saveError: String? = null
+    ) : UpdateUiState
+
     data class Error(
         val kind: UpdateErrorKind,
         val detail: String = "",
@@ -81,7 +95,9 @@ data class UpdateSettingsSummary(
     val isChecking: Boolean = false,
     val status: UpdateCheckStatus = UpdateCheckStatus.IDLE,
     val latestKnownVersion: String? = null,
-    val rateLimitResetEpochMs: Long = 0L
+    val rateLimitResetEpochMs: Long = 0L,
+    val channelChangedNeedsCheck: Boolean = false,
+    val includePrerelease: Boolean = false
 )
 
 sealed interface UpdateFeedbackEvent {
@@ -104,11 +120,15 @@ class AppUpdateViewModel(
     private val _dialogState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     val dialogState: StateFlow<UpdateUiState> = _dialogState.asStateFlow()
 
+    private val initialIncludePrerelease: Boolean =
+        AppSettingsRepository.getInstance(application).settings.value.includePrereleaseUpdates
+
     private val _settingsSummary = MutableStateFlow(
         UpdateSettingsSummary(
             currentVersion = ApkVerifierAndInstaller.getInstalledVersionName(application),
             lastCheckEpochMs = repository.getCacheState().lastCheckEpochMs,
-            rateLimitResetEpochMs = repository.getCacheState().rateLimitResetEpochMs
+            rateLimitResetEpochMs = repository.getCacheState().rateLimitResetEpochMs,
+            includePrerelease = initialIncludePrerelease
         )
     )
     val settingsSummary: StateFlow<UpdateSettingsSummary> = _settingsSummary.asStateFlow()
@@ -117,6 +137,7 @@ class AppUpdateViewModel(
     val feedbackEvents: SharedFlow<UpdateFeedbackEvent> = _feedbackEvents.asSharedFlow()
 
     private val startupCheckStarted = AtomicBoolean(false)
+    private var currentIncludePrerelease: Boolean = initialIncludePrerelease
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
     @Volatile
@@ -128,17 +149,43 @@ class AppUpdateViewModel(
         repository.clearDismissedVersionIfInstalled(currentVersion)
     }
 
-    fun checkOnStartupIfEnabled(autoUpdateEnabled: Boolean) {
+    fun checkOnStartupIfEnabled(autoUpdateEnabled: Boolean, includePrerelease: Boolean = false) {
+        currentIncludePrerelease = includePrerelease
         if (!autoUpdateEnabled) return
         if (!startupCheckStarted.compareAndSet(false, true)) return
-        performCheck(isManual = false)
+        performCheck(isManual = false, includePrerelease = includePrerelease)
     }
 
-    fun checkManually() {
-        performCheck(isManual = true)
+    fun onIncludePrereleaseChanged(enabled: Boolean) {
+        if (currentIncludePrerelease == enabled && _settingsSummary.value.includePrerelease == enabled) {
+            return
+        }
+        currentIncludePrerelease = enabled
+        checkJob?.cancel()
+        checkJob = null
+        repository.clearChannelCache()
+        if (_dialogState.value is UpdateUiState.UpdateAvailable) {
+            _dialogState.value = UpdateUiState.Idle
+        }
+        val app = getApplication<Application>()
+        _settingsSummary.value = UpdateSettingsSummary(
+            currentVersion = ApkVerifierAndInstaller.getInstalledVersionName(app),
+            lastCheckEpochMs = 0L,
+            isChecking = false,
+            status = UpdateCheckStatus.IDLE,
+            latestKnownVersion = null,
+            rateLimitResetEpochMs = repository.getCacheState().rateLimitResetEpochMs,
+            channelChangedNeedsCheck = true,
+            includePrerelease = enabled
+        )
     }
 
-    private fun performCheck(isManual: Boolean) {
+    fun checkManually(includePrerelease: Boolean = currentIncludePrerelease) {
+        currentIncludePrerelease = includePrerelease
+        performCheck(isManual = true, includePrerelease = includePrerelease)
+    }
+
+    private fun performCheck(isManual: Boolean, includePrerelease: Boolean) {
         if (checkJob?.isActive == true) return
         val app = getApplication<Application>()
         val liveVersion = ApkVerifierAndInstaller.getInstalledVersionName(app)
@@ -147,13 +194,16 @@ class AppUpdateViewModel(
         _settingsSummary.value = _settingsSummary.value.copy(
             currentVersion = liveVersion,
             isChecking = true,
-            status = UpdateCheckStatus.CHECKING
+            status = UpdateCheckStatus.CHECKING,
+            channelChangedNeedsCheck = false,
+            includePrerelease = includePrerelease
         )
 
         checkJob = viewModelScope.launch {
             val result = repository.checkForUpdates(
                 isManual = isManual,
-                currentVersionName = liveVersion
+                currentVersionName = liveVersion,
+                includePrerelease = includePrerelease
             )
             val updatedCache = repository.getCacheState()
             val refreshedVersion = ApkVerifierAndInstaller.getInstalledVersionName(app)
@@ -172,7 +222,9 @@ class AppUpdateViewModel(
                         isChecking = false,
                         status = if (stillNewer) UpdateCheckStatus.UPDATE_AVAILABLE else UpdateCheckStatus.UP_TO_DATE,
                         latestKnownVersion = result.release.versionName,
-                        rateLimitResetEpochMs = 0L
+                        rateLimitResetEpochMs = 0L,
+                        channelChangedNeedsCheck = false,
+                        includePrerelease = includePrerelease
                     )
 
                     if (stillNewer && !isDismissed && _dialogState.value is UpdateUiState.Idle) {
@@ -197,7 +249,9 @@ class AppUpdateViewModel(
                         isChecking = false,
                         status = UpdateCheckStatus.UP_TO_DATE,
                         latestKnownVersion = result.release?.versionName ?: refreshedVersion,
-                        rateLimitResetEpochMs = 0L
+                        rateLimitResetEpochMs = 0L,
+                        channelChangedNeedsCheck = false,
+                        includePrerelease = includePrerelease
                     )
                     if (isManual) {
                         _feedbackEvents.tryEmit(UpdateFeedbackEvent.UpToDate)
@@ -213,7 +267,9 @@ class AppUpdateViewModel(
                             it == UpdateCheckStatus.CHECKING
                         } ?: UpdateCheckStatus.IDLE,
                         latestKnownVersion = result.cachedRelease?.versionName,
-                        rateLimitResetEpochMs = updatedCache.rateLimitResetEpochMs
+                        rateLimitResetEpochMs = updatedCache.rateLimitResetEpochMs,
+                        channelChangedNeedsCheck = false,
+                        includePrerelease = includePrerelease
                     )
                     // Still respect cached update on startup if it's strictly newer than live version and not dismissed.
                     val cached = result.cachedRelease
@@ -238,7 +294,9 @@ class AppUpdateViewModel(
                         isChecking = false,
                         status = status,
                         latestKnownVersion = _settingsSummary.value.latestKnownVersion,
-                        rateLimitResetEpochMs = updatedCache.rateLimitResetEpochMs
+                        rateLimitResetEpochMs = updatedCache.rateLimitResetEpochMs,
+                        channelChangedNeedsCheck = false,
+                        includePrerelease = includePrerelease
                     )
                     if (isManual) {
                         _feedbackEvents.tryEmit(
@@ -264,6 +322,12 @@ class AppUpdateViewModel(
         if (current is UpdateUiState.Downloading) {
             cancelDownload()
             return
+        }
+        if (current is UpdateUiState.ManualReinstallRequired) {
+            if (current.isSaving) return
+            current.internalApkFile?.let { file ->
+                runCatching { file.delete() }
+            }
         }
         awaitingPermissionResume = false
         _dialogState.value = UpdateUiState.Idle
@@ -327,6 +391,60 @@ class AppUpdateViewModel(
             _dialogState.value = UpdateUiState.Verifying(release)
             val verification = ApkVerifierAndInstaller.verifyApk(app, file, asset)
             if (verification is ApkVerificationResult.Failed) {
+                if (verification.kind == UpdateErrorKind.SIGNATURE_MISMATCH &&
+                    verification.canSaveForManualReinstall
+                ) {
+                    val hasExternalFolder = !AppSettingsRepository.getInstance(app)
+                        .settings.value.dataFolderUri.isNullOrBlank()
+                    if (hasExternalFolder) {
+                        _dialogState.value = UpdateUiState.ManualReinstallRequired(
+                            release = release,
+                            internalApkFile = file,
+                            assetName = asset.name,
+                            hasExternalFolderConfigured = true,
+                            savedLocation = null,
+                            isSaving = true
+                        )
+                        val savedResult = ExternalDataFolderManager.getInstance(app)
+                            .saveVerifiedUpdateApk(file, asset.name)
+                        val latest = _dialogState.value as? UpdateUiState.ManualReinstallRequired
+                        if (latest == null || latest.release.tagName != release.tagName) {
+                            runCatching { file.delete() }
+                            return@launch
+                        }
+                        savedResult.onSuccess { (label, savedName) ->
+                            runCatching { file.delete() }
+                            _dialogState.value = latest.copy(
+                                internalApkFile = null,
+                                assetName = savedName,
+                                hasExternalFolderConfigured = true,
+                                savedLocation = SavedApkLocation.ExternalDataFolder(label, savedName),
+                                isSaving = false,
+                                saveError = null
+                            )
+                        }.onFailure { err ->
+                            _dialogState.value = latest.copy(
+                                internalApkFile = file,
+                                assetName = asset.name,
+                                hasExternalFolderConfigured = true,
+                                savedLocation = null,
+                                isSaving = false,
+                                saveError = err.message
+                            )
+                        }
+                    } else {
+                        _dialogState.value = UpdateUiState.ManualReinstallRequired(
+                            release = release,
+                            internalApkFile = file,
+                            assetName = asset.name,
+                            hasExternalFolderConfigured = false,
+                            savedLocation = null,
+                            isSaving = false
+                        )
+                    }
+                    return@launch
+                }
+
                 runCatching { file.delete() }
                 _dialogState.value = UpdateUiState.Error(
                     kind = verification.kind,
@@ -369,6 +487,75 @@ class AppUpdateViewModel(
         } else {
             _dialogState.value = UpdateUiState.Idle
         }
+    }
+
+    fun saveManualReinstallApkToDownloads() {
+        val current = _dialogState.value as? UpdateUiState.ManualReinstallRequired ?: return
+        val sourceFile = current.internalApkFile ?: return
+        if (current.isSaving) return
+        val app = getApplication<Application>()
+        _dialogState.value = current.copy(isSaving = true, saveError = null)
+        viewModelScope.launch {
+            val res = ApkVerifierAndInstaller.saveApkToDownloads(app, sourceFile, current.assetName)
+            val latest = _dialogState.value as? UpdateUiState.ManualReinstallRequired
+            if (latest == null || latest.release.tagName != current.release.tagName) {
+                if (res.isSuccess) runCatching { sourceFile.delete() }
+                return@launch
+            }
+            res.onSuccess { savedName ->
+                runCatching { sourceFile.delete() }
+                _dialogState.value = latest.copy(
+                    internalApkFile = null,
+                    assetName = savedName,
+                    savedLocation = SavedApkLocation.Downloads(savedName),
+                    isSaving = false,
+                    saveError = null
+                )
+            }.onFailure { err ->
+                _dialogState.value = latest.copy(
+                    isSaving = false,
+                    saveError = err.message
+                )
+            }
+        }
+    }
+
+    fun saveManualReinstallApkToDocumentUri(targetUri: Uri) {
+        val current = _dialogState.value as? UpdateUiState.ManualReinstallRequired ?: return
+        val sourceFile = current.internalApkFile ?: return
+        if (current.isSaving) return
+        val app = getApplication<Application>()
+        _dialogState.value = current.copy(isSaving = true, saveError = null)
+        viewModelScope.launch {
+            val res = ApkVerifierAndInstaller.copyApkToDocumentUri(app, sourceFile, targetUri)
+            val latest = _dialogState.value as? UpdateUiState.ManualReinstallRequired
+            if (latest == null || latest.release.tagName != current.release.tagName) {
+                if (res.isSuccess) runCatching { sourceFile.delete() }
+                return@launch
+            }
+            res.onSuccess {
+                val resolvedName = ApkVerifierAndInstaller.resolveDisplayName(app, targetUri, current.assetName)
+                runCatching { sourceFile.delete() }
+                _dialogState.value = latest.copy(
+                    internalApkFile = null,
+                    assetName = resolvedName,
+                    savedLocation = SavedApkLocation.CustomDocument(resolvedName),
+                    isSaving = false,
+                    saveError = null
+                )
+            }.onFailure { err ->
+                _dialogState.value = latest.copy(
+                    isSaving = false,
+                    saveError = err.message
+                )
+            }
+        }
+    }
+
+    fun uninstallCurrentApp(context: Context) {
+        val current = _dialogState.value as? UpdateUiState.ManualReinstallRequired ?: return
+        if (current.savedLocation == null) return
+        ApkVerifierAndInstaller.launchUninstallCurrentApp(context)
     }
 
     fun openInstallPermissionSettings(context: Context) {

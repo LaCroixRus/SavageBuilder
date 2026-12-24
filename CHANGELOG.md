@@ -15,6 +15,20 @@ Template for future releases:
 - Опишите добавленные, изменённые или исправленные возможности.
 -->
 
+## [1.0.8] - 2026-12-24
+
+### English
+- **Pre-release Update Channel:** Added a Settings toggle to receive unstable (`pre-release`) builds alongside stable releases, picking the newest version by SemVer, clearing cached release data on channel switch, and prompting an immediate manual check. Pre-release update dialogs display an explicit warning badge.
+- **External Data Folder (`SavageBuilder` via SAF):** Added first-launch onboarding and Settings controls to connect a user-selected folder (or create `SavageBuilder/` inside a chosen parent folder) with automatic sync for characters, portraits, folders, and custom modules, plus a conflict resolution dialog when both local and external data exist.
+- **Manual Reinstall APK Export:** When an update passes integrity, package, version, and certificate checks but cannot install in place due to a different signing key, the app now saves the verified APK to `<dataFolder>/updates/` (removing old APKs only after the new write completes) with a fallback save to **Downloads** (`MediaStore.Downloads` on Android 10+, `CreateDocument` on Android 7–9). An **Uninstall current app** action appears only after the APK is confirmed saved.
+- **Reliability & Audit Fixes:** Initialized update-channel state from persisted settings even when auto-update is disabled, guarded async manual-reinstall UI updates against stale dialog state, cleaned up newly created empty SAF documents on write failure, returned exact saved display names from `MediaStore.Downloads` and `CreateDocument`, counted file read errors during folder merges, and kept feedback toasts in sync with the live pre-release toggle.
+
+### Русский
+- **Канал нестабильных обновлений:** в настройках добавлен переключатель получения нестабильных (`pre-release`) сборок наравне со стабильными — выбирается новейшая версия по SemVer, при переключении кэш сбрасывается и предлагается ручная проверка, а в окне обновления выводится предупреждающая метка.
+- **Внешняя папка данных (`SavageBuilder` через SAF):** добавлены диалог первого запуска и управление в настройках для подключения пользовательской папки (или автоматического создания `SavageBuilder/` внутри выбранной директории) с синхронизацией персонажей, портретов, папок и пользовательских модулей, а также диалогом выбора при конфликте данных.
+- **Сохранение APK при ручной переустановке:** если проверенное обновление не может установиться поверх из-за другого ключа подписи, APK автоматически сохраняется в `<папка данных>/updates/` (старые APK удаляются только после успешной записи нового), а при отсутствии папки или ошибке записи доступна кнопка сохранения в «Загрузки» (`MediaStore.Downloads` на Android 10+, `CreateDocument` на Android 7–9). Кнопка **«Удалить текущую версию»** появляется только после подтверждённого сохранения файла.
+- **Исправления по итогам аудита:** состояние канала обновлений теперь считывается из настроек даже при выключенной автопроверке, добавлена защита асинхронных обновлений диалога от устаревшего состояния, пустые новые документы SAF удаляются при ошибке записи, в баннере отображается фактическое имя сохранённого файла из `MediaStore.Downloads` / `CreateDocument`, ошибки чтения учитываются при слиянии папок, а всплывающие уведомления всегда учитывают актуальный переключатель канала.
+
 ## [1.0.7] - 2026-12-24
 
 ### English

@@ -62,20 +62,20 @@ jobs:
     steps:
       - name: Checkout repository
         timeout-minutes: 5
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up JDK 21
         timeout-minutes: 5
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Setup Gradle cache
         timeout-minutes: 5
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Read version metadata from Gradle
         id: gradle_meta
@@ -398,20 +398,20 @@ jobs:
     steps:
       - name: Checkout repository
         timeout-minutes: 5
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up JDK 21
         timeout-minutes: 5
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Setup Gradle cache
         timeout-minutes: 5
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure debug keystore exists
         timeout-minutes: 2
@@ -820,7 +820,7 @@ jobs:
       - name: Upload test reports (Markdown, capped Gradle log, HTML & XML)
         if: always()
         timeout-minutes: 5
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports-${{ needs.meta.outputs.tag_name || github.run_number }}
           path: |
@@ -843,20 +843,20 @@ jobs:
     steps:
       - name: Checkout repository
         timeout-minutes: 5
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up JDK 21
         timeout-minutes: 5
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Setup Gradle cache
         timeout-minutes: 5
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure debug keystore exists
         timeout-minutes: 2
@@ -899,7 +899,7 @@ jobs:
       - name: Upload Debug APK artifact
         if: needs.meta.outputs.build_variant == 'debug'
         timeout-minutes: 5
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: savage-builder-debug-apk-${{ needs.meta.outputs.tag_name || github.run_number }}
           path: ${{ steps.build_debug.outputs.apk_path }}
@@ -1149,7 +1149,7 @@ jobs:
       - name: Publish GitHub Release
         if: needs.meta.outputs.should_publish == 'true'
         timeout-minutes: 5
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.meta.outputs.tag_name }}
           target_commitish: ${{ github.sha }}

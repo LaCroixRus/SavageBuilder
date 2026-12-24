@@ -115,9 +115,15 @@ data class UpdateCacheState(
     val etag: String? = null,
     val lastModified: String? = null,
     val cachedReleaseJson: String? = null,
+    val cachedChannel: String? = null,
     val rateLimitResetEpochMs: Long = 0L,
     val dismissedVersion: String? = null
-)
+) {
+    companion object {
+        const val CHANNEL_STABLE = "stable"
+        const val CHANNEL_ALL = "all"
+    }
+}
 
 enum class UpdateErrorKind {
     NO_INTERNET,
@@ -157,8 +163,26 @@ sealed interface ApkVerificationResult {
 
     data class Failed(
         val kind: UpdateErrorKind,
-        val detail: String = ""
+        val detail: String = "",
+        val canSaveForManualReinstall: Boolean = false
     ) : ApkVerificationResult
+}
+
+sealed interface SavedApkLocation {
+    val fileName: String
+
+    data class ExternalDataFolder(
+        val folderLabel: String,
+        override val fileName: String
+    ) : SavedApkLocation
+
+    data class Downloads(
+        override val fileName: String
+    ) : SavedApkLocation
+
+    data class CustomDocument(
+        override val fileName: String
+    ) : SavedApkLocation
 }
 
 sealed interface UpdateCheckResult {
@@ -224,7 +248,68 @@ object Sha256Extractor {
 
 object GitHubReleaseParser {
     fun parseRelease(jsonText: String): ReleaseInfo? = runCatching {
-        val obj = JSONObject(jsonText)
+        parseReleaseObject(JSONObject(jsonText))
+    }.getOrNull()
+
+    fun parseReleasesList(jsonText: String, includeDrafts: Boolean = false): List<ReleaseInfo> =
+        runCatching {
+            val array = org.json.JSONArray(jsonText)
+            val result = ArrayList<ReleaseInfo>(array.length())
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                if (!includeDrafts && obj.optBoolean("draft", false)) continue
+                parseReleaseObject(obj)?.let(result::add)
+            }
+            result
+        }.getOrDefault(emptyList())
+
+    fun pickLatestRelease(
+        releases: List<ReleaseInfo>,
+        includePrerelease: Boolean
+    ): ReleaseInfo? {
+        val candidates = if (includePrerelease) {
+            releases
+        } else {
+            releases.filterNot { it.isPrerelease }
+        }
+        if (candidates.isEmpty()) return null
+        val versioned = candidates.filter { it.parsedVersion != null }
+        return if (versioned.isNotEmpty()) {
+            versioned.maxWithOrNull(
+                compareBy<ReleaseInfo> { it.parsedVersion }
+                    .thenBy { it.publishedAt }
+            )
+        } else {
+            candidates.maxByOrNull { it.publishedAt }
+        }
+    }
+
+    internal fun pickLatestReleaseWithJson(
+        jsonArrayText: String,
+        includePrerelease: Boolean
+    ): Pair<ReleaseInfo, String>? = runCatching {
+        val array = org.json.JSONArray(jsonArrayText)
+        val parsed = ArrayList<Pair<ReleaseInfo, String>>(array.length())
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            if (obj.optBoolean("draft", false)) continue
+            val info = parseReleaseObject(obj) ?: continue
+            if (!includePrerelease && info.isPrerelease) continue
+            parsed.add(info to obj.toString())
+        }
+        if (parsed.isEmpty()) return null
+        val versioned = parsed.filter { it.first.parsedVersion != null }
+        if (versioned.isNotEmpty()) {
+            versioned.maxWithOrNull(
+                compareBy<Pair<ReleaseInfo, String>> { it.first.parsedVersion }
+                    .thenBy { it.first.publishedAt }
+            )
+        } else {
+            parsed.maxByOrNull { it.first.publishedAt }
+        }
+    }.getOrNull()
+
+    private fun parseReleaseObject(obj: JSONObject): ReleaseInfo? {
         val tagName = obj.optString("tag_name", "").trim()
         if (tagName.isEmpty()) return null
 
@@ -267,7 +352,7 @@ object GitHubReleaseParser {
             }
         }
 
-        ReleaseInfo(
+        return ReleaseInfo(
             tagName = tagName,
             versionName = SemVer.normalizeDisplayVersion(tagName),
             title = name,
@@ -277,5 +362,5 @@ object GitHubReleaseParser {
             isPrerelease = isPrerelease,
             apkAsset = apkAsset
         )
-    }.getOrNull()
+    }
 }

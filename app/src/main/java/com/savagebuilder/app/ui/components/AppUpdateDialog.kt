@@ -23,9 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -51,6 +53,7 @@ import com.savagebuilder.app.R
 import com.savagebuilder.app.data.ApkVerificationResult
 import com.savagebuilder.app.data.CharacterFileActions
 import com.savagebuilder.app.data.ReleaseInfo
+import com.savagebuilder.app.data.SavedApkLocation
 import com.savagebuilder.app.data.Sha256Source
 import com.savagebuilder.app.data.UpdateErrorKind
 import com.savagebuilder.app.ui.theme.stringResource
@@ -67,11 +70,14 @@ fun AppUpdateDialog(
     onCancelDownload: () -> Unit,
     onOpenPermissionSettings: () -> Unit,
     onInstallNow: () -> Unit,
+    onSaveApkToDownloads: (String) -> Unit = {},
+    onUninstallCurrentApp: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     if (state is UpdateUiState.Idle) return
     val context = LocalContext.current
-    val dismissible = state !is UpdateUiState.Verifying
+    val dismissible = state !is UpdateUiState.Verifying &&
+        !(state is UpdateUiState.ManualReinstallRequired && state.isSaving)
 
     AlertDialog(
         onDismissRequest = {
@@ -89,6 +95,7 @@ fun AppUpdateDialog(
                 is UpdateUiState.Verifying -> stringResource(R.string.update_verifying_title)
                 is UpdateUiState.PermissionRequired -> stringResource(R.string.update_permission_title)
                 is UpdateUiState.ReadyToInstall -> stringResource(R.string.update_ready_title)
+                is UpdateUiState.ManualReinstallRequired -> stringResource(R.string.update_manual_reinstall_title)
                 is UpdateUiState.Error -> stringResource(R.string.update_error_title)
                 UpdateUiState.Idle -> ""
             }
@@ -109,6 +116,7 @@ fun AppUpdateDialog(
                     is UpdateUiState.Verifying -> VerifyingContent()
                     is UpdateUiState.PermissionRequired -> PermissionRequiredContent(current)
                     is UpdateUiState.ReadyToInstall -> ReadyToInstallContent(current)
+                    is UpdateUiState.ManualReinstallRequired -> ManualReinstallContent(current)
                     is UpdateUiState.Error -> ErrorContent(current)
                     UpdateUiState.Idle -> Unit
                 }
@@ -215,6 +223,46 @@ fun AppUpdateDialog(
                     }
                 }
 
+                is UpdateUiState.ManualReinstallRequired -> {
+                    when {
+                        state.isSaving -> Unit
+                        state.savedLocation != null -> {
+                            Button(
+                                onClick = onUninstallCurrentApp,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("update_uninstall_current_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteForever,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.update_btn_uninstall_current))
+                            }
+                        }
+                        else -> {
+                            Button(
+                                onClick = { onSaveApkToDownloads(state.assetName) },
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("update_save_to_downloads_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Save,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.update_btn_save_to_downloads))
+                            }
+                        }
+                    }
+                }
+
                 is UpdateUiState.Error -> {
                     if (state.canRetryDownload && state.release?.apkAsset != null) {
                         Button(
@@ -262,6 +310,19 @@ fun AppUpdateDialog(
                             .testTag("update_dismiss_button")
                     ) {
                         Text(stringResource(R.string.update_btn_later))
+                    }
+                }
+
+                is UpdateUiState.ManualReinstallRequired -> {
+                    if (!state.isSaving) {
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("update_manual_reinstall_close_button")
+                        ) {
+                            Text(stringResource(R.string.common_close))
+                        }
                     }
                 }
 
@@ -334,6 +395,36 @@ private fun UpdateAvailableContent(state: UpdateUiState.UpdateAvailable) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+        }
+
+        if (release.isPrerelease) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                shape = CutCornerShape(6.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("update_prerelease_badge")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.update_prerelease_badge),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
                 }
             }
         }
@@ -533,6 +624,120 @@ private fun VerificationBadge(verification: ApkVerificationResult) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
+        }
+    }
+}
+
+@Composable
+private fun ManualReinstallContent(state: UpdateUiState.ManualReinstallRequired) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            text = stringResource(R.string.update_manual_reinstall_reason),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        val savedLoc = state.savedLocation
+        when {
+            state.isSaving -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(vertical = 4.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.update_manual_reinstall_saving),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            savedLoc != null -> {
+                val pathText = when (savedLoc) {
+                    is SavedApkLocation.ExternalDataFolder ->
+                        stringResource(R.string.update_manual_reinstall_saved_folder, savedLoc.folderLabel, savedLoc.fileName)
+                    is SavedApkLocation.Downloads ->
+                        stringResource(R.string.update_manual_reinstall_saved_downloads, savedLoc.fileName)
+                    is SavedApkLocation.CustomDocument ->
+                        stringResource(R.string.update_manual_reinstall_saved_custom, savedLoc.fileName)
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                    shape = CutCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("update_manual_reinstall_saved_banner")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp)
+                        )
+                        Text(
+                            text = pathText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                Text(
+                    text = if (state.hasExternalFolderConfigured) {
+                        stringResource(R.string.update_manual_reinstall_steps_with_folder)
+                    } else {
+                        stringResource(R.string.update_manual_reinstall_steps_no_folder)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            else -> {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                    shape = CutCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (state.hasExternalFolderConfigured) {
+                            stringResource(R.string.update_manual_reinstall_fallback_folder_error)
+                        } else {
+                            stringResource(R.string.update_manual_reinstall_need_save_no_folder)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
+                if (!state.saveError.isNullOrBlank()) {
+                    Text(
+                        text = stringResource(R.string.update_manual_reinstall_save_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
         }
     }
 }

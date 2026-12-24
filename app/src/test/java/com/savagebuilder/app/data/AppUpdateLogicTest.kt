@@ -249,6 +249,104 @@ class AppUpdateLogicTest {
         assertEquals(resetSec * 1000L, (primaryLimit).retryAfterEpochMs)
     }
 
+    @Test
+    fun parser_filtersDraftsAndPicksHighestSemVerAcrossStableAndPrerelease() {
+        val listJson = """
+            [
+              { "tag_name": "v2.0.0-alpha.1", "draft": true, "prerelease": true, "assets": [] },
+              { "tag_name": "v1.1.0-beta.2", "draft": false, "prerelease": true, "published_at": "2026-12-20T10:00:00Z", "assets": [] },
+              { "tag_name": "v1.0.9", "draft": false, "prerelease": false, "published_at": "2026-12-21T10:00:00Z", "assets": [] },
+              { "tag_name": "v1.1.0-beta.1", "draft": false, "prerelease": true, "published_at": "2026-12-19T10:00:00Z", "assets": [] }
+            ]
+        """.trimIndent()
+
+        val parsed = GitHubReleaseParser.parseReleasesList(listJson)
+        assertEquals(3, parsed.size)
+
+        val newestAll = GitHubReleaseParser.pickLatestRelease(parsed, includePrerelease = true)
+        assertEquals("v1.1.0-beta.2", newestAll?.tagName)
+        assertTrue(newestAll?.isPrerelease == true)
+
+        val newestStable = GitHubReleaseParser.pickLatestRelease(parsed, includePrerelease = false)
+        assertEquals("v1.0.9", newestStable?.tagName)
+        assertFalse(newestStable?.isPrerelease == true)
+
+        // When stable 1.1.0 is released, it outranks 1.1.0-beta.2 per SemVer 2.0.0.
+        val withFinal = parsed + ReleaseInfo(
+            tagName = "v1.1.0",
+            versionName = "1.1.0",
+            title = "1.1.0",
+            releaseNotes = "",
+            htmlUrl = "",
+            publishedAt = "2026-12-24T10:00:00Z",
+            isPrerelease = false,
+            apkAsset = null
+        )
+        assertEquals("v1.1.0", GitHubReleaseParser.pickLatestRelease(withFinal, includePrerelease = true)?.tagName)
+    }
+
+    @Test
+    fun repository_separatesChannelCacheAndClearsOnToggle() = runTest {
+        var nowMs = 50_000_000L
+        val requestedUrls = mutableListOf<String>()
+        val requestedEtags = mutableListOf<String?>()
+        val storage = InMemoryUpdateCacheStorage()
+        val stableJson = """{ "tag_name": "v1.0.7", "prerelease": false, "assets": [] }"""
+        val allJson = """
+            [
+              { "tag_name": "v1.0.8-beta.1", "draft": false, "prerelease": true, "assets": [] },
+              { "tag_name": "v1.0.7", "draft": false, "prerelease": false, "assets": [] }
+            ]
+        """.trimIndent()
+        val transport = object : AppUpdateTransport {
+            override suspend fun getReleaseJson(
+                url: String,
+                etag: String?,
+                lastModified: String?
+            ): AppUpdateTransport.HttpResult {
+                requestedUrls.add(url)
+                requestedEtags.add(etag)
+                return if (url == AppUpdateRepository.RELEASES_LIST_API_URL) {
+                    AppUpdateTransport.HttpResult(200, allJson, mapOf("etag" to "\"all-etag\""))
+                } else {
+                    AppUpdateTransport.HttpResult(200, stableJson, mapOf("etag" to "\"stable-etag\""))
+                }
+            }
+        }
+        val repo = AppUpdateRepository(
+            storage = storage,
+            transport = transport,
+            downloadClient = OkHttpClient(),
+            userAgent = "Test",
+            clockMs = { nowMs }
+        )
+
+        val stableCheck = repo.checkForUpdates(isManual = false, currentVersionName = "1.0.7", includePrerelease = false)
+        assertTrue(stableCheck is UpdateCheckResult.UpToDate)
+        assertEquals(AppUpdateRepository.LATEST_RELEASE_API_URL, requestedUrls.last())
+        assertEquals(UpdateCacheState.CHANNEL_STABLE, storage.read().cachedChannel)
+
+        // Switching to prerelease must NOT reuse stable throttle or stable ETag.
+        val allCheck = repo.checkForUpdates(isManual = false, currentVersionName = "1.0.7", includePrerelease = true)
+        assertTrue(allCheck is UpdateCheckResult.UpdateAvailable)
+        assertEquals("v1.0.8-beta.1", (allCheck as UpdateCheckResult.UpdateAvailable).release.tagName)
+        assertEquals(AppUpdateRepository.RELEASES_LIST_API_URL, requestedUrls.last())
+        assertNull(requestedEtags.last())
+        assertEquals(UpdateCacheState.CHANNEL_ALL, storage.read().cachedChannel)
+
+        // Explicit clearChannelCache resets cache metadata while keeping rate-limit backoff intact.
+        val backoff = nowMs + 60_000L
+        storage.write(storage.read().copy(rateLimitResetEpochMs = backoff, dismissedVersion = "v1.0.8-beta.1"))
+        repo.clearChannelCache()
+        val cleared = storage.read()
+        assertEquals(0L, cleared.lastCheckEpochMs)
+        assertNull(cleared.etag)
+        assertNull(cleared.cachedReleaseJson)
+        assertNull(cleared.cachedChannel)
+        assertNull(cleared.dismissedVersion)
+        assertEquals(backoff, cleared.rateLimitResetEpochMs)
+    }
+
     private class InMemoryUpdateCacheStorage : AppUpdateCacheStorage {
         private var state = UpdateCacheState()
         override fun read(): UpdateCacheState = state

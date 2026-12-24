@@ -976,7 +976,7 @@
     <string name="update_error_size_mismatch">Downloaded file size does not match the release metadata. The file was deleted.</string>
     <string name="update_error_sha256_mismatch">SHA-256 checksum verification failed. The corrupted file was deleted.</string>
     <string name="update_error_package_mismatch">The downloaded APK belongs to a different application package.</string>
-    <string name="update_error_signature_mismatch">Signing certificate mismatch. This APK cannot update the currently installed build (for example, debug vs release signing).</string>
+    <string name="update_error_signature_mismatch">Signing certificate mismatch. This APK cannot update the currently installed build (for example, pre-release and stable use different keys). If an external data folder is connected, your characters and modules remain safe there — uninstall this version, install the new APK manually, and reconnect the folder.</string>
     <string name="update_error_downgrade_blocked">The downloaded APK has an older version code than the installed app.</string>
     <string name="update_error_invalid_archive">The downloaded file is not a valid Android APK package.</string>
     <string name="update_error_permission_denied">Install permission was not granted.</string>
@@ -1090,4 +1090,58 @@
     <string name="trait_category_skill">Skill</string>
     <string name="trait_category_hindrance">Hindrance</string>
     <string name="trait_category_edge">Edge</string>
+
+    <!-- Pre-release Updates Channel -->
+    <string name="settings_include_prerelease_title">Receive unstable versions</string>
+    <string name="settings_include_prerelease_desc">Checks both pre-release and stable builds and offers the newest version</string>
+    <string name="update_channel_changed_hint">Update channel changed — cache cleared. Tap below to check now.</string>
+    <string name="update_status_no_releases">No releases published yet</string>
+    <string name="update_prerelease_badge">Pre-release (unstable version)</string>
+
+    <!-- External Data Folder (SAF) -->
+    <string name="settings_data_folder_section">Data Folder</string>
+    <string name="settings_data_folder_connected">Folder: %1$s</string>
+    <string name="settings_data_folder_internal">Stored inside app memory</string>
+    <string name="settings_data_folder_internal_hint">Connect a folder on your device so characters, portraits, and custom modules survive uninstalls and manual channel switches.</string>
+    <string name="settings_select_data_folder_button">Choose data folder</string>
+    <string name="settings_change_data_folder_button">Change data folder</string>
+    <string name="settings_sync_data_folder_button">Sync now</string>
+    <string name="settings_disconnect_data_folder_button">Unlink</string>
+    <string name="data_folder_status_syncing">Syncing…</string>
+    <string name="data_folder_status_access_lost">Folder access lost — reconnect to resume sync</string>
+    <string name="data_folder_status_error">Sync finished with errors</string>
+    <string name="data_folder_status_last_sync">Last sync: %1$s</string>
+    <string name="data_folder_status_ready">Connected and ready</string>
+    <string name="data_folder_connected_toast">Data folder connected: %1$s</string>
+    <string name="data_folder_connect_error_toast">Could not access the selected folder</string>
+    <string name="data_folder_sync_done_toast">Data folder synced</string>
+    <string name="data_folder_sync_error_toast">Could not sync data folder</string>
+    <string name="data_folder_onboarding_title">Where to store your data?</string>
+    <string name="data_folder_onboarding_body">Choose a folder on your phone for characters, portraits, and custom modules so they stay safe when you reinstall or switch between pre-release and stable builds.</string>
+    <string name="data_folder_onboarding_hint">Tip: tap Documents (or another folder you like) and the app will create a \"%1$s\" folder inside automatically.</string>
+    <string name="data_folder_btn_create_default">Create %1$s folder</string>
+    <string name="data_folder_btn_choose_custom">Choose my own folder</string>
+    <string name="data_folder_btn_keep_internal">Keep inside app for now</string>
+    <string name="data_folder_conflict_title">Existing data found</string>
+    <string name="data_folder_conflict_body">Both this app and the folder \"%1$s\" already contain saved data. How would you like to proceed?</string>
+    <string name="data_folder_conflict_local_stats">In app: %1$d characters, %2$d modules</string>
+    <string name="data_folder_conflict_external_stats">In folder: %1$d characters, %2$d modules</string>
+    <string name="data_folder_conflict_merge">Merge (keep newest)</string>
+    <string name="data_folder_conflict_load">Load from folder (replace local)</string>
+    <string name="data_folder_conflict_overwrite">Overwrite folder with app data</string>
+
+    <!-- Manual Reinstall APK Export -->
+    <string name="update_manual_reinstall_title">Manual Reinstall Required</string>
+    <string name="update_manual_reinstall_reason">The downloaded update is valid, but its signing key differs from the installed build, so Android cannot install it in place.</string>
+    <string name="update_manual_reinstall_saving">Saving verified APK…</string>
+    <string name="update_manual_reinstall_saved_folder">Saved to %1$s/updates/%2$s</string>
+    <string name="update_manual_reinstall_saved_downloads">Saved to Downloads/%1$s</string>
+    <string name="update_manual_reinstall_saved_custom">Saved as %1$s</string>
+    <string name="update_manual_reinstall_steps_with_folder">Your characters and modules are safe in your connected folder. Tap below to uninstall this version, open the saved APK to install the new build, then reconnect the folder.</string>
+    <string name="update_manual_reinstall_steps_no_folder">Make sure you have exported any characters you want to keep. Tap below to uninstall this version, then open the saved APK to install the new build.</string>
+    <string name="update_manual_reinstall_fallback_folder_error">Could not save automatically to your connected data folder. Save the verified APK to Downloads instead before uninstalling.</string>
+    <string name="update_manual_reinstall_need_save_no_folder">No external data folder is connected. Save the verified APK to Downloads first (and export characters if needed), then you can uninstall this version.</string>
+    <string name="update_manual_reinstall_save_error">Could not save APK file. Please try again.</string>
+    <string name="update_btn_uninstall_current">Uninstall current app</string>
+    <string name="update_btn_save_to_downloads">Save to Downloads</string>
 </resources>

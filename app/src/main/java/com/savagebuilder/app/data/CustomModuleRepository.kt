@@ -239,6 +239,7 @@ class CustomModuleRepository(
                 val file = moduleFileForId(moduleId)
                 if (file.exists()) {
                     file.delete()
+                    ExternalDataFolderManager.maybeNotifyFileDeleted(appContext, file)
                 }
                 writeManifestLocked(updatedList)
                 modulesFlow.value = updatedList
@@ -509,6 +510,15 @@ class CustomModuleRepository(
         loadCatalogSnapshotLocked(manifest)
     }
 
+    suspend fun reloadFromDisk() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val loaded = readAndPrepareManifestSync()
+            modulesFlow.value = loaded
+            isLoaded = true
+            notifyCatalogReloadLocked(loaded)
+        }
+    }
+
     private fun ensureLoadedLocked() {
         if (!isLoaded) {
             val loaded = readAndPrepareManifestSync()
@@ -710,8 +720,10 @@ class CustomModuleRepository(
         return File(modulesDir, "$safe.json")
     }
 
-    private fun writeAtomic(target: File, content: String) =
+    private fun writeAtomic(target: File, content: String) {
         AtomicFileWriter.writeText(target, content)
+        ExternalDataFolderManager.maybeNotifyFileWritten(appContext, target)
+    }
 
     companion object {
         private const val MANIFEST_FILE_NAME = "manifest.json"

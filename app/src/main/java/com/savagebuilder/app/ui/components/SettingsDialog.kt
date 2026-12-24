@@ -17,7 +17,9 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -42,6 +44,8 @@ import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.AppSettings
 import com.savagebuilder.app.data.AppThemeMode
 import com.savagebuilder.app.data.AvailableLanguageOption
+import com.savagebuilder.app.data.DataFolderSyncStatus
+import com.savagebuilder.app.data.DataFolderUiState
 import com.savagebuilder.app.data.LocalizationCatalogState
 import com.savagebuilder.app.data.RollPopupDuration
 import com.savagebuilder.app.viewmodel.UpdateCheckStatus
@@ -64,7 +68,12 @@ fun SettingsDialog(
     onOpenAbout: () -> Unit = {},
     updateSummary: UpdateSettingsSummary? = null,
     onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
+    onToggleIncludePrerelease: (Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
+    dataFolderState: DataFolderUiState? = null,
+    onChooseDataFolder: () -> Unit = {},
+    onSyncDataFolderNow: () -> Unit = {},
+    onDisconnectDataFolder: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -248,6 +257,145 @@ fun SettingsDialog(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
                 Text(
+                    text = stringResource(R.string.settings_data_folder_section),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                val effectiveFolder = dataFolderState ?: DataFolderUiState(
+                    isConfigured = !settings.dataFolderUri.isNullOrBlank(),
+                    folderLabel = settings.dataFolderLabel,
+                    status = if (settings.dataFolderUri.isNullOrBlank()) {
+                        DataFolderSyncStatus.UNCONFIGURED
+                    } else {
+                        DataFolderSyncStatus.IDLE
+                    },
+                    lastSyncEpochMs = settings.dataFolderLastSyncEpochMs
+                )
+                val folderPathText = if (effectiveFolder.isConfigured) {
+                    stringResource(
+                        R.string.settings_data_folder_connected,
+                        effectiveFolder.folderLabel.orEmpty()
+                    )
+                } else {
+                    stringResource(R.string.settings_data_folder_internal)
+                }
+                Text(
+                    text = folderPathText,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (effectiveFolder.isConfigured) {
+                    val statusLine = when (effectiveFolder.status) {
+                        DataFolderSyncStatus.SYNCING -> stringResource(R.string.data_folder_status_syncing)
+                        DataFolderSyncStatus.ACCESS_LOST -> stringResource(R.string.data_folder_status_access_lost)
+                        DataFolderSyncStatus.ERROR -> stringResource(R.string.data_folder_status_error)
+                        DataFolderSyncStatus.SYNCED, DataFolderSyncStatus.IDLE -> {
+                            if (effectiveFolder.lastSyncEpochMs > 0L) {
+                                stringResource(
+                                    R.string.data_folder_status_last_sync,
+                                    formatUpdateTimestamp(effectiveFolder.lastSyncEpochMs)
+                                )
+                            } else {
+                                stringResource(R.string.data_folder_status_ready)
+                            }
+                        }
+                        DataFolderSyncStatus.UNCONFIGURED -> null
+                    }
+                    if (statusLine != null) {
+                        val statusColor = when (effectiveFolder.status) {
+                            DataFolderSyncStatus.ACCESS_LOST, DataFolderSyncStatus.ERROR -> MaterialTheme.colorScheme.error
+                            DataFolderSyncStatus.SYNCED -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Text(
+                            text = statusLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = statusColor
+                        )
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.settings_data_folder_internal_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onChooseDataFolder,
+                    shape = CutCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("settings_choose_data_folder_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (effectiveFolder.isConfigured) {
+                            stringResource(R.string.settings_change_data_folder_button)
+                        } else {
+                            stringResource(R.string.settings_select_data_folder_button)
+                        }
+                    )
+                }
+
+                if (effectiveFolder.isConfigured) {
+                    val isSyncing = effectiveFolder.status == DataFolderSyncStatus.SYNCING
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedButton(
+                            onClick = onSyncDataFolderNow,
+                            enabled = !isSyncing,
+                            shape = CutCornerShape(8.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_sync_data_folder_button")
+                        ) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Sync,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.settings_sync_data_folder_button))
+                        }
+                        OutlinedButton(
+                            onClick = onDisconnectDataFolder,
+                            enabled = !isSyncing,
+                            shape = CutCornerShape(8.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("settings_disconnect_data_folder_button")
+                        ) {
+                            Text(stringResource(R.string.settings_disconnect_data_folder_button))
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                Text(
                     text = stringResource(R.string.settings_updates_section),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
@@ -261,7 +409,26 @@ fun SettingsDialog(
                     switchTestTag = "settings_auto_update_switch"
                 )
 
-                if (updateSummary != null) {
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_include_prerelease_title),
+                    subtitle = stringResource(R.string.settings_include_prerelease_desc),
+                    checked = settings.includePrereleaseUpdates,
+                    onCheckedChange = onToggleIncludePrerelease,
+                    switchTestTag = "settings_include_prerelease_switch"
+                )
+
+                val channelChanged = updateSummary?.channelChangedNeedsCheck == true
+                if (channelChanged) {
+                    Text(
+                        text = stringResource(R.string.update_channel_changed_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("settings_channel_changed_hint")
+                    )
+                }
+
+                if (updateSummary != null && !channelChanged) {
                     val lastCheckLine = if (updateSummary.lastCheckEpochMs > 0L) {
                         stringResource(
                             R.string.update_status_last_checked,
@@ -282,7 +449,13 @@ fun SettingsDialog(
                             R.string.update_status_available,
                             updateSummary.latestKnownVersion.orEmpty()
                         )
-                        UpdateCheckStatus.NO_STABLE_RELEASE -> stringResource(R.string.update_status_no_stable)
+                        UpdateCheckStatus.NO_STABLE_RELEASE -> {
+                            if (settings.includePrereleaseUpdates) {
+                                stringResource(R.string.update_status_no_releases)
+                            } else {
+                                stringResource(R.string.update_status_no_stable)
+                            }
+                        }
                         UpdateCheckStatus.RATE_LIMITED -> stringResource(R.string.update_status_rate_limited)
                         UpdateCheckStatus.OFFLINE_OR_ERROR -> stringResource(R.string.update_status_error)
                     }
@@ -303,25 +476,16 @@ fun SettingsDialog(
                 }
 
                 val isCheckingUpdates = updateSummary?.isChecking == true
-                OutlinedButton(
-                    onClick = onCheckForUpdates,
-                    enabled = !isCheckingUpdates,
-                    shape = CutCornerShape(8.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("settings_check_updates_button")
-                ) {
-                    if (isCheckingUpdates) {
-                        CircularProgressIndicator(
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_checking_updates))
-                    } else {
+                if (channelChanged) {
+                    Button(
+                        onClick = onCheckForUpdates,
+                        enabled = !isCheckingUpdates,
+                        shape = CutCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_check_updates_button")
+                    ) {
                         Icon(
                             imageVector = Icons.Default.SystemUpdate,
                             contentDescription = null,
@@ -329,6 +493,35 @@ fun SettingsDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.settings_check_updates_button))
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onCheckForUpdates,
+                        enabled = !isCheckingUpdates,
+                        shape = CutCornerShape(8.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_check_updates_button")
+                    ) {
+                        if (isCheckingUpdates) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.settings_checking_updates))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.settings_check_updates_button))
+                        }
                     }
                 }
             }

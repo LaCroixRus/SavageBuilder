@@ -17,6 +17,7 @@ class SharedPrefsAppUpdateCacheStorage(
         etag = prefs.getString(KEY_ETAG, null)?.takeIf { it.isNotBlank() },
         lastModified = prefs.getString(KEY_LAST_MODIFIED, null)?.takeIf { it.isNotBlank() },
         cachedReleaseJson = prefs.getString(KEY_CACHED_RELEASE_JSON, null)?.takeIf { it.isNotBlank() },
+        cachedChannel = prefs.getString(KEY_CACHED_CHANNEL, null)?.takeIf { it.isNotBlank() },
         rateLimitResetEpochMs = prefs.getLong(KEY_RATE_LIMIT_RESET_MS, 0L),
         dismissedVersion = prefs.getString(KEY_DISMISSED_VERSION, null)?.takeIf { it.isNotBlank() }
     )
@@ -27,6 +28,7 @@ class SharedPrefsAppUpdateCacheStorage(
             putNullableString(KEY_ETAG, state.etag)
             putNullableString(KEY_LAST_MODIFIED, state.lastModified)
             putNullableString(KEY_CACHED_RELEASE_JSON, state.cachedReleaseJson)
+            putNullableString(KEY_CACHED_CHANNEL, state.cachedChannel)
             putLong(KEY_RATE_LIMIT_RESET_MS, state.rateLimitResetEpochMs)
             putNullableString(KEY_DISMISSED_VERSION, state.dismissedVersion)
         }.apply()
@@ -42,6 +44,7 @@ class SharedPrefsAppUpdateCacheStorage(
         private const val KEY_ETAG = "etag"
         private const val KEY_LAST_MODIFIED = "last_modified"
         private const val KEY_CACHED_RELEASE_JSON = "cached_release_json"
+        private const val KEY_CACHED_CHANNEL = "cached_channel"
         private const val KEY_RATE_LIMIT_RESET_MS = "rate_limit_reset_epoch_ms"
         private const val KEY_DISMISSED_VERSION = "dismissed_version"
 
