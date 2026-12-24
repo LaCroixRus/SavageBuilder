@@ -1,7 +1,7 @@
 # Savage Builder
 
 <p align="center">
-  <img src="app/src/main/res/drawable/img_sw_fan_product.png" alt="Savage Worlds Fan Product" width="220" />
+  <img src="app/src/main/res/drawable/img_sw_fan_product.webp" alt="Savage Worlds Fan Product" width="220" />
 </p>
 
 <h1 align="center">Savage Builder</h1>
