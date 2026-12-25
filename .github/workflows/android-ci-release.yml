@@ -171,12 +171,18 @@ jobs:
           # Decoupled regexes:
           # - version_re matches any standalone X.Y.Z (optional leading 'v') while rejecting 4-part numbers like 1.0.6.4
           # - develop_marker_re matches '-develop' anywhere, bounded by non-letters (handles '1.0.6.-develop', '1.0.6. -develop', etc.)
+          # - stable_marker_re matches 'stable' or '-stable' (handles '1.1.0 stable', '1.1.0-stable', '1.1.0 -stable')
+          #   while rejecting 'unstable', 'un-stable', and 'non-stable'
           version_re = re.compile(
               r'(?<![A-Za-z0-9._-])(?:v)?(\d+\.\d+\.\d+)(?!\.?\d)',
               re.IGNORECASE,
           )
           develop_marker_re = re.compile(
               r'(?<![A-Za-z])-develop(?![A-Za-z])',
+              re.IGNORECASE,
+          )
+          stable_marker_re = re.compile(
+              r'(?<![A-Za-z0-9-])stable(?![A-Za-z])|(?<![A-Za-z])-stable(?![A-Za-z])',
               re.IGNORECASE,
           )
 
@@ -191,6 +197,7 @@ jobs:
                   sys.exit(1)
 
           commit_has_develop = develop_marker_re.search(commit_msg) is not None
+          commit_has_stable = stable_marker_re.search(commit_msg) is not None
           marker_unstable = commit_has_develop or version_has_develop
 
           event_name = os.environ.get("EVENT_NAME", "")
@@ -202,11 +209,29 @@ jobs:
           skip_publish = (event_name == "workflow_dispatch") and as_bool(os.environ.get("INPUT_SKIP_PUBLISH", "false"))
 
           branch_channel_note = ""
+          if marker_unstable and commit_has_stable:
+              msg = (
+                  "Conflicting channel markers: both '-develop' and 'stable'/'-stable' were detected. "
+                  "Use only one channel marker per release commit."
+              )
+              if event_name == "pull_request":
+                  print(f"::warning::{msg} Treating PR as unstable.")
+                  branch_channel_note = msg
+                  commit_has_stable = False
+              else:
+                  print(f"::error::{msg}")
+                  sys.exit(1)
+
           if effective_branch == "Develop":
-              # Any push to Develop is automatically treated as pre-release even without '-develop'
-              channel = "unstable"
-              channel_reason = "branch Develop (auto pre-release)" + (" + -develop marker" if commit_has_develop else "")
-              target_branch = "Develop"
+              if commit_has_stable and not marker_unstable:
+                  channel = "stable"
+                  channel_reason = "stable/-stable marker on branch Develop (sync to Production + signed release)"
+                  target_branch = "Production"
+              else:
+                  # Push to Develop without explicit stable/-stable stays pre-release even without '-develop'
+                  channel = "unstable"
+                  channel_reason = "branch Develop (auto pre-release)" + (" + -develop marker" if commit_has_develop else "")
+                  target_branch = "Develop"
           elif effective_branch == "Production":
               if marker_unstable:
                   msg = (
@@ -224,11 +249,16 @@ jobs:
                       sys.exit(1)
               else:
                   channel = "stable"
-                  channel_reason = "branch Production (stable release)"
+                  channel_reason = "branch Production (stable release)" + (" + stable/-stable marker" if commit_has_stable else "")
                   target_branch = "Production"
           else:
               channel = "unstable" if marker_unstable else "stable"
-              channel_reason = "-develop marker" if marker_unstable else f"default for branch '{effective_branch}'"
+              if marker_unstable:
+                  channel_reason = "-develop marker"
+              elif commit_has_stable:
+                  channel_reason = "stable/-stable marker"
+              else:
+                  channel_reason = f"default for branch '{effective_branch}'"
               target_branch = "Develop" if channel == "unstable" else "Production"
 
           # The published version/tag never carries '-develop'
@@ -1118,6 +1148,7 @@ jobs:
           TARGET_BRANCH: ${{ needs.meta.outputs.target_branch }}
           SOURCE_SHA: ${{ github.sha }}
           SOURCE_REF: ${{ github.ref_name }}
+          TAG_NAME: ${{ needs.meta.outputs.tag_name }}
         run: |
           set -euo pipefail
 
@@ -1129,14 +1160,26 @@ jobs:
               SYNCED="true"
               echo "Fast-forwarded ${TARGET_BRANCH} to ${SOURCE_SHA} (from ${SOURCE_REF})."
             else
-              MSG="Could not fast-forward '${TARGET_BRANCH}' from '${SOURCE_REF}' (${SOURCE_SHA}): remote '${TARGET_BRANCH}' has diverged history. No force-push performed; sync manually if desired."
-              echo "::warning::${MSG}"
-              {
-                echo "### Branch Sync Notice"
-                echo ""
-                echo "> ${MSG}"
-                echo ""
-              } >> "$GITHUB_STEP_SUMMARY"
+              # Diverged history (commonly caused by prior CI README badge commits on Production).
+              # Create a clean merge commit favoring SOURCE_SHA without force-pushing.
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git checkout --detach "origin/${TARGET_BRANCH}"
+              if git merge --no-ff --no-edit -X theirs -m "chore(release): sync ${SOURCE_REF} to ${TARGET_BRANCH} for ${TAG_NAME} [skip ci]" "$SOURCE_SHA"; then
+                git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
+                SYNCED="true"
+                echo "Merged ${SOURCE_REF} (${SOURCE_SHA}) into ${TARGET_BRANCH} without force-push."
+              else
+                git merge --abort >/dev/null 2>&1 || true
+                MSG="Could not merge '${SOURCE_REF}' (${SOURCE_SHA}) into diverged '${TARGET_BRANCH}'. No force-push performed; sync manually if desired."
+                echo "::warning::${MSG}"
+                {
+                  echo "### Branch Sync Notice"
+                  echo ""
+                  echo "> ${MSG}"
+                  echo ""
+                } >> "$GITHUB_STEP_SUMMARY"
+              fi
             fi
           else
             git push origin "${SOURCE_SHA}:refs/heads/${TARGET_BRANCH}"
