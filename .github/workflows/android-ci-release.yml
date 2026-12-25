@@ -52,6 +52,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      should_run: ${{ steps.gate.outputs.should_run }}
       version_name: ${{ steps.meta.outputs.version_name }}
       base_version: ${{ steps.meta.outputs.base_version }}
       effective_version: ${{ steps.meta.outputs.effective_version }}
@@ -74,7 +75,84 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Gate CI on explicit -stable or -develop tag
+        id: gate
+        timeout-minutes: 2
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          INPUT_CHANNEL: ${{ inputs.channel || 'auto' }}
+          INPUT_FORCE_BUILD: ${{ inputs.force_build || false }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_HEAD_SHA" ] && git cat-file -e "${PR_HEAD_SHA}^{commit}" 2>/dev/null; then
+            COMMIT_MSG="$(git log -1 --format=%B "$PR_HEAD_SHA")"
+          else
+            COMMIT_MSG="$(git log -1 --format=%B)"
+          fi
+          export COMMIT_MSG
+
+          python3 - << 'PYEOF'
+          import os
+          import re
+          import sys
+
+          def as_bool(raw: str) -> bool:
+              return raw.strip().lower() in ("true", "1", "yes")
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          input_channel = os.environ.get("INPUT_CHANNEL", "auto").strip().lower()
+          input_force_build = as_bool(os.environ.get("INPUT_FORCE_BUILD", "false"))
+          commit_msg = os.environ.get("COMMIT_MSG", "")
+
+          develop_marker_re = re.compile(r'(?<![A-Za-z])-develop(?![A-Za-z])', re.IGNORECASE)
+          stable_marker_re = re.compile(r'(?<![A-Za-z])-stable(?![A-Za-z])', re.IGNORECASE)
+
+          has_develop = develop_marker_re.search(commit_msg) is not None
+          has_stable = stable_marker_re.search(commit_msg) is not None
+
+          manual_override = (
+              event_name == "workflow_dispatch"
+              and (input_channel in ("stable", "unstable") or input_force_build)
+          )
+
+          should_run = has_develop or has_stable or manual_override
+
+          if has_develop and has_stable and not manual_override and event_name != "pull_request":
+              print(
+                  "::error::Conflicting channel markers: both '-develop' and '-stable' were detected. "
+                  "Use only one marker per commit."
+              )
+              sys.exit(1)
+
+          github_output = os.environ.get("GITHUB_OUTPUT")
+          if github_output:
+              with open(github_output, "a", encoding="utf-8") as out:
+                  out.write(f"should_run={'true' if should_run else 'false'}\n")
+                  out.write(f"has_develop={'true' if has_develop else 'false'}\n")
+                  out.write(f"has_stable={'true' if has_stable else 'false'}\n")
+
+          if not should_run:
+              msg = "Skipped: commit message has neither '-stable' nor '-develop' (tests, APK build, and release are skipped)."
+              print(f"::notice::{msg}")
+              github_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+              if github_summary:
+                  with open(github_summary, "a", encoding="utf-8") as s:
+                      s.write(f"### CI Skipped\n\n> {msg}\n\n")
+          else:
+              reasons = []
+              if has_stable:
+                  reasons.append("-stable")
+              if has_develop:
+                  reasons.append("-develop")
+              if manual_override:
+                  reasons.append(f"workflow_dispatch override (channel={input_channel}, force_build={input_force_build})")
+              print(f"Gate passed: {', '.join(reasons)}")
+          PYEOF
+
       - name: Set up JDK 21
+        if: steps.gate.outputs.should_run == 'true'
         timeout-minutes: 5
         uses: actions/setup-java@v5
         with:
@@ -82,11 +160,13 @@ jobs:
           java-version: '21'
 
       - name: Setup Gradle cache
+        if: steps.gate.outputs.should_run == 'true'
         timeout-minutes: 5
         uses: gradle/actions/setup-gradle@v6
 
       - name: Read version metadata from Gradle
         id: gradle_meta
+        if: steps.gate.outputs.should_run == 'true'
         timeout-minutes: 5
         run: |
           set -euo pipefail
@@ -102,11 +182,13 @@ jobs:
 
       - name: Analyze version, channel, tags, and release flags
         id: meta
+        if: steps.gate.outputs.should_run == 'true'
         timeout-minutes: 5
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           BASE_REF: ${{ github.base_ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
           REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
           VERSION_JSON: ${{ steps.gradle_meta.outputs.json }}
@@ -116,8 +198,12 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Note: CI inspects only the latest commit message (merge/squash commit on PR merges).
-          COMMIT_MSG="$(git log -1 --format=%B)"
+          # Note: CI inspects only the latest commit message (PR head commit on pull_request events).
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_HEAD_SHA" ] && git cat-file -e "${PR_HEAD_SHA}^{commit}" 2>/dev/null; then
+            COMMIT_MSG="$(git log -1 --format=%B "$PR_HEAD_SHA")"
+          else
+            COMMIT_MSG="$(git log -1 --format=%B)"
+          fi
           export COMMIT_MSG
 
           python3 - << 'PYEOF'
@@ -180,8 +266,8 @@ jobs:
           # Decoupled regexes:
           # - version_re matches any standalone X.Y.Z (optional leading 'v') while rejecting 4-part numbers like 1.0.6.4
           # - develop_marker_re matches '-develop' anywhere, bounded by non-letters (handles '1.0.6.-develop', '1.0.6. -develop', etc.)
-          # - stable_marker_re matches 'stable' or '-stable' (handles '1.1.0 stable', '1.1.0-stable', '1.1.0 -stable')
-          #   while rejecting 'unstable', 'un-stable', and 'non-stable'
+          # - stable_marker_re matches ONLY '-stable', bounded by non-letters (handles '1.1.0-stable', '1.1.0 -stable')
+          #   while rejecting bare 'stable', 'unstable', 'un-stable', 'non-stable', and 'pre-stable'
           version_re = re.compile(
               r'(?<![A-Za-z0-9._-])(?:v)?(\d+\.\d+\.\d+)(?!\.?\d)',
               re.IGNORECASE,
@@ -191,7 +277,7 @@ jobs:
               re.IGNORECASE,
           )
           stable_marker_re = re.compile(
-              r'(?<![A-Za-z0-9-])stable(?![A-Za-z])|(?<![A-Za-z])-stable(?![A-Za-z])',
+              r'(?<![A-Za-z])-stable(?![A-Za-z])',
               re.IGNORECASE,
           )
 
@@ -226,7 +312,7 @@ jobs:
           else:
               if marker_unstable and commit_has_stable:
                   msg = (
-                      "Conflicting channel markers: both '-develop' and 'stable'/'-stable' were detected. "
+                      "Conflicting channel markers: both '-develop' and '-stable' were detected. "
                       "Use only one channel marker per release commit."
                   )
                   if event_name == "pull_request":
@@ -240,12 +326,11 @@ jobs:
               if effective_branch == "Develop":
                   if commit_has_stable and not marker_unstable:
                       channel = "stable"
-                      channel_reason = "stable/-stable marker on branch Develop (sync to Production + signed release)"
+                      channel_reason = "-stable marker on branch Develop (sync to Production + signed release)"
                       target_branch = "Production"
                   else:
-                      # Push to Develop without explicit stable/-stable stays pre-release even without '-develop'
                       channel = "unstable"
-                      channel_reason = "branch Develop (auto pre-release)" + (" + -develop marker" if commit_has_develop else "")
+                      channel_reason = "branch Develop + -develop marker (pre-release)"
                       target_branch = "Develop"
               elif effective_branch == "Production":
                   if marker_unstable:
@@ -264,14 +349,14 @@ jobs:
                           sys.exit(1)
                   else:
                       channel = "stable"
-                      channel_reason = "branch Production (stable release)" + (" + stable/-stable marker" if commit_has_stable else "")
+                      channel_reason = "branch Production + -stable marker (stable release)"
                       target_branch = "Production"
               else:
                   channel = "unstable" if marker_unstable else "stable"
                   if marker_unstable:
                       channel_reason = "-develop marker"
                   elif commit_has_stable:
-                      channel_reason = "stable/-stable marker"
+                      channel_reason = "-stable marker"
                   else:
                       channel_reason = f"default for branch '{effective_branch}'"
                   target_branch = "Develop" if channel == "unstable" else "Production"
@@ -435,6 +520,7 @@ jobs:
   test:
     name: Unit & Robolectric Tests
     needs: [ meta ]
+    if: needs.meta.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -879,7 +965,7 @@ jobs:
   build-and-release:
     name: Build APK & Publish Release
     needs: [ meta, test ]
-    if: github.event_name != 'pull_request' && needs.meta.outputs.should_build == 'true'
+    if: github.event_name != 'pull_request' && needs.meta.outputs.should_run == 'true' && needs.meta.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -1225,10 +1311,13 @@ jobs:
           echo "synced=${SYNCED}" >> "$GITHUB_OUTPUT"
 
       - name: Update README.md version for stable release (non-fatal)
-        if: needs.meta.outputs.should_publish == 'true' && needs.meta.outputs.channel == 'stable' && (github.ref_name == 'Production' || steps.sync_branch.outputs.synced == 'true')
+        if: needs.meta.outputs.should_publish == 'true' && needs.meta.outputs.channel == 'stable'
         timeout-minutes: 5
         env:
           TAG_NAME: ${{ needs.meta.outputs.tag_name }}
+          SOURCE_REF: ${{ github.ref_name }}
+          TARGET_BRANCH: ${{ needs.meta.outputs.target_branch }}
+          SYNCED: ${{ steps.sync_branch.outputs.synced || 'false' }}
         run: |
           set -uo pipefail
 
@@ -1244,16 +1333,32 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           }
 
+          note_readme() {
+            local msg="$1"
+            echo "$msg"
+            {
+              echo "- ${msg}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          if ! git fetch origin Production >"$DIAG_LOG" 2>&1 || ! git checkout -B Production origin/Production >"$DIAG_LOG" 2>&1; then
-            warn_readme "Could not prepare Production branch for README.md update: $(tail -n 5 "$DIAG_LOG" | tr '\n' ' ')"
-            exit 0
-          fi
+          update_readme_branch() {
+            local branch="$1"
 
-          PY_STATUS=0
-          python3 - << 'PYEOF' >"$DIAG_LOG" 2>&1 || PY_STATUS=$?
+            if ! git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+              warn_readme "Branch '${branch}' does not exist on origin; skipped README.md update."
+              return 0
+            fi
+
+            if ! git fetch origin "$branch" >"$DIAG_LOG" 2>&1 || ! git checkout -B "$branch" "origin/${branch}" >"$DIAG_LOG" 2>&1; then
+              warn_readme "Could not prepare branch '${branch}' for README.md update: $(tail -n 5 "$DIAG_LOG" | tr '\n' ' ')"
+              return 0
+            fi
+
+            local py_status=0
+            python3 - << 'PYEOF' >"$DIAG_LOG" 2>&1 || py_status=$?
           import os
           import re
           import sys
@@ -1267,44 +1372,66 @@ jobs:
           with open(path, "r", encoding="utf-8") as f:
               content = f.read()
 
-          updated, c1 = re.subn(
-              r'(<p align="center">\s*<strong>)v[^<]+(</strong>\s*</p>)',
-              rf'\g<1>{tag}\g<2>',
-              content,
-              count=1,
-          )
-          updated, c2 = re.subn(
-              r'(https://img\.shields\.io/badge/Download-)v[^-\s"]+(-D4AF37)',
-              rf'\g<1>{tag}\g<2>',
-              updated,
-              count=1,
-          )
+          header_re = r'(<p align="center">\s*<strong>)v[^<]+(</strong>\s*</p>)'
+          badge_re = r'(https://img\.shields\.io/badge/Download-)v[^-\s"]+(-D4AF37)'
+
+          old_header = re.search(header_re, content)
+          old_badge = re.search(badge_re, content)
+
+          updated, c1 = re.subn(header_re, rf'\g<1>{tag}\g<2>', content, count=1)
+          updated, c2 = re.subn(badge_re, rf'\g<1>{tag}\g<2>', updated, count=1)
 
           if c1 != 1 or c2 != 1:
               print(f"Expected 1 version header (got {c1}) and 1 download badge (got {c2}) in README.md; skipping update.")
               sys.exit(2)
 
+          old_h_text = old_header.group(0) if old_header else "unknown"
+          old_b_text = old_badge.group(0) if old_badge else "unknown"
           if updated != content:
               with open(path, "w", encoding="utf-8") as f:
                   f.write(updated)
+              print(f"CHANGED: header={old_h_text!r} -> {tag}, badge={old_b_text!r} -> {tag}")
+          else:
+              print(f"UNCHANGED: already points to {tag}")
           PYEOF
 
-          if [ "$PY_STATUS" -ne 0 ]; then
-            warn_readme "$(cat "$DIAG_LOG") Release ${TAG_NAME} remains published."
-            exit 0
+            local py_output
+            py_output="$(cat "$DIAG_LOG")"
+            if [ "$py_status" -ne 0 ]; then
+              warn_readme "README.md update skipped on '${branch}': ${py_output}. Release ${TAG_NAME} remains published."
+              return 0
+            fi
+
+            if git diff --quiet README.md; then
+              note_readme "README.md on \`${branch}\`: already points to \`${TAG_NAME}\`."
+              return 0
+            fi
+
+            if ! git add README.md >"$DIAG_LOG" 2>&1 || ! git commit -m "chore(readme): update version to ${TAG_NAME} [skip ci]" >"$DIAG_LOG" 2>&1 || ! git push origin "HEAD:refs/heads/${branch}" >"$DIAG_LOG" 2>&1; then
+              warn_readme "Failed to push README.md update to '${branch}' for ${TAG_NAME}: $(tail -n 5 "$DIAG_LOG" | tr '\n' ' ') Release remains published."
+              return 0
+            fi
+
+            note_readme "README.md on \`${branch}\`: updated to \`${TAG_NAME}\` (${py_output})."
+          }
+
+          {
+            echo "### README Version Update"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$SOURCE_REF" = "$TARGET_BRANCH" ]; then
+            update_readme_branch "$TARGET_BRANCH"
+          else
+            if [ "$SYNCED" = "true" ]; then
+              update_readme_branch "$TARGET_BRANCH"
+            else
+              warn_readme "Skipped README.md update on '${TARGET_BRANCH}' because branch sync from '${SOURCE_REF}' did not succeed."
+            fi
+            update_readme_branch "$SOURCE_REF"
           fi
 
-          if git diff --quiet README.md; then
-            echo "README.md already points to ${TAG_NAME}"
-            exit 0
-          fi
-
-          if ! git add README.md >"$DIAG_LOG" 2>&1 || ! git commit -m "chore(readme): update version to ${TAG_NAME} [skip ci]" >"$DIAG_LOG" 2>&1 || ! git push origin Production >"$DIAG_LOG" 2>&1; then
-            warn_readme "Failed to push README.md update for ${TAG_NAME}: $(tail -n 5 "$DIAG_LOG" | tr '\n' ' ') Release remains published."
-            exit 0
-          fi
-
-          echo "Updated README.md to ${TAG_NAME}."
+          echo "" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Cleanup temporary build outputs
         if: always()
