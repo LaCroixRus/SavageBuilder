@@ -7,7 +7,7 @@
 <h1 align="center">Savage Builder</h1>
 
 <p align="center">
-  <strong>v1.1.0</strong>
+  <strong>v1.0.0</strong>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/Download-v1.1.0-D4AF37?style=for-the-badge&logo=android&logoColor=171411" alt="Download Open Beta APK" /></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/Download-v1.0.0-D4AF37?style=for-the-badge&logo=android&logoColor=171411" alt="Download Open Beta APK" /></a>
 </p>
 
 ---

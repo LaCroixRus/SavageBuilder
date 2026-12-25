@@ -4,7 +4,6 @@ on:
   push:
     branches: [ Develop, Production ]
     paths-ignore:
-      - 'README.md'
       - 'LICENSE'
       - '.github/workflows/test-reports/**'
   pull_request:
@@ -15,6 +14,15 @@ on:
       - '.github/workflows/test-reports/**'
   workflow_dispatch:
     inputs:
+      channel:
+        description: 'Release channel override (auto uses branch & commit marker)'
+        required: false
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - stable
+          - unstable
       force_build:
         description: 'Force APK build even if the release tag already exists'
         required: false
@@ -31,7 +39,7 @@ env:
 
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref_name == 'Develop' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -102,6 +110,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
           VERSION_JSON: ${{ steps.gradle_meta.outputs.json }}
+          INPUT_CHANNEL: ${{ inputs.channel || 'auto' }}
           INPUT_FORCE_BUILD: ${{ inputs.force_build || false }}
           INPUT_SKIP_PUBLISH: ${{ inputs.skip_publish || false }}
         run: |
@@ -207,59 +216,65 @@ jobs:
 
           force_build = (event_name == "workflow_dispatch") and as_bool(os.environ.get("INPUT_FORCE_BUILD", "false"))
           skip_publish = (event_name == "workflow_dispatch") and as_bool(os.environ.get("INPUT_SKIP_PUBLISH", "false"))
+          input_channel = os.environ.get("INPUT_CHANNEL", "auto").strip().lower() if event_name == "workflow_dispatch" else "auto"
 
           branch_channel_note = ""
-          if marker_unstable and commit_has_stable:
-              msg = (
-                  "Conflicting channel markers: both '-develop' and 'stable'/'-stable' were detected. "
-                  "Use only one channel marker per release commit."
-              )
-              if event_name == "pull_request":
-                  print(f"::warning::{msg} Treating PR as unstable.")
-                  branch_channel_note = msg
-                  commit_has_stable = False
-              else:
-                  print(f"::error::{msg}")
-                  sys.exit(1)
-
-          if effective_branch == "Develop":
-              if commit_has_stable and not marker_unstable:
-                  channel = "stable"
-                  channel_reason = "stable/-stable marker on branch Develop (sync to Production + signed release)"
-                  target_branch = "Production"
-              else:
-                  # Push to Develop without explicit stable/-stable stays pre-release even without '-develop'
-                  channel = "unstable"
-                  channel_reason = "branch Develop (auto pre-release)" + (" + -develop marker" if commit_has_develop else "")
-                  target_branch = "Develop"
-          elif effective_branch == "Production":
-              if marker_unstable:
+          if input_channel in ("stable", "unstable"):
+              channel = input_channel
+              channel_reason = f"workflow_dispatch override ({input_channel})"
+              target_branch = "Production" if channel == "stable" else "Develop"
+          else:
+              if marker_unstable and commit_has_stable:
                   msg = (
-                      "Branch/channel mismatch: '-develop' marker detected on branch 'Production'. "
-                      "Production only accepts stable releases (never unstable builds or Production -> Develop sync)."
+                      "Conflicting channel markers: both '-develop' and 'stable'/'-stable' were detected. "
+                      "Use only one channel marker per release commit."
                   )
                   if event_name == "pull_request":
-                      print(f"::warning::{msg} Remove '-develop' before merging into Production.")
+                      print(f"::warning::{msg} Treating PR as unstable.")
                       branch_channel_note = msg
-                      channel = "unstable"
-                      channel_reason = "-develop marker in PR targeting Production (warning)"
-                      target_branch = "Develop"
+                      commit_has_stable = False
                   else:
                       print(f"::error::{msg}")
                       sys.exit(1)
+
+              if effective_branch == "Develop":
+                  if commit_has_stable and not marker_unstable:
+                      channel = "stable"
+                      channel_reason = "stable/-stable marker on branch Develop (sync to Production + signed release)"
+                      target_branch = "Production"
+                  else:
+                      # Push to Develop without explicit stable/-stable stays pre-release even without '-develop'
+                      channel = "unstable"
+                      channel_reason = "branch Develop (auto pre-release)" + (" + -develop marker" if commit_has_develop else "")
+                      target_branch = "Develop"
+              elif effective_branch == "Production":
+                  if marker_unstable:
+                      msg = (
+                          "Branch/channel mismatch: '-develop' marker detected on branch 'Production'. "
+                          "Production only accepts stable releases (never unstable builds or Production -> Develop sync)."
+                      )
+                      if event_name == "pull_request":
+                          print(f"::warning::{msg} Remove '-develop' before merging into Production.")
+                          branch_channel_note = msg
+                          channel = "unstable"
+                          channel_reason = "-develop marker in PR targeting Production (warning)"
+                          target_branch = "Develop"
+                      else:
+                          print(f"::error::{msg}")
+                          sys.exit(1)
+                  else:
+                      channel = "stable"
+                      channel_reason = "branch Production (stable release)" + (" + stable/-stable marker" if commit_has_stable else "")
+                      target_branch = "Production"
               else:
-                  channel = "stable"
-                  channel_reason = "branch Production (stable release)" + (" + stable/-stable marker" if commit_has_stable else "")
-                  target_branch = "Production"
-          else:
-              channel = "unstable" if marker_unstable else "stable"
-              if marker_unstable:
-                  channel_reason = "-develop marker"
-              elif commit_has_stable:
-                  channel_reason = "stable/-stable marker"
-              else:
-                  channel_reason = f"default for branch '{effective_branch}'"
-              target_branch = "Develop" if channel == "unstable" else "Production"
+                  channel = "unstable" if marker_unstable else "stable"
+                  if marker_unstable:
+                      channel_reason = "-develop marker"
+                  elif commit_has_stable:
+                      channel_reason = "stable/-stable marker"
+                  else:
+                      channel_reason = f"default for branch '{effective_branch}'"
+                  target_branch = "Develop" if channel == "unstable" else "Production"
 
           # The published version/tag never carries '-develop'
           effective_version = base_version
@@ -965,8 +980,14 @@ jobs:
           rm -f "$KEYSTORE_FILE"
 
           mkdir -p dist
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "::error::Expected signed release APK at '${APK_SRC}' was not generated. Check signingConfigs and GitHub signing secrets."
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
           APK_OUT="dist/${APK_NAME}"
-          cp app/build/outputs/apk/release/app-release.apk "$APK_OUT"
+          cp "$APK_SRC" "$APK_OUT"
 
           {
             echo "apk_name=${APK_NAME}"
@@ -1140,6 +1161,20 @@ jobs:
             echo "body_path=${BODY_PATH}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Publish GitHub Release
+        if: needs.meta.outputs.should_publish == 'true'
+        timeout-minutes: 5
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.meta.outputs.tag_name }}
+          target_commitish: ${{ github.sha }}
+          name: Savage Builder ${{ needs.meta.outputs.tag_name }}
+          prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}
+          body_path: ${{ steps.release_notes.outputs.body_path }}
+          files: |
+            ${{ steps.release_notes.outputs.apk_path }}
+            ${{ steps.release_notes.outputs.sha256_path }}
+
       - name: Sync source code to target branch (stable only, no APKs)
         id: sync_branch
         if: needs.meta.outputs.should_sync == 'true' && needs.meta.outputs.channel == 'stable'
@@ -1188,20 +1223,6 @@ jobs:
           fi
 
           echo "synced=${SYNCED}" >> "$GITHUB_OUTPUT"
-
-      - name: Publish GitHub Release
-        if: needs.meta.outputs.should_publish == 'true'
-        timeout-minutes: 5
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.meta.outputs.tag_name }}
-          target_commitish: ${{ github.sha }}
-          name: Savage Builder ${{ needs.meta.outputs.tag_name }}
-          prerelease: ${{ needs.meta.outputs.is_prerelease == 'true' }}
-          body_path: ${{ steps.release_notes.outputs.body_path }}
-          files: |
-            ${{ steps.release_notes.outputs.apk_path }}
-            ${{ steps.release_notes.outputs.sha256_path }}
 
       - name: Update README.md version for stable release (non-fatal)
         if: needs.meta.outputs.should_publish == 'true' && needs.meta.outputs.channel == 'stable' && (github.ref_name == 'Production' || steps.sync_branch.outputs.synced == 'true')
