@@ -458,6 +458,7 @@ fun SettingsDialog(
                             R.string.update_status_available,
                             updateSummary.latestKnownVersion.orEmpty()
                         )
+                        UpdateCheckStatus.REPO_NOT_FOUND -> stringResource(R.string.update_status_repo_not_found)
                         UpdateCheckStatus.NO_STABLE_RELEASE -> {
                             if (settings.includePrereleaseUpdates) {
                                 stringResource(R.string.update_status_no_releases)
@@ -472,7 +473,9 @@ fun SettingsDialog(
                         val statusColor = when (updateSummary.status) {
                             UpdateCheckStatus.UP_TO_DATE -> MaterialTheme.colorScheme.tertiary
                             UpdateCheckStatus.UPDATE_AVAILABLE -> MaterialTheme.colorScheme.primary
-                            UpdateCheckStatus.RATE_LIMITED, UpdateCheckStatus.OFFLINE_OR_ERROR -> MaterialTheme.colorScheme.error
+                            UpdateCheckStatus.REPO_NOT_FOUND,
+                            UpdateCheckStatus.RATE_LIMITED,
+                            UpdateCheckStatus.OFFLINE_OR_ERROR -> MaterialTheme.colorScheme.error
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         Text(

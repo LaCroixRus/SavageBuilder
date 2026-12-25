@@ -909,6 +909,7 @@
     <string name="update_error_no_internet">Нет подключения к интернету или сервер GitHub недоступен.</string>
     <string name="update_error_rate_limited">Не удалось проверить обновления. Попробуйте позже.</string>
     <string name="update_error_forbidden">Доступ отклонён API GitHub.</string>
+    <string name="update_error_repo_not_found">Репозиторий GitHub недоступен (приватный, переименован или удалён).</string>
     <string name="update_error_no_stable">На GitHub пока нет стабильных (не beta/prerelease) релизов.</string>
     <string name="update_error_server">Ошибка сервера GitHub. Попробуйте позже.</string>
     <string name="update_error_invalid_response">Не удалось разобрать данные релиза с GitHub.</string>
@@ -1038,6 +1039,7 @@
     <string name="settings_include_prerelease_desc">Проверяет pre-release и stable релизы и предлагает новейший</string>
     <string name="update_channel_changed_hint">Канал обновлён — кэш сброшен. Нажмите кнопку ниже для проверки.</string>
     <string name="update_status_no_releases">Релизы пока не опубликованы</string>
+    <string name="update_status_repo_not_found">Репозиторий недоступен</string>
     <string name="update_prerelease_badge">Нестабильная версия (pre-release)</string>
 
     <!-- Внешняя папка данных (SAF) -->

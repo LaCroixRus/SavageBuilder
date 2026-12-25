@@ -11,9 +11,14 @@ import okhttp3.Response
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.ByteArrayOutputStream
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
 
 interface AppUpdateTransport {
@@ -28,12 +33,16 @@ interface AppUpdateTransport {
         etag: String?,
         lastModified: String?
     ): HttpResult
+
+    fun cancelActiveRequest() {}
 }
 
 class OkHttpUpdateTransport(
     private val client: OkHttpClient,
     private val userAgent: String
 ) : AppUpdateTransport {
+
+    private val activeCallRef = AtomicReference<Call?>(null)
 
     override suspend fun getReleaseJson(
         url: String,
@@ -53,22 +62,65 @@ class OkHttpUpdateTransport(
         }
 
         val call = client.newCall(reqBuilder.build())
-        call.execute().use { response ->
-            val headers = mutableMapOf<String, String>()
-            for (name in response.headers.names()) {
-                val value = response.header(name)
-                if (value != null) {
-                    headers[name.lowercase()] = value
+        activeCallRef.getAndSet(call)?.cancel()
+        try {
+            call.execute().use { response ->
+                val headers = mutableMapOf<String, String>()
+                for (name in response.headers.names()) {
+                    val value = response.header(name)
+                    if (value != null) {
+                        headers[name.lowercase(Locale.ROOT)] = value
+                    }
                 }
+                val body = if (response.code == 304) {
+                    ""
+                } else {
+                    readBoundedUtf8(response.body, AppUpdateRepository.MAX_API_RESPONSE_BYTES)
+                }
+                AppUpdateTransport.HttpResult(
+                    code = response.code,
+                    body = body,
+                    headers = headers
+                )
             }
-            val body = if (response.code == 304) "" else response.body?.string().orEmpty()
-            AppUpdateTransport.HttpResult(
-                code = response.code,
-                body = body,
-                headers = headers
-            )
+        } catch (ioe: IOException) {
+            if (call.isCanceled()) {
+                throw CancellationException("Update check cancelled")
+            }
+            throw ioe
+        } finally {
+            activeCallRef.compareAndSet(call, null)
         }
     }
+
+    override fun cancelActiveRequest() {
+        activeCallRef.getAndSet(null)?.cancel()
+    }
+}
+
+class ApiResponseTooLargeException(message: String) : IOException(message)
+
+internal fun readBoundedUtf8(body: okhttp3.ResponseBody?, maxBytes: Long): String {
+    if (body == null) return ""
+    val declared = body.contentLength()
+    if (declared > maxBytes) {
+        throw ApiResponseTooLargeException("API response exceeds $maxBytes bytes ($declared)")
+    }
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    var total = 0L
+    body.byteStream().use { input ->
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                throw ApiResponseTooLargeException("API response exceeds $maxBytes bytes")
+            }
+            out.write(buffer, 0, read)
+        }
+    }
+    return out.toString(Charsets.UTF_8.name())
 }
 
 class AppUpdateRepository(
@@ -108,6 +160,10 @@ class AppUpdateRepository(
                 dismissedVersion = null
             )
         )
+    }
+
+    fun cancelActiveCheck() {
+        transport.cancelActiveRequest()
     }
 
     suspend fun checkForUpdates(
@@ -157,6 +213,11 @@ class AppUpdateRepository(
             )
         } catch (ce: CancellationException) {
             throw ce
+        } catch (tooLarge: ApiResponseTooLargeException) {
+            return UpdateCheckResult.Failure(
+                kind = UpdateErrorKind.INVALID_RESPONSE,
+                detail = tooLarge.message.orEmpty()
+            )
         } catch (_: UnknownHostException) {
             return UpdateCheckResult.Failure(UpdateErrorKind.NO_INTERNET)
         } catch (_: SocketTimeoutException) {
@@ -236,16 +297,25 @@ class AppUpdateRepository(
             }
 
             404 -> {
-                // /releases/latest returns 404 when no non-prerelease, non-draft release exists.
+                // Clear stale cached release metadata so deleted releases never linger.
+                // On /releases?per_page=20, GitHub returns 200 [] when public with no releases,
+                // so 404 indicates a private, renamed, or deleted repository.
                 storage.write(
                     cache.copy(
                         lastCheckEpochMs = now,
-                        cachedReleaseJson = if (cacheChannelMatches) cache.cachedReleaseJson else null,
+                        etag = null,
+                        lastModified = null,
+                        cachedReleaseJson = null,
                         cachedChannel = targetChannel,
                         rateLimitResetEpochMs = 0L
                     )
                 )
-                UpdateCheckResult.Failure(UpdateErrorKind.NO_STABLE_RELEASE)
+                val kind = if (includePrerelease) {
+                    UpdateErrorKind.REPO_NOT_FOUND
+                } else {
+                    UpdateErrorKind.NO_STABLE_RELEASE
+                }
+                UpdateCheckResult.Failure(kind)
             }
 
             403, 429 -> {
@@ -337,7 +407,7 @@ class AppUpdateRepository(
 
                 body.byteStream().use { input ->
                     FileOutputStream(partFile).use { output ->
-                        val buffer = ByteArray(16 * 1024)
+                        val buffer = ByteArray(STREAM_BUFFER_BYTES)
                         while (true) {
                             val jobActive = coroutineContext[kotlinx.coroutines.Job]?.isActive ?: true
                             if (!jobActive || call.isCanceled()) {
@@ -366,8 +436,14 @@ class AppUpdateRepository(
                 }
 
                 if (!partFile.renameTo(targetFile)) {
-                    partFile.copyTo(targetFile, overwrite = true)
-                    partFile.delete()
+                    try {
+                        partFile.copyTo(targetFile, overwrite = true)
+                    } catch (e: Exception) {
+                        targetFile.delete()
+                        throw e
+                    } finally {
+                        partFile.delete()
+                    }
                 }
                 Result.success(targetFile)
             }
@@ -396,6 +472,8 @@ class AppUpdateRepository(
         private const val MIN_RATE_LIMIT_WAIT_MS = 60L * 1000L // 1 minute per GitHub docs
         private const val MAX_RATE_LIMIT_WAIT_MS = 65L * 60L * 1000L // cap at 65 min safety bound
         private const val PROGRESS_THROTTLE_MS = 100L
+        private const val STREAM_BUFFER_BYTES = 64 * 1024
+        internal const val MAX_API_RESPONSE_BYTES = 5L * 1024L * 1024L // 5 MiB safety cap
         internal const val MAX_APK_SIZE_BYTES = 150L * 1024L * 1024L // 150 MiB safety cap
 
         internal fun parseRateLimitResetEpochMs(
@@ -403,11 +481,20 @@ class AppUpdateRepository(
             headers: Map<String, String>,
             nowEpochMs: Long
         ): Long? {
-            val retryAfterSeconds = headers["retry-after"]?.trim()?.toLongOrNull()
+            val retryAfterRaw = headers["retry-after"]?.trim()
+            val retryAfterSeconds = retryAfterRaw?.toLongOrNull()
             if (retryAfterSeconds != null && retryAfterSeconds >= 0L) {
                 val waitMs = (retryAfterSeconds * 1000L)
                     .coerceIn(MIN_RATE_LIMIT_WAIT_MS, MAX_RATE_LIMIT_WAIT_MS)
                 return nowEpochMs + waitMs
+            }
+            if (!retryAfterRaw.isNullOrEmpty()) {
+                val parsedDateMs = parseHttpDateEpochMs(retryAfterRaw)
+                if (parsedDateMs != null) {
+                    val waitMs = (parsedDateMs - nowEpochMs)
+                        .coerceIn(MIN_RATE_LIMIT_WAIT_MS, MAX_RATE_LIMIT_WAIT_MS)
+                    return nowEpochMs + waitMs
+                }
             }
 
             val remaining = headers["x-ratelimit-remaining"]?.trim()?.toIntOrNull()
@@ -426,6 +513,14 @@ class AppUpdateRepository(
                 null
             }
         }
+
+        private fun parseHttpDateEpochMs(raw: String): Long? = runCatching {
+            val fmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("GMT")
+                isLenient = false
+            }
+            fmt.parse(raw)?.time
+        }.getOrNull()
 
         fun create(context: Context, appVersionName: String): AppUpdateRepository {
             val appCtx = context.applicationContext ?: context

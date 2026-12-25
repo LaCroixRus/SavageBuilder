@@ -347,6 +347,152 @@ class AppUpdateLogicTest {
         assertEquals(backoff, cleared.rateLimitResetEpochMs)
     }
 
+    @Test
+    fun repository_distinguishes404ListAsRepoNotFoundAndClearsStaleCache() = runTest {
+        val nowMs = 100_000_000L
+        var nextCode = 404
+        var nextBody = ""
+        val storage = InMemoryUpdateCacheStorage()
+        storage.write(
+            UpdateCacheState(
+                lastCheckEpochMs = nowMs - 1_000L,
+                etag = "\"old-etag\"",
+                lastModified = "Mon, 21 Dec 2026 10:00:00 GMT",
+                cachedReleaseJson = """{ "tag_name": "v1.2.0", "assets": [] }""",
+                cachedChannel = UpdateCacheState.CHANNEL_ALL
+            )
+        )
+        val transport = object : AppUpdateTransport {
+            override suspend fun getReleaseJson(
+                url: String,
+                etag: String?,
+                lastModified: String?
+            ): AppUpdateTransport.HttpResult = AppUpdateTransport.HttpResult(nextCode, nextBody, emptyMap())
+        }
+        val repo = AppUpdateRepository(
+            storage = storage,
+            transport = transport,
+            downloadClient = OkHttpClient(),
+            userAgent = "Test",
+            clockMs = { nowMs }
+        )
+
+        val list404 = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.9", includePrerelease = true)
+        assertEquals(UpdateErrorKind.REPO_NOT_FOUND, (list404 as UpdateCheckResult.Failure).kind)
+        val cleared = storage.read()
+        assertNull(cleared.cachedReleaseJson)
+        assertNull(cleared.etag)
+        assertNull(cleared.lastModified)
+
+        // Empty public releases list (200 []) means no releases yet, NOT repo not found.
+        nextCode = 200
+        nextBody = "[]"
+        val emptyList = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.9", includePrerelease = true)
+        assertEquals(UpdateErrorKind.NO_STABLE_RELEASE, (emptyList as UpdateCheckResult.Failure).kind)
+
+        // 404 on /releases/latest stays NO_STABLE_RELEASE and also clears stale cache.
+        storage.write(
+            storage.read().copy(
+                etag = "\"stable-etag\"",
+                cachedReleaseJson = """{ "tag_name": "v1.1.0", "assets": [] }""",
+                cachedChannel = UpdateCacheState.CHANNEL_STABLE
+            )
+        )
+        nextCode = 404
+        nextBody = ""
+        val latest404 = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.9", includePrerelease = false)
+        assertEquals(UpdateErrorKind.NO_STABLE_RELEASE, (latest404 as UpdateCheckResult.Failure).kind)
+        assertNull(storage.read().cachedReleaseJson)
+        assertNull(storage.read().etag)
+    }
+
+    @Test
+    fun repository_parsesHttpDateRetryAfterAndRejectsOversizedApiResponse() = runTest {
+        val nowMs = 1_798_156_800_000L // 2026-12-25T00:00:00Z
+        val fmt = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("GMT")
+        }
+        val fiveMinutesLater = fmt.format(java.util.Date(nowMs + 5 * 60_000L))
+        val parsed = AppUpdateRepository.parseRateLimitResetEpochMs(
+            statusCode = 429,
+            headers = mapOf("retry-after" to fiveMinutesLater),
+            nowEpochMs = nowMs
+        )
+        assertEquals(nowMs + 5 * 60_000L, parsed)
+
+        // Oversized streaming body must throw ApiResponseTooLargeException and map to INVALID_RESPONSE.
+        val oversized = okhttp3.ResponseBody.create(null, ByteArray(128))
+        var threw = false
+        try {
+            readBoundedUtf8(oversized, maxBytes = 64L)
+        } catch (_: ApiResponseTooLargeException) {
+            threw = true
+        }
+        assertTrue(threw)
+
+        val storage = InMemoryUpdateCacheStorage()
+        val transport = object : AppUpdateTransport {
+            override suspend fun getReleaseJson(
+                url: String,
+                etag: String?,
+                lastModified: String?
+            ): AppUpdateTransport.HttpResult {
+                throw ApiResponseTooLargeException("too large")
+            }
+        }
+        val repo = AppUpdateRepository(
+            storage = storage,
+            transport = transport,
+            downloadClient = OkHttpClient(),
+            userAgent = "Test",
+            clockMs = { nowMs }
+        )
+        val result = repo.checkForUpdates(isManual = true, currentVersionName = "1.0.9")
+        assertEquals(UpdateErrorKind.INVALID_RESPONSE, (result as UpdateCheckResult.Failure).kind)
+    }
+
+    @Test
+    fun updateViewModel_protectsActiveDialogsFromOverwrite() {
+        val release = ReleaseInfo(
+            tagName = "v1.1.0",
+            versionName = "1.1.0",
+            title = "1.1.0",
+            releaseNotes = "",
+            htmlUrl = "",
+            publishedAt = "",
+            isPrerelease = false,
+            apkAsset = null
+        )
+        val dummyFile = java.io.File("/tmp/update.apk")
+        val verification = ApkVerificationResult.VerifiedSizeOnly(100L, 11L, "1.1.0")
+
+        assertTrue(com.savagebuilder.app.viewmodel.AppUpdateViewModel.canShowUpdateAvailableDialog(
+            com.savagebuilder.app.viewmodel.UpdateUiState.Idle
+        ))
+        assertTrue(com.savagebuilder.app.viewmodel.AppUpdateViewModel.canShowUpdateAvailableDialog(
+            com.savagebuilder.app.viewmodel.UpdateUiState.UpdateAvailable(release, "1.0.9")
+        ))
+        assertTrue(com.savagebuilder.app.viewmodel.AppUpdateViewModel.canShowUpdateAvailableDialog(
+            com.savagebuilder.app.viewmodel.UpdateUiState.Error(UpdateErrorKind.NO_INTERNET)
+        ))
+
+        assertFalse(com.savagebuilder.app.viewmodel.AppUpdateViewModel.canShowUpdateAvailableDialog(
+            com.savagebuilder.app.viewmodel.UpdateUiState.Downloading(release, 10L, 100L)
+        ))
+        assertFalse(com.savagebuilder.app.viewmodel.AppUpdateViewModel.canShowUpdateAvailableDialog(
+            com.savagebuilder.app.viewmodel.UpdateUiState.Verifying(release)
+        ))
+        assertFalse(com.savagebuilder.app.viewmodel.AppUpdateViewModel.canShowUpdateAvailableDialog(
+            com.savagebuilder.app.viewmodel.UpdateUiState.PermissionRequired(release, dummyFile, verification)
+        ))
+        assertFalse(com.savagebuilder.app.viewmodel.AppUpdateViewModel.canShowUpdateAvailableDialog(
+            com.savagebuilder.app.viewmodel.UpdateUiState.ReadyToInstall(release, dummyFile, verification)
+        ))
+        assertFalse(com.savagebuilder.app.viewmodel.AppUpdateViewModel.canShowUpdateAvailableDialog(
+            com.savagebuilder.app.viewmodel.UpdateUiState.ManualReinstallRequired(release, dummyFile, "app.apk", false)
+        ))
+    }
+
     private class InMemoryUpdateCacheStorage : AppUpdateCacheStorage {
         private var state = UpdateCacheState()
         override fun read(): UpdateCacheState = state

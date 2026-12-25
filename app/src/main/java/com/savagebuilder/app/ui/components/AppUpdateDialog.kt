@@ -775,6 +775,7 @@ fun updateErrorMessage(kind: UpdateErrorKind): String = when (kind) {
     UpdateErrorKind.NO_INTERNET -> stringResource(R.string.update_error_no_internet)
     UpdateErrorKind.RATE_LIMITED -> stringResource(R.string.update_error_rate_limited)
     UpdateErrorKind.FORBIDDEN -> stringResource(R.string.update_error_forbidden)
+    UpdateErrorKind.REPO_NOT_FOUND -> stringResource(R.string.update_error_repo_not_found)
     UpdateErrorKind.NO_STABLE_RELEASE -> stringResource(R.string.update_error_no_stable)
     UpdateErrorKind.SERVER_ERROR -> stringResource(R.string.update_error_server)
     UpdateErrorKind.INVALID_RESPONSE -> stringResource(R.string.update_error_invalid_response)

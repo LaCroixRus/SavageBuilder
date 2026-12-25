@@ -186,6 +186,8 @@ class MainActivity : ComponentActivity() {
                                         localizedContext.getString(R.string.update_error_rate_limited)
                                     UpdateErrorKind.FORBIDDEN ->
                                         localizedContext.getString(R.string.update_error_forbidden)
+                                    UpdateErrorKind.REPO_NOT_FOUND ->
+                                        localizedContext.getString(R.string.update_error_repo_not_found)
                                     UpdateErrorKind.NO_STABLE_RELEASE ->
                                         if (latestIncludePrerelease) {
                                             localizedContext.getString(R.string.update_status_no_releases)
@@ -208,7 +210,7 @@ class MainActivity : ComponentActivity() {
                         updateSummary = updateSummary,
                         onToggleIncludePrerelease = updateViewModel::onIncludePrereleaseChanged,
                         onCheckForUpdates = {
-                            updateViewModel.checkManually(appSettings.includePrereleaseUpdates)
+                            updateViewModel.checkManually(latestIncludePrerelease)
                         },
                         dataFolderState = dataFolderState,
                         onChooseDataFolder = {

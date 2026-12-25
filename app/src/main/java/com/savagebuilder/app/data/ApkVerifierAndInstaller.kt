@@ -215,7 +215,7 @@ object ApkVerifierAndInstaller {
 
     private fun computeFileSha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(16 * 1024)
+        val buffer = ByteArray(64 * 1024)
         FileInputStream(file).use { input ->
             while (true) {
                 val read = input.read(buffer)

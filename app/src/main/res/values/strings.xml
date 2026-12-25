@@ -967,6 +967,7 @@
     <string name="update_error_no_internet">No internet connection or GitHub is unreachable.</string>
     <string name="update_error_rate_limited">Could not check for updates. Try again later.</string>
     <string name="update_error_forbidden">Access denied by GitHub API.</string>
+    <string name="update_error_repo_not_found">GitHub repository is unavailable (private, renamed, or deleted).</string>
     <string name="update_error_no_stable">No stable (non-prerelease) releases found on GitHub yet.</string>
     <string name="update_error_server">GitHub returned a server error. Try again later.</string>
     <string name="update_error_invalid_response">Could not parse release information from GitHub.</string>
@@ -1096,6 +1097,7 @@
     <string name="settings_include_prerelease_desc">Checks both pre-release and stable builds and offers the newest version</string>
     <string name="update_channel_changed_hint">Update channel changed — cache cleared. Tap below to check now.</string>
     <string name="update_status_no_releases">No releases published yet</string>
+    <string name="update_status_repo_not_found">Repository unavailable</string>
     <string name="update_prerelease_badge">Pre-release (unstable version)</string>
 
     <!-- External Data Folder (SAF) -->

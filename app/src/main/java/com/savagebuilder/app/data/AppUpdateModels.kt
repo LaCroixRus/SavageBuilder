@@ -129,6 +129,7 @@ enum class UpdateErrorKind {
     NO_INTERNET,
     RATE_LIMITED,
     FORBIDDEN,
+    REPO_NOT_FOUND,
     NO_STABLE_RELEASE,
     SERVER_ERROR,
     INVALID_RESPONSE,
