@@ -194,8 +194,7 @@ class CharacterSheetViewModel(
     }
 
     internal suspend fun awaitPendingSavesForTest() {
-        notesSaveJob?.join()
-        rollSaveJob?.join()
+        flushPendingSaves()
         lastPersistJob?.join()
     }
 

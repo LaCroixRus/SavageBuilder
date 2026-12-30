@@ -594,7 +594,7 @@ jobs:
     needs: [ meta ]
     if: needs.meta.outputs.should_run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: write
 
@@ -674,7 +674,7 @@ jobs:
       - name: Stage 2 — Full Test Suite (remaining 80%)
         id: tests_remaining
         if: steps.tests_critical.outcome == 'success'
-        timeout-minutes: 30
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           chmod +x ./gradlew

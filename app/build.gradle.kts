@@ -102,7 +102,7 @@ dependencies {
 
 tasks.withType<Test> {
   failFast = false
-  timeout.set(Duration.ofMinutes(25))
+  timeout.set(Duration.ofMinutes(15))
   testLogging {
     events("passed", "failed", "skipped")
     exceptionFormat = TestExceptionFormat.FULL

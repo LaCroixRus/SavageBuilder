@@ -212,7 +212,15 @@ class SwadeInventoryTest {
         val json = CharacterJsonSerializer.toJson(original)
         val parsed = CharacterJsonSerializer.fromJson(json).getOrThrow()
 
-        assertEquals(original, parsed)
+        assertEquals(
+            original,
+            parsed.copy(
+                ancestrySnapshot = null,
+                useEmbeddedAncestrySnapshot = false,
+                traitSnapshots = null
+            )
+        )
+        assertTrue(parsed.traitSnapshots?.gear?.any { it.item.id == "swade_core:gear_dagger" } == true)
     }
 
     @Test

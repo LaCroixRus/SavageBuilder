@@ -332,7 +332,7 @@ class CharacterSheetSixTabsTest {
     }
 
     @Test
-    fun `allies tab shows coming soon message with no dead buttons`() {
+    fun `allies tab shows empty state with add ally action`() {
         createHeroAndVm(
             SwadeCharacter(
                 id = "",
@@ -346,9 +346,10 @@ class CharacterSheetSixTabsTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithTag("sheet_page_allies").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("allies_coming_soon_card").assertIsDisplayed()
-        assertFalse(
-            composeRule.onNodeWithTag("allies_coming_soon_card")
+        composeRule.onNodeWithTag("allies_empty_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("allies_add_empty_btn").assertExists()
+        assertTrue(
+            composeRule.onNodeWithTag("allies_add_empty_btn")
                 .fetchSemanticsNode().config.contains(SemanticsActions.OnClick)
         )
     }
