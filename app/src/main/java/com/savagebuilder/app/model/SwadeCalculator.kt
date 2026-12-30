@@ -109,7 +109,8 @@ object SwadeCalculator {
         return result
     }
 
-    fun woundPenalty(character: SwadeCharacter): Int {
+    fun woundPenalty(character: SwadeCharacter, isWildCard: Boolean = true): Int {
+        if (!isWildCard) return 0
         val rawWounds = character.wounds.toInt().coerceAtLeast(0)
         if (rawWounds == 0) return 0
         val effectiveEdges = effectiveEdgeIds(character)
@@ -277,7 +278,7 @@ object SwadeCalculator {
         }
         val startingWealth = (baseWealth + wealthFromHindrance) * wealthMultiplier
 
-        val purchasedGear = character.gearIds.mapNotNull { SwadeCatalog.gearById(it) }
+        val purchasedGear = character.gearIds.mapNotNull { SwadeCatalog.resolveGear(character, it) }
         val wealthSpent = purchasedGear.sumOf { it.cost }
         val (totalWeight, loadLimit, isOverloaded) = calculateWeightAndLoad(
             character = character,
@@ -312,9 +313,9 @@ object SwadeCalculator {
         effectiveHindrances: Set<String> = effectiveHindranceIds(character)
     ): Triple<Double, Double, Boolean> {
         val totalWeight = if (character.isFinalized || character.inventoryItems.isNotEmpty()) {
-            character.inventoryItems.sumOf { it.resolvedUnitWeightKg() * it.quantity.coerceAtLeast(0) }
+            character.inventoryItems.sumOf { it.resolvedUnitWeightKg(character) * it.quantity.coerceAtLeast(0) }
         } else {
-            character.gearIds.mapNotNull { SwadeCatalog.gearById(it) }.sumOf { it.weightKg }
+            character.gearIds.mapNotNull { SwadeCatalog.resolveGear(character, it) }.sumOf { it.weightKg }
         }
         val baseStrengthSteps = dieStepIndex(character.strengthDie.toInt())
         val bonusStep = (if ("swade_core:edge_brawny" in effectiveEdges || "swade_core:edge_soldier" in effectiveEdges) 1 else 0) -
@@ -338,9 +339,9 @@ object SwadeCalculator {
         return trademarkWeaponBonus(character)
     }
 
-    fun calculateDerivedStats(character: SwadeCharacter): DerivedStats {
+    fun calculateDerivedStats(character: SwadeCharacter, isWildCard: Boolean = true): DerivedStats {
         val ancestry = SwadeCatalog.resolveAncestry(character)
-        val purchasedGear = character.gearIds.mapNotNull { SwadeCatalog.gearById(it) }
+        val purchasedGear = character.gearIds.mapNotNull { SwadeCatalog.resolveGear(character, it) }
         val effectiveEdges = effectiveEdgeIds(character)
         val effectiveHindrances = effectiveHindranceIds(character)
         val edgeDefs = effectiveEdges.mapNotNull { SwadeCatalog.resolveEdge(character, it) }
@@ -415,17 +416,17 @@ object SwadeCalculator {
             emptyList()
         }
         val shieldParry = if (useStructuredWorn) {
-            wornItems.filter { it.resolvedCategory() == GearCategory.SHIELD && it.isHeldInHand() }
-                .maxOfOrNull { it.resolvedParryBonus() } ?: 0
+            wornItems.filter { it.resolvedCategory(character) == GearCategory.SHIELD && it.isHeldInHand() }
+                .maxOfOrNull { it.resolvedParryBonus(character) } ?: 0
         } else {
             purchasedGear.filter { it.category == GearCategory.SHIELD }
                 .maxOfOrNull { it.parryBonus } ?: 0
         }
         val trademarkBonus = trademarkWeaponBonus(character)
         val weaponParry = if (useStructuredWorn) {
-            wornItems.filter { it.isWeapon() && it.isHeldInHand() }
+            wornItems.filter { it.isWeapon(character) && it.isHeldInHand() }
                 .maxOfOrNull { entry ->
-                    entry.resolvedParryBonus() +
+                    entry.resolvedParryBonus(character) +
                         if (entry.overrides?.isTrademarkWeapon == true) trademarkBonus else 0
                 } ?: 0
         } else {
@@ -433,8 +434,8 @@ object SwadeCalculator {
                 .maxOfOrNull { it.parryBonus } ?: 0
         }
         val armorParry = if (useStructuredWorn) {
-            wornItems.filter { it.resolvedCategory() == GearCategory.ARMOR }
-                .maxOfOrNull { it.resolvedParryBonus() } ?: 0
+            wornItems.filter { it.resolvedCategory(character) == GearCategory.ARMOR }
+                .maxOfOrNull { it.resolvedParryBonus(character) } ?: 0
         } else {
             purchasedGear.filter { it.category == GearCategory.ARMOR }
                 .maxOfOrNull { it.parryBonus } ?: 0
@@ -446,12 +447,12 @@ object SwadeCalculator {
         val bodyArmor = if (useStructuredWorn) {
             wornItems
                 .filter { entry ->
-                    if (entry.resolvedCategory() != GearCategory.ARMOR) return@filter false
-                    val profile = entry.resolvedProfile()
+                    if (entry.resolvedCategory(character) != GearCategory.ARMOR) return@filter false
+                    val profile = entry.resolvedProfile(character = character)
                     val cov = profile.coverageRu ?: profile.coverageEn
                     cov.isNullOrBlank() || ArmorBodyZone.TORSO in SwadeArmorZones.parseCoverageZones(cov)
                 }
-                .maxOfOrNull { it.resolvedArmorBonus() } ?: 0
+                .maxOfOrNull { it.resolvedArmorBonus(character) } ?: 0
         } else {
             purchasedGear
                 .filter { def ->
@@ -461,8 +462,8 @@ object SwadeCalculator {
                 .maxOfOrNull { it.armorBonus } ?: 0
         }
         val shieldArmor = if (useStructuredWorn) {
-            wornItems.filter { it.resolvedCategory() == GearCategory.SHIELD && it.isHeldInHand() }
-                .maxOfOrNull { it.resolvedArmorBonus() } ?: 0
+            wornItems.filter { it.resolvedCategory(character) == GearCategory.SHIELD && it.isHeldInHand() }
+                .maxOfOrNull { it.resolvedArmorBonus(character) } ?: 0
         } else {
             purchasedGear.filter { it.category == GearCategory.SHIELD }
                 .maxOfOrNull { it.armorBonus } ?: 0
@@ -486,18 +487,26 @@ object SwadeCalculator {
             else -> 0
         }
         val badLuckPenalty = if ("swade_core:hindrance_bad_luck_major" in effectiveHindrances) -1 else 0
-        val maxBennies = (
-            3 +
-                (if ("swade_core:edge_luck" in effectiveEdges) 1 else 0) +
-                (if ("swade_core:edge_great_luck" in effectiveEdges) 1 else 0) +
-                youngBennies +
-                badLuckPenalty
-            ).coerceAtLeast(0)
+        val maxBennies = if (!isWildCard) {
+            0
+        } else {
+            (
+                3 +
+                    (if ("swade_core:edge_luck" in effectiveEdges) 1 else 0) +
+                    (if ("swade_core:edge_great_luck" in effectiveEdges) 1 else 0) +
+                    youngBennies +
+                    badLuckPenalty
+                ).coerceAtLeast(0)
+        }
 
-        val maxWounds = when {
-            "swade_core:edge_tougher_than_nails" in effectiveEdges -> 5
-            "swade_core:edge_tough_as_nails" in effectiveEdges -> 4
-            else -> 3
+        val maxWounds = if (!isWildCard) {
+            1
+        } else {
+            when {
+                "swade_core:edge_tougher_than_nails" in effectiveEdges -> 5
+                "swade_core:edge_tough_as_nails" in effectiveEdges -> 4
+                else -> 3
+            }
         }
 
         addSkillMod("swade_core:skill_persuasion", ancestry.persuasionModifier + traitPersuasionBonus)
@@ -639,11 +648,12 @@ object SwadeCalculator {
     fun checkEdgePrerequisites(
         edge: SwadeEdgeDef,
         character: SwadeCharacter,
-        lang: AppLanguage = AppLanguageHolder.current
+        lang: AppLanguage = AppLanguageHolder.current,
+        isWildCard: Boolean = true
     ): Pair<Boolean, String?> =
-        SwadeEdgePrerequisites.checkEdgePrerequisites(edge, character, lang)
+        SwadeEdgePrerequisites.checkEdgePrerequisites(edge, character, lang, isWildCard)
 
-    fun derivedStatsCacheKey(character: SwadeCharacter): Any = DerivedStatsCacheKey(
+    fun derivedStatsCacheKey(character: SwadeCharacter, isWildCard: Boolean = true): Any = DerivedStatsCacheKey(
         ancestryId = character.ancestryId,
         halfElfHeritage = character.halfElfHeritage,
         ancestrySnapshotHash = character.ancestrySnapshot?.contentHash.orEmpty(),
@@ -657,7 +667,8 @@ object SwadeCalculator {
         edgeIds = character.edgeIds,
         gearIds = character.gearIds,
         inventoryItems = character.inventoryItems,
-        isFinalized = character.isFinalized
+        isFinalized = character.isFinalized,
+        isWildCard = isWildCard
     )
 
     fun budgetCacheKey(character: SwadeCharacter): Any = BudgetCacheKey(
@@ -698,7 +709,8 @@ object SwadeCalculator {
         val edgeIds: List<String>,
         val gearIds: List<String>,
         val inventoryItems: List<InventoryEntry>,
-        val isFinalized: Boolean
+        val isFinalized: Boolean,
+        val isWildCard: Boolean = true
     )
 
     private data class BudgetCacheKey(

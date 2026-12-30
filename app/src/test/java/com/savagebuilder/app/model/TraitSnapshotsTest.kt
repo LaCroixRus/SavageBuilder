@@ -531,15 +531,15 @@ class TraitSnapshotsTest {
     }
 
     @Test
-    fun `core ancestry id and non-object ancestrySnapshot are rejected with warnings`() {
+    fun `differing core ancestry snapshot surfaces conflict while non-object ancestrySnapshot is rejected`() {
         val base = JSONObject(CharacterJsonSerializer.toJson(SwadeCharacter(id = "c-core", name = "CoreTest")))
 
         val coreSnap = JSONObject()
             .put("ancestry", JSONObject().put("id", "swade_core:race_human").put("nameEn", "Fake Human"))
         val coreJson = JSONObject(base.toString()).put("ancestrySnapshot", coreSnap)
         val coreRes = CharacterJsonSerializer.fromJsonWithWarnings(coreJson.toString()).getOrThrow()
-        assertNull(coreRes.character.ancestrySnapshot)
-        assertTrue(coreRes.warnings.isNotEmpty())
+        assertNotNull(coreRes.character.ancestrySnapshot)
+        assertTrue(coreRes.importResolution.traitConflicts.any { it.category == TraitSnapshotCategory.ANCESTRY && it.itemId == "swade_core:race_human" })
 
         val badSnapJson = JSONObject(base.toString()).put("ancestrySnapshot", "not-an-object")
         val badRes = CharacterJsonSerializer.fromJsonWithWarnings(badSnapJson.toString()).getOrThrow()

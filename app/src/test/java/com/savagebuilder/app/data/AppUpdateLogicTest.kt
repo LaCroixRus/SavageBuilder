@@ -54,7 +54,8 @@ class AppUpdateLogicTest {
     fun sha256Extractor_matchesCiReleaseBodyContract() {
         val hash = "0123456789abcdef".repeat(4)
         val stableApk = "SavageBuilder.v.1.0.6.apk"
-        val debugApk = "SavageBuilderDebug.v.1.0.6.apk"
+        val signedPreReleaseApk = "SavageBuilder.v.1.1.1.apk"
+        val legacyDebugApk = "SavageBuilderDebug.v.1.0.6.apk"
 
         val stableBody = """
             **Savage Builder — v1.0.6**
@@ -67,13 +68,25 @@ class AppUpdateLogicTest {
         """.trimIndent()
         assertEquals(hash, Sha256Extractor.fromReleaseBody(stableBody, stableApk))
 
-        val debugBody = """
+        val signedPreReleaseBody = """
+            **Savage Builder — v1.1.1**
+
+            > Signed pre-release build (`v1.1.1`, branch `Develop`).
+            > Предварительная подписанная сборка (`v1.1.1`, ветка `Develop`).
+            > Build / Сборка: `12`
+
+            ### Checksum / Контрольная сумма
+            SHA-256 (`$signedPreReleaseApk`): `${hash.uppercase()}`
+        """.trimIndent()
+        assertEquals(hash, Sha256Extractor.fromReleaseBody(signedPreReleaseBody, signedPreReleaseApk))
+
+        val legacyDebugBody = """
             **Savage Builder — v1.0.6**
 
             ### Checksum / Контрольная сумма
-            SHA-256 (`$debugApk`): `${hash.uppercase()}`
+            SHA-256 (`$legacyDebugApk`): `${hash.uppercase()}`
         """.trimIndent()
-        assertEquals(hash, Sha256Extractor.fromReleaseBody(debugBody, debugApk))
+        assertEquals(hash, Sha256Extractor.fromReleaseBody(legacyDebugBody, legacyDebugApk))
     }
 
     @Test

@@ -92,6 +92,7 @@ internal object CharacterJsonSectionCodecs {
                     put("armorBonus", entry.armorBonus)
                     put("isAmmoNormalized", entry.isAmmoNormalized)
                     entry.loadedAmmo?.let { put("loadedAmmo", it.coerceAtLeast(0)) }
+                    entry.loadedAmmoTypeId?.takeIf { it.isNotBlank() }?.let { put("loadedAmmoTypeId", it) }
                     if (entry.handState != EquippedHandState.ON_BELT) {
                         put("handState", entry.handState.id)
                     }
@@ -108,7 +109,8 @@ internal object CharacterJsonSectionCodecs {
 
     fun readInventoryItems(
         array: JSONArray?,
-        preserveUnresolvedCatalogIds: Boolean = false
+        preserveUnresolvedCatalogIds: Boolean = false,
+        snapshotGearIds: Set<String> = emptySet()
     ): List<InventoryEntry> {
         if (array == null) return emptyList()
         return buildList(array.length()) {
@@ -120,7 +122,8 @@ internal object CharacterJsonSectionCodecs {
                         it.isNotBlank() && (
                             preserveUnresolvedCatalogIds ||
                                 SwadeCatalog.gearById(it) != null ||
-                                SwadeCatalog.isKnownDisabledItemId(it)
+                                SwadeCatalog.isKnownDisabledItemId(it) ||
+                                it in snapshotGearIds
                             )
                     }
                 val customName = obj.safeOptString("customName", "").trim().take(80)
@@ -144,6 +147,7 @@ internal object CharacterJsonSectionCodecs {
                         loadedAmmo = if (obj.has("loadedAmmo") && !obj.isNull("loadedAmmo")) {
                             obj.optInt("loadedAmmo", 0).coerceAtLeast(0)
                         } else null,
+                        loadedAmmoTypeId = obj.safeOptString("loadedAmmoTypeId", "").takeIf { it.isNotBlank() },
                         handState = EquippedHandState.fromId(obj.safeOptString("handState", "")),
                         overrides = readItemOverrides(obj.optJSONObject("overrides")),
                         upgrades = readItemUpgrades(obj.optJSONArray("upgrades"))

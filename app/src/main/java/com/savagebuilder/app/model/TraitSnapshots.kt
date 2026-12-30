@@ -10,7 +10,9 @@ enum class TraitSnapshotCategory {
     ANCESTRY,
     SKILL,
     HINDRANCE,
-    EDGE
+    EDGE,
+    POWER,
+    GEAR
 }
 
 data class TraitSnapshotEntry<T>(
@@ -33,6 +35,8 @@ data class TraitSnapshots(
     val skills: List<TraitSnapshotEntry<SwadeSkillDef>> = emptyList(),
     val hindrances: List<TraitSnapshotEntry<SwadeHindranceDef>> = emptyList(),
     val edges: List<TraitSnapshotEntry<SwadeEdgeDef>> = emptyList(),
+    val powers: List<TraitSnapshotEntry<SwadePowerDef>> = emptyList(),
+    val gear: List<TraitSnapshotEntry<SwadeGearDef>> = emptyList(),
     val useEmbeddedIds: Set<String> = emptySet(),
     val contentHash: String = ""
 ) {
@@ -45,9 +49,15 @@ data class TraitSnapshots(
     private val edgesById: Map<String, TraitSnapshotEntry<SwadeEdgeDef>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         edges.associateBy { it.item.id }
     }
+    private val powersById: Map<String, TraitSnapshotEntry<SwadePowerDef>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        powers.associateBy { it.item.id }
+    }
+    private val gearById: Map<String, TraitSnapshotEntry<SwadeGearDef>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        gear.associateBy { it.item.id }
+    }
 
     val isEmpty: Boolean
-        get() = skills.isEmpty() && hindrances.isEmpty() && edges.isEmpty()
+        get() = skills.isEmpty() && hindrances.isEmpty() && edges.isEmpty() && powers.isEmpty() && gear.isEmpty()
 
     fun skillEntry(id: String): TraitSnapshotEntry<SwadeSkillDef>? = skillsById[id]
 
@@ -55,11 +65,17 @@ data class TraitSnapshots(
 
     fun edgeEntry(id: String): TraitSnapshotEntry<SwadeEdgeDef>? = edgesById[id]
 
+    fun powerEntry(id: String): TraitSnapshotEntry<SwadePowerDef>? = powersById[id]
+
+    fun gearEntry(id: String): TraitSnapshotEntry<SwadeGearDef>? = gearById[id]
+
     fun withComputedHash(): TraitSnapshots {
         val sb = StringBuilder()
         skills.sortedBy { it.item.id }.forEach { sb.append("S:").append(it.item.id).append('=').append(it.contentHash).append(';') }
         hindrances.sortedBy { it.item.id }.forEach { sb.append("H:").append(it.item.id).append('=').append(it.contentHash).append(';') }
         edges.sortedBy { it.item.id }.forEach { sb.append("E:").append(it.item.id).append('=').append(it.contentHash).append(';') }
+        powers.sortedBy { it.item.id }.forEach { sb.append("P:").append(it.item.id).append('=').append(it.contentHash).append(';') }
+        gear.sortedBy { it.item.id }.forEach { sb.append("G:").append(it.item.id).append('=').append(it.contentHash).append(';') }
         useEmbeddedIds.sorted().forEach { sb.append("U:").append(it).append(';') }
         return copy(contentHash = SnapshotJsonCodec.sha256Hex(sb.toString()))
     }
@@ -75,7 +91,10 @@ data class TraitConflictItem(
     val ancestryConflict: AncestryImportResolution.Conflict? = null,
     val skillSnapshot: TraitSnapshotEntry<SwadeSkillDef>? = null,
     val hindranceSnapshot: TraitSnapshotEntry<SwadeHindranceDef>? = null,
-    val edgeSnapshot: TraitSnapshotEntry<SwadeEdgeDef>? = null
+    val edgeSnapshot: TraitSnapshotEntry<SwadeEdgeDef>? = null,
+    val powerSnapshot: TraitSnapshotEntry<SwadePowerDef>? = null,
+    val gearSnapshot: TraitSnapshotEntry<SwadeGearDef>? = null,
+    val ownerLabels: List<String> = emptyList()
 ) {
     val key: String get() = "${category.name}:$itemId"
 
@@ -96,20 +115,24 @@ data class MissingEmbeddedBundle(
     val ancestry: AncestrySnapshot? = null,
     val skills: List<TraitSnapshotEntry<SwadeSkillDef>> = emptyList(),
     val hindrances: List<TraitSnapshotEntry<SwadeHindranceDef>> = emptyList(),
-    val edges: List<TraitSnapshotEntry<SwadeEdgeDef>> = emptyList()
+    val edges: List<TraitSnapshotEntry<SwadeEdgeDef>> = emptyList(),
+    val powers: List<TraitSnapshotEntry<SwadePowerDef>> = emptyList(),
+    val gear: List<TraitSnapshotEntry<SwadeGearDef>> = emptyList()
 ) {
     val totalCount: Int
-        get() = (if (ancestry != null) 1 else 0) + skills.size + hindrances.size + edges.size
+        get() = (if (ancestry != null) 1 else 0) + skills.size + hindrances.size + edges.size + powers.size + gear.size
 
     val isEmpty: Boolean get() = totalCount == 0
 }
 
 object TraitSnapshotsHelper {
-    const val MAX_TRAIT_SNAPSHOTS_JSON_CHARS = 200_000
+    const val MAX_TRAIT_SNAPSHOTS_JSON_CHARS = 1_000_000
     const val MAX_JSON_DEPTH = 12
     const val MAX_SKILLS = 64
     const val MAX_HINDRANCES = 32
     const val MAX_EDGES = 140
+    const val MAX_POWERS = TraitSnapshotsExtendedCodec.MAX_POWERS
+    const val MAX_GEAR = TraitSnapshotsExtendedCodec.MAX_GEAR
     const val MAX_STRING_LENGTH = 1_200
     const val MAX_LIST_ENTRIES = 64
 
@@ -117,58 +140,109 @@ object TraitSnapshotsHelper {
 
     fun buildForCharacter(
         character: SwadeCharacter,
+        includeCore: Boolean = false,
         skillLookup: (String) -> SwadeSkillDef? = { SwadeCatalog.skillById(it) },
         hindranceLookup: (String) -> SwadeHindranceDef? = { SwadeCatalog.hindranceById(it) },
         edgeLookup: (String) -> SwadeEdgeDef? = { SwadeCatalog.edgeById(it) },
+        powerLookup: (String) -> SwadePowerDef? = { SwadeCatalog.powerById(it) },
+        gearLookup: (String) -> SwadeGearDef? = { SwadeCatalog.gearById(it) },
         badgeLookup: (String) -> ModuleBadgeInfo? = { SwadeCatalog.badgeForItem(it) }
     ): TraitSnapshots? {
         val existing = character.traitSnapshots
         val activeAncestry = SwadeCatalog.effectiveAncestryOrNull(character)
 
-        val activeSkillIds = buildSet {
-            addAll(character.skills.keys)
-            activeAncestry?.skillStarts?.keys?.let(::addAll)
-        }.filter { it.isNotBlank() && !isCoreId(it) }.sorted()
+        fun keepId(id: String): Boolean = id.isNotBlank() && (includeCore || !isCoreId(id))
 
         val activeHindranceIds = buildSet {
             addAll(character.hindrances)
             activeAncestry?.racialHindranceIds?.let(::addAll)
-        }.filter { it.isNotBlank() && !isCoreId(it) }.sorted()
+        }.filter(::keepId).sorted()
 
         val activeEdgeIds = buildSet {
             addAll(character.edgeIds)
             activeAncestry?.racialEdgeIds?.let(::addAll)
-        }.filter { it.isNotBlank() && !isCoreId(it) }.sorted()
+        }.filter(::keepId).sorted()
 
-        val activeIdSet = HashSet<String>(activeSkillIds.size + activeHindranceIds.size + activeEdgeIds.size).apply {
+        val keptExistingUseEmbedded = existing?.useEmbeddedIds.orEmpty()
+        val resolvedEdgeDefs = activeEdgeIds.mapNotNull { id ->
+            val prev = existing?.edgeEntry(id)?.item
+            if (id in keptExistingUseEmbedded && prev != null) prev else edgeLookup(id) ?: prev
+        }
+        val arcaneSkillIds = resolvedEdgeDefs.mapNotNull { it.arcaneTradition?.skillId?.takeIf(String::isNotBlank) }
+
+        val activeSkillIds = buildSet {
+            addAll(character.skills.keys)
+            activeAncestry?.skillStarts?.keys?.let(::addAll)
+            addAll(arcaneSkillIds)
+        }.filter(::keepId).sorted()
+
+        val activePowerIds = buildSet {
+            addAll(character.powerIds)
+            activeAncestry?.racialPowerIds?.let(::addAll)
+        }.filter(::keepId).sorted()
+
+        val directGearIds = buildSet {
+            addAll(character.gearIds)
+            character.inventoryItems.forEach { entry ->
+                entry.catalogGearId?.takeIf(String::isNotBlank)?.let(::add)
+                entry.loadedAmmoTypeId?.takeIf(String::isNotBlank)?.let(::add)
+            }
+        }
+        val transitiveAmmoIds = buildSet {
+            directGearIds.forEach { gid ->
+                val prev = existing?.gearEntry(gid)?.item
+                val def = if (gid in keptExistingUseEmbedded && prev != null) prev else gearLookup(gid) ?: prev
+                def?.ammoGearIds?.forEach { aid ->
+                    if (aid.isNotBlank()) add(aid)
+                }
+            }
+        }
+        val activeGearIds = (directGearIds + transitiveAmmoIds).filter(::keepId).sorted()
+
+        val activeIdSet = HashSet<String>(
+            activeSkillIds.size + activeHindranceIds.size + activeEdgeIds.size + activePowerIds.size + activeGearIds.size
+        ).apply {
             addAll(activeSkillIds)
             addAll(activeHindranceIds)
             addAll(activeEdgeIds)
+            addAll(activePowerIds)
+            addAll(activeGearIds)
         }
-        val keptUseEmbedded = existing?.useEmbeddedIds.orEmpty()
-            .filterTo(LinkedHashSet()) { it in activeIdSet }
+        val keptUseEmbedded = keptExistingUseEmbedded.filterTo(LinkedHashSet()) { it in activeIdSet }
 
         val skills = activeSkillIds.mapNotNull { id ->
             val prev = existing?.skillEntry(id)
             if (id in keptUseEmbedded && prev != null) prev
-            else buildSkillEntryFromCatalog(id, skillLookup, badgeLookup) ?: prev
+            else buildSkillEntryFromCatalog(id, skillLookup, badgeLookup, includeCore) ?: prev
         }
         val hindrances = activeHindranceIds.mapNotNull { id ->
             val prev = existing?.hindranceEntry(id)
             if (id in keptUseEmbedded && prev != null) prev
-            else buildHindranceEntryFromCatalog(id, hindranceLookup, badgeLookup) ?: prev
+            else buildHindranceEntryFromCatalog(id, hindranceLookup, badgeLookup, includeCore) ?: prev
         }
         val edges = activeEdgeIds.mapNotNull { id ->
             val prev = existing?.edgeEntry(id)
             if (id in keptUseEmbedded && prev != null) prev
-            else buildEdgeEntryFromCatalog(id, edgeLookup, badgeLookup) ?: prev
+            else buildEdgeEntryFromCatalog(id, edgeLookup, badgeLookup, includeCore) ?: prev
+        }
+        val powers = activePowerIds.mapNotNull { id ->
+            val prev = existing?.powerEntry(id)
+            if (id in keptUseEmbedded && prev != null) prev
+            else TraitSnapshotsExtendedCodec.buildPowerEntryFromCatalog(id, includeCore, powerLookup, badgeLookup) ?: prev
+        }
+        val gear = activeGearIds.mapNotNull { id ->
+            val prev = existing?.gearEntry(id)
+            if (id in keptUseEmbedded && prev != null) prev
+            else TraitSnapshotsExtendedCodec.buildGearEntryFromCatalog(id, includeCore, gearLookup, badgeLookup) ?: prev
         }
 
-        if (skills.isEmpty() && hindrances.isEmpty() && edges.isEmpty()) return null
+        if (skills.isEmpty() && hindrances.isEmpty() && edges.isEmpty() && powers.isEmpty() && gear.isEmpty()) return null
         return TraitSnapshots(
             skills = skills,
             hindrances = hindrances,
             edges = edges,
+            powers = powers,
+            gear = gear,
             useEmbeddedIds = keptUseEmbedded
         ).withComputedHash()
     }
@@ -184,61 +258,58 @@ object TraitSnapshotsHelper {
             ancestry = ancestry,
             skills = snaps.skills.filter { SwadeCatalog.isUsingEmbeddedSkill(character, it.item.id) },
             hindrances = snaps.hindrances.filter { SwadeCatalog.isUsingEmbeddedHindrance(character, it.item.id) },
-            edges = snaps.edges.filter { SwadeCatalog.isUsingEmbeddedEdge(character, it.item.id) }
+            edges = snaps.edges.filter { SwadeCatalog.isUsingEmbeddedEdge(character, it.item.id) },
+            powers = snaps.powers.filter { SwadeCatalog.isUsingEmbeddedPower(character, it.item.id) },
+            gear = snaps.gear.filter { SwadeCatalog.isUsingEmbeddedGear(character, it.item.id) }
         )
     }
 
     fun buildSkillEntryFromCatalog(
         id: String,
         lookup: (String) -> SwadeSkillDef? = { SwadeCatalog.skillById(it) },
-        badgeLookup: (String) -> ModuleBadgeInfo? = { SwadeCatalog.badgeForItem(it) }
+        badgeLookup: (String) -> ModuleBadgeInfo? = { SwadeCatalog.badgeForItem(it) },
+        includeCore: Boolean = false
     ): TraitSnapshotEntry<SwadeSkillDef>? {
-        if (id.isBlank() || isCoreId(id)) return null
+        if (id.isBlank() || (!includeCore && isCoreId(id))) return null
         val def = lookup(id) ?: return null
-        val badge = badgeLookup(id)
-        return TraitSnapshotEntry(
-            item = def,
-            sourceModuleId = badge?.moduleId,
-            sourceModuleName = badge?.moduleName,
-            sourceBadgeText = badge?.badgeText,
-            sourceBadgeColorHex = badge?.badgeColorHex,
-            contentHash = computeSkillHash(def)
-        )
+        return buildEntryWithBadge(def, badgeLookup(id), computeSkillHash(def))
     }
 
     fun buildHindranceEntryFromCatalog(
         id: String,
         lookup: (String) -> SwadeHindranceDef? = { SwadeCatalog.hindranceById(it) },
-        badgeLookup: (String) -> ModuleBadgeInfo? = { SwadeCatalog.badgeForItem(it) }
+        badgeLookup: (String) -> ModuleBadgeInfo? = { SwadeCatalog.badgeForItem(it) },
+        includeCore: Boolean = false
     ): TraitSnapshotEntry<SwadeHindranceDef>? {
-        if (id.isBlank() || isCoreId(id)) return null
+        if (id.isBlank() || (!includeCore && isCoreId(id))) return null
         val def = lookup(id) ?: return null
-        val badge = badgeLookup(id)
-        return TraitSnapshotEntry(
-            item = def,
-            sourceModuleId = badge?.moduleId,
-            sourceModuleName = badge?.moduleName,
-            sourceBadgeText = badge?.badgeText,
-            sourceBadgeColorHex = badge?.badgeColorHex,
-            contentHash = computeHindranceHash(def)
-        )
+        return buildEntryWithBadge(def, badgeLookup(id), computeHindranceHash(def))
     }
 
     fun buildEdgeEntryFromCatalog(
         id: String,
         lookup: (String) -> SwadeEdgeDef? = { SwadeCatalog.edgeById(it) },
-        badgeLookup: (String) -> ModuleBadgeInfo? = { SwadeCatalog.badgeForItem(it) }
+        badgeLookup: (String) -> ModuleBadgeInfo? = { SwadeCatalog.badgeForItem(it) },
+        includeCore: Boolean = false
     ): TraitSnapshotEntry<SwadeEdgeDef>? {
-        if (id.isBlank() || isCoreId(id)) return null
+        if (id.isBlank() || (!includeCore && isCoreId(id))) return null
         val def = lookup(id) ?: return null
-        val badge = badgeLookup(id)
+        return buildEntryWithBadge(def, badgeLookup(id), computeEdgeHash(def))
+    }
+
+    private fun <T> buildEntryWithBadge(
+        def: T,
+        badge: ModuleBadgeInfo?,
+        contentHash: String
+    ): TraitSnapshotEntry<T> {
+        val cleanBadge = badge?.badgeText?.takeIf { it.isNotBlank() }?.let { CustomBadgeColors.sanitizeBadgeText(it) }
         return TraitSnapshotEntry(
             item = def,
             sourceModuleId = badge?.moduleId,
             sourceModuleName = badge?.moduleName,
-            sourceBadgeText = badge?.badgeText,
-            sourceBadgeColorHex = badge?.badgeColorHex,
-            contentHash = computeEdgeHash(def)
+            sourceBadgeText = cleanBadge,
+            sourceBadgeColorHex = cleanBadge?.let { CustomBadgeColors.resolveBadgeColorHex(it, badge.badgeColorHex) },
+            contentHash = contentHash
         )
     }
 
@@ -250,6 +321,12 @@ object TraitSnapshotsHelper {
 
     fun computeEdgeHash(e: SwadeEdgeDef): String =
         SnapshotJsonCodec.hashCanonicalMap(CustomModuleParser.edgeToJson(e))
+
+    fun computePowerHash(p: SwadePowerDef): String =
+        TraitSnapshotsExtendedCodec.computePowerHash(p)
+
+    fun computeGearHash(g: SwadeGearDef): String =
+        TraitSnapshotsExtendedCodec.computeGearHash(g)
 
     fun toJsonObject(snapshots: TraitSnapshots): JSONObject {
         val obj = JSONObject()
@@ -274,6 +351,20 @@ object TraitSnapshotsHelper {
             }
             obj.put("edges", arr)
         }
+        if (snapshots.powers.isNotEmpty()) {
+            val arr = JSONArray()
+            snapshots.powers.sortedBy { it.item.id }.forEach { entry ->
+                arr.put(entryToJson(CustomModuleParser.powerToJson(entry.item), entry, entry.contentHash.ifBlank { computePowerHash(entry.item) }))
+            }
+            obj.put("powers", arr)
+        }
+        if (snapshots.gear.isNotEmpty()) {
+            val arr = JSONArray()
+            snapshots.gear.sortedBy { it.item.id }.forEach { entry ->
+                arr.put(entryToJson(CustomModuleParser.gearToJson(entry.item), entry, entry.contentHash.ifBlank { computeGearHash(entry.item) }))
+            }
+            obj.put("gear", arr)
+        }
         if (snapshots.useEmbeddedIds.isNotEmpty()) {
             obj.put("useEmbeddedIds", JSONArray(snapshots.useEmbeddedIds.sorted()))
         }
@@ -288,9 +379,14 @@ object TraitSnapshotsHelper {
         put("def", SnapshotJsonCodec.toJsonValue(defMap))
         entry.sourceModuleId?.takeIf { it.isNotBlank() }?.let { put("sourceModuleId", it.take(64)) }
         entry.sourceModuleName?.takeIf { it.isNotBlank() }?.let { put("sourceModuleName", it.take(80)) }
-        entry.sourceBadgeText?.takeIf { it.isNotBlank() }?.let { put("sourceBadgeText", CustomBadgeColors.sanitizeBadgeText(it)) }
-        entry.sourceBadgeColorHex?.takeIf { it.isNotBlank() }?.let { raw ->
-            CustomBadgeColors.normalizeHexColor(raw)?.let { put("sourceBadgeColorHex", it) }
+        val cleanBadge = entry.sourceBadgeText?.takeIf { it.isNotBlank() }?.let { CustomBadgeColors.sanitizeBadgeText(it) }
+        cleanBadge?.let { put("sourceBadgeText", it) }
+        if (cleanBadge != null) {
+            put("sourceBadgeColorHex", CustomBadgeColors.resolveBadgeColorHex(cleanBadge, entry.sourceBadgeColorHex))
+        } else {
+            entry.sourceBadgeColorHex?.takeIf { it.isNotBlank() }?.let { raw ->
+                CustomBadgeColors.normalizeHexColor(raw)?.let { put("sourceBadgeColorHex", it) }
+            }
         }
         put("contentHash", contentHash)
     }
@@ -324,7 +420,7 @@ object TraitSnapshotsHelper {
 
         val skills = parseEntryList(obj.optJSONArray("skills"), MAX_SKILLS, warnings, lang) { map ->
             val parsed = SwadeCatalogLoader.parseSkillObject(map, allowSingleLangFallback = true)
-            if (parsed.id.isBlank() || isCoreId(parsed.id)) error("Invalid skill id")
+            if (parsed.id.isBlank()) error("Invalid skill id")
             parsed.copy(
                 id = parsed.id.take(120),
                 nameRu = parsed.nameRu.take(120),
@@ -336,7 +432,7 @@ object TraitSnapshotsHelper {
 
         val hindrances = parseEntryList(obj.optJSONArray("hindrances"), MAX_HINDRANCES, warnings, lang) { map ->
             val parsed = SwadeCatalogLoader.parseHindranceObject(map, allowSingleLangFallback = true)
-            if (parsed.id.isBlank() || isCoreId(parsed.id)) error("Invalid hindrance id")
+            if (parsed.id.isBlank()) error("Invalid hindrance id")
             parsed.copy(
                 id = parsed.id.take(120),
                 groupId = parsed.groupId.take(120),
@@ -351,7 +447,7 @@ object TraitSnapshotsHelper {
 
         val edges = parseEntryList(obj.optJSONArray("edges"), MAX_EDGES, warnings, lang) { map ->
             val parsed = SwadeCatalogLoader.parseEdgeObject(map, allowSingleLangFallback = true)
-            if (parsed.id.isBlank() || isCoreId(parsed.id)) error("Invalid edge id")
+            if (parsed.id.isBlank()) error("Invalid edge id")
             parsed.copy(
                 id = parsed.id.take(120),
                 nameRu = parsed.nameRu.take(120),
@@ -366,25 +462,42 @@ object TraitSnapshotsHelper {
             )
         }?.map { it.copy(contentHash = computeEdgeHash(it.item)) }.orEmpty().distinctBy { it.item.id }
 
+        val powers = parseEntryList(obj.optJSONArray("powers"), MAX_POWERS, warnings, lang) { map ->
+            TraitSnapshotsExtendedCodec.sanitizePower(
+                SwadeCatalogLoader.parsePowerObject(map, allowSingleLangFallback = true)
+            )
+        }?.map { it.copy(contentHash = computePowerHash(it.item)) }.orEmpty().distinctBy { it.item.id }
+
+        val gear = parseEntryList(obj.optJSONArray("gear"), MAX_GEAR, warnings, lang) { map ->
+            TraitSnapshotsExtendedCodec.sanitizeGear(
+                SwadeCatalogLoader.parseGearObject(map, allowSingleLangFallback = true)
+            )
+        }?.map { it.copy(contentHash = computeGearHash(it.item)) }.orEmpty().distinctBy { it.item.id }
+
         val validIds = buildSet {
             skills.forEach { add(it.item.id) }
             hindrances.forEach { add(it.item.id) }
             edges.forEach { add(it.item.id) }
+            powers.forEach { add(it.item.id) }
+            gear.forEach { add(it.item.id) }
         }
         val useEmbedded = mutableSetOf<String>()
         val useArr = obj.optJSONArray("useEmbeddedIds")
         if (useArr != null) {
-            for (i in 0 until minOf(useArr.length(), MAX_EDGES + MAX_SKILLS + MAX_HINDRANCES)) {
+            val maxUse = MAX_EDGES + MAX_SKILLS + MAX_HINDRANCES + MAX_POWERS + MAX_GEAR
+            for (i in 0 until minOf(useArr.length(), maxUse)) {
                 val id = SnapshotJsonCodec.safeOptString(useArr, i).trim()
                 if (id in validIds) useEmbedded += id
             }
         }
 
-        if (skills.isEmpty() && hindrances.isEmpty() && edges.isEmpty()) return null
+        if (skills.isEmpty() && hindrances.isEmpty() && edges.isEmpty() && powers.isEmpty() && gear.isEmpty()) return null
         return TraitSnapshots(
             skills = skills,
             hindrances = hindrances,
             edges = edges,
+            powers = powers,
+            gear = gear,
             useEmbeddedIds = useEmbedded
         ).withComputedHash()
     }
@@ -424,14 +537,20 @@ object TraitSnapshotsHelper {
                 skipped++
                 continue
             }
+            val parsedBadgeText = SnapshotJsonCodec.safeOptString(wrapper, "sourceBadgeText").trim()
+                .takeIf { it.isNotBlank() }?.let { CustomBadgeColors.sanitizeBadgeText(it) }
+            val rawBadgeColor = SnapshotJsonCodec.safeOptString(wrapper, "sourceBadgeColorHex").trim()
+            val parsedBadgeColor = if (parsedBadgeText != null) {
+                CustomBadgeColors.resolveBadgeColorHex(parsedBadgeText, rawBadgeColor)
+            } else {
+                rawBadgeColor.takeIf { it.isNotBlank() }?.let { CustomBadgeColors.normalizeHexColor(it) }
+            }
             result += TraitSnapshotEntry(
                 item = parsed,
                 sourceModuleId = SnapshotJsonCodec.safeOptString(wrapper, "sourceModuleId").trim().take(64).ifBlank { null },
                 sourceModuleName = SnapshotJsonCodec.safeOptString(wrapper, "sourceModuleName").trim().take(80).ifBlank { null },
-                sourceBadgeText = SnapshotJsonCodec.safeOptString(wrapper, "sourceBadgeText").trim()
-                    .takeIf { it.isNotBlank() }?.let { CustomBadgeColors.sanitizeBadgeText(it) },
-                sourceBadgeColorHex = SnapshotJsonCodec.safeOptString(wrapper, "sourceBadgeColorHex").trim()
-                    .takeIf { it.isNotBlank() }?.let { CustomBadgeColors.normalizeHexColor(it) }
+                sourceBadgeText = parsedBadgeText,
+                sourceBadgeColorHex = parsedBadgeColor
             )
         }
         if (skipped > 0) {
@@ -451,12 +570,16 @@ object TraitSnapshotsHelper {
         ancestryResolution: AncestryImportResolution,
         traitSnapshots: TraitSnapshots?,
         lang: AppLanguage = AppLanguageHolder.current,
+        ownerLabel: String? = null,
         skillLookup: (String) -> SwadeSkillDef? = { SwadeCatalog.skillById(it) },
         hindranceLookup: (String) -> SwadeHindranceDef? = { SwadeCatalog.hindranceById(it) },
-        edgeLookup: (String) -> SwadeEdgeDef? = { SwadeCatalog.edgeById(it) }
+        edgeLookup: (String) -> SwadeEdgeDef? = { SwadeCatalog.edgeById(it) },
+        powerLookup: (String) -> SwadePowerDef? = { SwadeCatalog.powerById(it) },
+        gearLookup: (String) -> SwadeGearDef? = { SwadeCatalog.gearById(it) }
     ): CharacterImportResolution {
         val conflicts = mutableListOf<TraitConflictItem>()
         var missingCount = 0
+        val owners = listOfNotNull(ownerLabel?.takeIf { it.isNotBlank() })
 
         if (ancestryResolution is AncestryImportResolution.MissingWithSnapshot) {
             missingCount++
@@ -468,7 +591,8 @@ object TraitSnapshotsHelper {
                 displayNameRu = ancestryResolution.snapshot.ancestry.nameRu.ifBlank { ancestryResolution.snapshot.ancestry.nameEn },
                 sourceBadge = ancestryResolution.snapshot.toModuleBadgeInfo(),
                 diff = ancestryResolution.diff,
-                ancestryConflict = ancestryResolution
+                ancestryConflict = ancestryResolution,
+                ownerLabels = owners
             )
         }
 
@@ -487,7 +611,8 @@ object TraitSnapshotsHelper {
                             displayNameRu = entry.item.nameRu.ifBlank { entry.item.nameEn },
                             sourceBadge = entry.toModuleBadgeInfo(),
                             diff = diff,
-                            skillSnapshot = entry
+                            skillSnapshot = entry,
+                            ownerLabels = owners
                         )
                     }
                 }
@@ -507,7 +632,8 @@ object TraitSnapshotsHelper {
                             displayNameRu = entry.item.nameRu.ifBlank { entry.item.nameEn },
                             sourceBadge = entry.toModuleBadgeInfo(),
                             diff = diff,
-                            hindranceSnapshot = entry
+                            hindranceSnapshot = entry,
+                            ownerLabels = owners
                         )
                     }
                 }
@@ -527,17 +653,93 @@ object TraitSnapshotsHelper {
                             displayNameRu = entry.item.nameRu.ifBlank { entry.item.nameEn },
                             sourceBadge = entry.toModuleBadgeInfo(),
                             diff = diff,
-                            edgeSnapshot = entry
+                            edgeSnapshot = entry,
+                            ownerLabels = owners
                         )
                     }
                 }
             }
+
+            val (powerConflicts, missingPowers) = TraitSnapshotsExtendedCodec.analyzePowerConflicts(
+                entries = traitSnapshots.powers,
+                powerLookup = powerLookup,
+                lang = lang,
+                ownerLabel = ownerLabel
+            )
+            conflicts += powerConflicts
+            missingCount += missingPowers
+
+            val (gearConflicts, missingGear) = TraitSnapshotsExtendedCodec.analyzeGearConflicts(
+                entries = traitSnapshots.gear,
+                gearLookup = gearLookup,
+                lang = lang,
+                ownerLabel = ownerLabel
+            )
+            conflicts += gearConflicts
+            missingCount += missingGear
         }
 
         return CharacterImportResolution(
             ancestryResolution = ancestryResolution,
             traitConflicts = conflicts,
             missingEmbeddedCount = missingCount
+        )
+    }
+
+    fun analyzeCharacterWithAlliesImport(
+        heroName: String,
+        ancestryId: String,
+        ancestrySnapshot: AncestrySnapshot?,
+        ancestryResolution: AncestryImportResolution,
+        traitSnapshots: TraitSnapshots?,
+        allies: List<SwadeAlly>,
+        lang: AppLanguage = AppLanguageHolder.current
+    ): CharacterImportResolution {
+        val heroRes = analyzeImport(
+            ancestryId = ancestryId,
+            ancestrySnapshot = ancestrySnapshot,
+            ancestryResolution = ancestryResolution,
+            traitSnapshots = traitSnapshots,
+            lang = lang,
+            ownerLabel = heroName.ifBlank { null }
+        )
+        if (allies.isEmpty()) return heroRes
+
+        val merged = linkedMapOf<String, TraitConflictItem>()
+        heroRes.traitConflicts.forEach { merged[it.key] = it }
+        var missingTotal = heroRes.missingEmbeddedCount
+
+        allies.forEach { ally ->
+            val allyChar = ally.character
+            val allyAncRes = AncestrySnapshotHelper.analyzeImport(
+                ancestryId = allyChar.ancestryId,
+                snapshot = allyChar.ancestrySnapshot
+            )
+            val allyOwner = allyChar.name.trim().ifBlank { null }
+            val allyRes = analyzeImport(
+                ancestryId = allyChar.ancestryId,
+                ancestrySnapshot = allyChar.ancestrySnapshot,
+                ancestryResolution = allyAncRes,
+                traitSnapshots = allyChar.traitSnapshots,
+                lang = lang,
+                ownerLabel = allyOwner
+            )
+            missingTotal += allyRes.missingEmbeddedCount
+            allyRes.traitConflicts.forEach { conflict ->
+                val existing = merged[conflict.key]
+                if (existing == null) {
+                    merged[conflict.key] = conflict
+                } else {
+                    val combinedOwners = (existing.ownerLabels + conflict.ownerLabels).distinct()
+                    merged[conflict.key] = existing.copy(ownerLabels = combinedOwners)
+                }
+            }
+        }
+
+        return CharacterImportResolution(
+            ancestryResolution = ancestryResolution,
+            traitConflicts = merged.values.toList(),
+            missingEmbeddedCount = missingTotal
         )
     }
 

@@ -142,8 +142,8 @@ class DiceAndWeaponVisualsTest {
                                 ambidextrous = false,
                                 onEquipToHand = { _, _ -> },
                                 onStowToBelt = {},
-                                onRollAttack = { _, _ -> },
-                                onRollDamage = { _, _ -> },
+                                onRollAttack = { _, _, _ -> },
+                                onRollDamage = { _, _, _, _ -> },
                                 onReloadWeapon = {},
                                 onModifyWeapon = null
                             )
@@ -167,7 +167,7 @@ class DiceAndWeaponVisualsTest {
         composeRule.onNodeWithTag("weapon_reload_w_empty").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("weapon_mag_w_empty", useUnmergedTree = true)
             .assertIsDisplayed()
-            .assertTextEquals(ruCtx.getString(R.string.combat_weapon_reload_btn_mag, 0, 6))
+            .assertTextEquals(ruCtx.getString(R.string.weapon_reload_empty_btn, 0, 6))
         composeRule.onNodeWithTag("weapon_reload_w_full").performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithTag("weapon_mag_w_full", useUnmergedTree = true)
             .assertIsDisplayed()
@@ -208,8 +208,8 @@ class DiceAndWeaponVisualsTest {
                         ambidextrous = false,
                         onEquipToHand = { _, _ -> },
                         onStowToBelt = {},
-                        onRollAttack = { _, _ -> },
-                        onRollDamage = { _, _ -> },
+                        onRollAttack = { _, _, _ -> },
+                        onRollDamage = { _, _, _, _ -> },
                         onReloadWeapon = {},
                         onModifyWeapon = null
                     )

@@ -44,6 +44,7 @@ data class SwadeCharacter(
     val portraitFullBase64: String? = null,
     val advanceHistory: List<AdvanceRecord> = emptyList(),
     val rollHistory: List<RollHistoryEntry> = emptyList(),
+    val allies: List<SwadeAlly> = emptyList(),
     val createdAt: Long? = null,
     val updatedAt: Long? = null,
     val folderId: String? = null

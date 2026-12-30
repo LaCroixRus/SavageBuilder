@@ -19,18 +19,33 @@ import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeDiceRoller
 import com.savagebuilder.app.model.SwadeHandRules
+import com.savagebuilder.app.model.SwadeShotgunRules
 
 internal class SheetWeaponCombatCoordinator(
     private val host: SheetCoordinatorHost
 ) {
-    private sealed class WeaponAttackOutcome {
+    private val lastAttackRangeByKey = mutableMapOf<String, CombatRangeBand>()
+
+    internal fun recordLastAttackRange(scopeKey: String, entryUid: String, band: CombatRangeBand) {
+        lastAttackRangeByKey["$scopeKey:$entryUid"] = band
+    }
+
+    internal fun lastAttackRange(scopeKey: String, entryUid: String): CombatRangeBand =
+        lastAttackRangeByKey["$scopeKey:$entryUid"] ?: CombatRangeBand.SHORT
+
+    internal fun clearLastAttackRange(scopeKey: String, entryUid: String) {
+        lastAttackRangeByKey.remove("$scopeKey:$entryUid")
+    }
+
+    internal sealed class WeaponAttackOutcome {
         data class Success(val updatedCharacter: SwadeCharacter, val result: DiceRollResult) : WeaponAttackOutcome()
         data class Error(val message: String) : WeaponAttackOutcome()
     }
 
     fun rollWeaponAttack(
         entry: InventoryEntry,
-        rangeBand: CombatRangeBand = CombatRangeBand.SHORT
+        rangeBand: CombatRangeBand = CombatRangeBand.SHORT,
+        doubleBarrel: Boolean = false
     ) {
         val lang = AppLanguageHolder.current
         val char = host.currentCharacter
@@ -47,9 +62,15 @@ internal class SheetWeaponCombatCoordinator(
             )
             return
         }
-        when (val outcome = executeWeaponAttackStep(char, liveEntry, rangeBand, lang)) {
+        when (val outcome = executeWeaponAttackStep(char, liveEntry, rangeBand, lang, doubleBarrel = doubleBarrel)) {
             is WeaponAttackOutcome.Error -> host.emitError(outcome.message)
             is WeaponAttackOutcome.Success -> {
+                val appliedBand = if (SwadeShotgunRules.isShotgun(liveEntry)) {
+                    SwadeShotgunRules.clampRangeBand(liveEntry, rangeBand)
+                } else {
+                    rangeBand
+                }
+                recordLastAttackRange("hero", liveEntry.uid, appliedBand)
                 host.recordRollResult(
                     result = outcome.result,
                     updatedCharacter = outcome.updatedCharacter
@@ -196,19 +217,42 @@ internal class SheetWeaponCombatCoordinator(
         }
     }
 
-    private fun executeWeaponAttackStep(
+    internal fun executeWeaponAttackStep(
         char: SwadeCharacter,
         liveEntry: InventoryEntry,
         rangeBand: CombatRangeBand,
-        lang: AppLanguage
+        lang: AppLanguage,
+        isWildCard: Boolean = true,
+        doubleBarrel: Boolean = false
     ): WeaponAttackOutcome {
         val profile = liveEntry.resolvedProfile(lang)
-        val derived = SwadeCalculator.calculateDerivedStats(char)
+        val derived = SwadeCalculator.calculateDerivedStats(char, isWildCard = isWildCard)
         val isRangedWeapon = profile.category == GearCategory.RANGED
+        val isShotgun = SwadeShotgunRules.isShotgun(liveEntry)
+        if (isShotgun && rangeBand !in SwadeShotgunRules.allowedRangeBands(liveEntry)) {
+            return WeaponAttackOutcome.Error(
+                LocalizationCatalog.tr(
+                    "model_shotgun_err_extreme_buckshot",
+                    "Extreme range is only available with slug ammo",
+                    "Предельная дистанция доступна только для пулевых патронов",
+                    lang
+                )
+            )
+        }
+        if (doubleBarrel && !SwadeShotgunRules.canFireDoubleBarrel(liveEntry)) {
+            return WeaponAttackOutcome.Error(
+                LocalizationCatalog.tr(
+                    "model_shotgun_err_double_need_two",
+                    "Firing both barrels requires at least 2 loaded shells",
+                    "Для выстрела из двух стволов нужно минимум 2 патрона",
+                    lang
+                )
+            )
+        }
         val appliedRange = if (isRangedWeapon) rangeBand else CombatRangeBand.SHORT
         val ammoReq = SwadeAmmoRules.requirementForWeapon(liveEntry.catalogGearId, lang)
         val magazineCap = profile.shots
-        val shotsToConsume = (profile.rof ?: 1).coerceAtLeast(1)
+        val shotsToConsume = if (doubleBarrel) 2 else (profile.rof ?: 1).coerceAtLeast(1)
 
         var workingChar = char
         var ammoNote: String? = null
@@ -295,13 +339,22 @@ internal class SheetWeaponCombatCoordinator(
         val dieToRoll = if (isUntrained) 4 else rawSkillDie
         val untrainedPenalty = if (isUntrained) -2 else 0
         val skillMod = derived.skillModifiers[skillId] ?: 0
-        val weaponAttackMod = profile.attackBonus
+        val shotgunAttackBonus = if (isShotgun) SwadeShotgunRules.attackBonus(liveEntry) else 0
+        val weaponAttackMod = profile.attackBonus + shotgunAttackBonus
         val trademarkAttackBonus = SwadeCalculator.trademarkBonusForEntry(workingChar, liveEntry)
         val offHandPenalty = SwadeHandRules.offHandAttackPenalty(workingChar, liveEntry)
-        val woundPenalty = SwadeCalculator.woundPenalty(workingChar)
+        val woundPenalty = SwadeCalculator.woundPenalty(workingChar, isWildCard = isWildCard)
         val fatiguePenalty = -workingChar.fatigue.toInt().coerceAtMost(2)
         val distractedPenalty = if (workingChar.distracted) -2 else 0
 
+        val shotgunNote = if (isShotgun) {
+            val ammoLabel = SwadeShotgunRules.effectiveAmmoType(liveEntry).shortLabel(lang)
+            val bonusSuffix = if (shotgunAttackBonus > 0) " +$shotgunAttackBonus" else ""
+            val barrelSuffix = if (doubleBarrel) {
+                " • " + LocalizationCatalog.tr("model_shotgun_double_barrel_label", "Both barrels", "Дуплет", lang)
+            } else ""
+            "$ammoLabel$bonusSuffix$barrelSuffix"
+        } else null
         val rangeNote = if (isRangedWeapon && appliedRange != CombatRangeBand.SHORT) {
             LocalizationCatalog.tr(
                 "model_sheet_vm_range_note",
@@ -330,7 +383,7 @@ internal class SheetWeaponCombatCoordinator(
                 )
             }
         } else null
-        val combinedDetail = listOfNotNull(handNote, rangeNote, ammoNote).joinToString(" • ").ifBlank { null }
+        val combinedDetail = listOfNotNull(shotgunNote, handNote, rangeNote, ammoNote).joinToString(" • ").ifBlank { null }
 
         val skillLabel = buildString {
             append(
@@ -365,14 +418,16 @@ internal class SheetWeaponCombatCoordinator(
             rangePenalty = appliedRange.penalty,
             offHandPenalty = offHandPenalty,
             isOffHand = liveEntry.handState == EquippedHandState.OFF_HAND,
-            itemBonus = weaponAttackMod,
+            itemBonus = profile.attackBonus,
+            shotgunBonus = shotgunAttackBonus,
             trademarkBonus = trademarkAttackBonus
         )
         val result = SwadeDiceRoller.rollTrait(
             label = "${profile.displayName} — $attackVerb ($skillLabel)",
             dieSides = dieToRoll,
             modifier = untrainedPenalty + skillMod + weaponAttackMod + trademarkAttackBonus + offHandPenalty +
-                woundPenalty + fatiguePenalty + distractedPenalty + appliedRange.penalty
+                woundPenalty + fatiguePenalty + distractedPenalty + appliedRange.penalty,
+            includeWildDie = isWildCard
         ).copy(
             rollKind = RollKind.ATTACK,
             detailText = combinedDetail,
@@ -386,11 +441,48 @@ internal class SheetWeaponCombatCoordinator(
     fun reloadWeapon(entry: InventoryEntry) {
         val lang = AppLanguageHolder.current
         val char = host.currentCharacter
-        val liveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: return
-        val maxShots = liveEntry.magazineCapacity() ?: return
+        when (val outcome = reloadWeaponOnCharacter(char, entry, lang)) {
+            is ReloadOutcome.NotFound -> return
+            is ReloadOutcome.Info -> host.emitMessage(outcome.message)
+            is ReloadOutcome.Error -> host.emitError(outcome.message)
+            is ReloadOutcome.Success -> host.persistUpdatedCharacter(
+                updated = outcome.updatedCharacter,
+                toastMessage = outcome.message
+            )
+        }
+    }
+
+    internal sealed class ReloadOutcome {
+        data object NotFound : ReloadOutcome()
+        data class Info(val message: String) : ReloadOutcome()
+        data class Error(val message: String) : ReloadOutcome()
+        data class Success(val updatedCharacter: SwadeCharacter, val message: String) : ReloadOutcome()
+    }
+
+    fun switchShotgunAmmo(entry: InventoryEntry) {
+        val lang = AppLanguageHolder.current
+        when (val outcome = SwadeShotgunRules.switchAmmoType(host.currentCharacter, entry.uid, lang)) {
+            is SwadeShotgunRules.SwitchAmmoOutcome.NotShotgun -> return
+            is SwadeShotgunRules.SwitchAmmoOutcome.Success -> {
+                clearLastAttackRange("hero", entry.uid)
+                host.persistUpdatedCharacter(
+                    updated = outcome.updatedCharacter,
+                    toastMessage = outcome.message
+                )
+            }
+        }
+    }
+
+    internal fun reloadWeaponOnCharacter(
+        char: SwadeCharacter,
+        entry: InventoryEntry,
+        lang: AppLanguage
+    ): ReloadOutcome {
+        val liveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: return ReloadOutcome.NotFound
+        val maxShots = liveEntry.magazineCapacity() ?: return ReloadOutcome.NotFound
         val currentLoaded = liveEntry.effectiveLoadedAmmo() ?: 0
         if (currentLoaded >= maxShots) {
-            host.emitMessage(
+            return ReloadOutcome.Info(
                 LocalizationCatalog.tr(
                     "model_sheet_vm_msg_mag_full",
                     "Magazine is already full (%d/%d)",
@@ -400,14 +492,37 @@ internal class SheetWeaponCombatCoordinator(
                     maxShots
                 )
             )
-            return
         }
 
+        val isShotgun = SwadeShotgunRules.isShotgun(liveEntry)
         val ammoReq = SwadeAmmoRules.requirementForWeapon(liveEntry.catalogGearId, lang)
-        val (nextLoaded, itemsAfterDeduct) = if (ammoReq != null) {
+        val (nextLoaded, itemsAfterDeduct) = if (isShotgun) {
+            val activeAmmoGearId = SwadeShotgunRules.effectiveAmmoGearId(liveEntry)
+            val available = SwadeShotgunRules.availableAmmoForActiveType(char.inventoryItems, liveEntry)
+            if (available <= 0) {
+                return ReloadOutcome.Error(
+                    LocalizationCatalog.tr(
+                        "model_sheet_vm_err_no_ammo_reload",
+                        "No ammo to reload (%s)",
+                        "Нет боеприпасов для перезарядки (%s)",
+                        lang,
+                        SwadeAmmoRules.ammoShortLabel(activeAmmoGearId, lang)
+                    )
+                )
+            }
+            val needed = (maxShots - currentLoaded).coerceAtLeast(0)
+            val toLoad = minOf(needed, available)
+            val deducted = deductAmmoRounds(
+                items = char.inventoryItems,
+                allowedAmmoIds = listOf(activeAmmoGearId),
+                amountToDeduct = toLoad,
+                containers = char.inventoryContainers
+            )
+            (currentLoaded + toLoad).coerceAtMost(maxShots) to deducted
+        } else if (ammoReq != null) {
             val available = SwadeAmmoRules.availableCountForWeapon(char.inventoryItems, liveEntry.catalogGearId)
             if (available <= 0) {
-                host.emitError(
+                return ReloadOutcome.Error(
                     LocalizationCatalog.tr(
                         "model_sheet_vm_err_no_ammo_reload",
                         "No ammo to reload (%s)",
@@ -416,7 +531,6 @@ internal class SheetWeaponCombatCoordinator(
                         ammoReq.caliberLabel
                     )
                 )
-                return
             }
             val needed = (maxShots - currentLoaded).coerceAtLeast(0)
             val toLoad = minOf(needed, available)
@@ -438,18 +552,16 @@ internal class SheetWeaponCombatCoordinator(
             inventoryItems = updatedItems,
             gearIds = InventoryContainers.syncGearIdsFromInventory(updatedItems)
         )
-        host.persistUpdatedCharacter(
-            updated = updated,
-            toastMessage = LocalizationCatalog.tr(
-                "model_sheet_vm_msg_reloaded",
-                "Reloaded: %s (%d/%d)",
-                "Перезаряжено: %s (%d/%d)",
-                lang,
-                liveEntry.displayName(lang),
-                nextLoaded,
-                maxShots
-            )
+        val msg = LocalizationCatalog.tr(
+            "model_sheet_vm_msg_reloaded",
+            "Reloaded: %s (%d/%d)",
+            "Перезаряжено: %s (%d/%d)",
+            lang,
+            liveEntry.displayName(lang),
+            nextLoaded,
+            maxShots
         )
+        return ReloadOutcome.Success(updated, msg)
     }
 
     private fun deductAmmoRounds(

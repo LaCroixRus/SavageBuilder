@@ -53,6 +53,7 @@ jobs:
       contents: read
     outputs:
       should_run: ${{ steps.gate.outputs.should_run }}
+      test_only: ${{ steps.meta.outputs.test_only || steps.gate.outputs.test_only }}
       version_name: ${{ steps.meta.outputs.version_name }}
       base_version: ${{ steps.meta.outputs.base_version }}
       effective_version: ${{ steps.meta.outputs.effective_version }}
@@ -75,7 +76,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Gate CI on explicit -stable or -develop tag
+      - name: Gate CI release markers (-develop, -stable, -production)
         id: gate
         timeout-minutes: 2
         env:
@@ -106,53 +107,76 @@ jobs:
           input_force_build = as_bool(os.environ.get("INPUT_FORCE_BUILD", "false"))
           commit_msg = os.environ.get("COMMIT_MSG", "")
 
+          version_re = re.compile(
+              r'(?<![A-Za-z0-9._-])(?:v)?(\d+\.\d+\.\d+)(?!\.?\d)',
+              re.IGNORECASE,
+          )
           develop_marker_re = re.compile(r'(?<![A-Za-z])-develop(?![A-Za-z])', re.IGNORECASE)
           stable_marker_re = re.compile(r'(?<![A-Za-z])-stable(?![A-Za-z])', re.IGNORECASE)
+          production_marker_re = re.compile(r'(?<![A-Za-z])-production(?![A-Za-z])', re.IGNORECASE)
 
           has_develop = develop_marker_re.search(commit_msg) is not None
           has_stable = stable_marker_re.search(commit_msg) is not None
+          has_production = production_marker_re.search(commit_msg) is not None
+          has_any_stable = has_stable or has_production
+          has_explicit_version = version_re.search(commit_msg) is not None
 
           manual_override = (
               event_name == "workflow_dispatch"
               and (input_channel in ("stable", "unstable") or input_force_build)
           )
 
-          should_run = has_develop or has_stable or manual_override
+          # Commits without any channel marker and without an explicit X.Y.Z version run tests only
+          # (no APK build and no release publishing).
+          should_run = True
+          needs_release_meta = has_develop or has_any_stable or has_explicit_version or manual_override
+          test_only = not needs_release_meta
 
-          if has_develop and has_stable and not manual_override and event_name != "pull_request":
+          if has_develop and has_any_stable and not manual_override:
               print(
-                  "::error::Conflicting channel markers: both '-develop' and '-stable' were detected. "
-                  "Use only one marker per commit."
+                  "::error::Conflicting channel markers: '-develop' cannot be combined with "
+                  "'-stable' or '-production'. Use only one marker per commit."
               )
               sys.exit(1)
 
           github_output = os.environ.get("GITHUB_OUTPUT")
           if github_output:
               with open(github_output, "a", encoding="utf-8") as out:
-                  out.write(f"should_run={'true' if should_run else 'false'}\n")
+                  out.write("should_run=true\n")
+                  out.write(f"needs_release_meta={'true' if needs_release_meta else 'false'}\n")
+                  out.write(f"test_only={'true' if test_only else 'false'}\n")
                   out.write(f"has_develop={'true' if has_develop else 'false'}\n")
-                  out.write(f"has_stable={'true' if has_stable else 'false'}\n")
+                  out.write(f"has_stable={'true' if has_any_stable else 'false'}\n")
+                  out.write(f"has_production={'true' if has_production else 'false'}\n")
+                  out.write(f"has_explicit_version={'true' if has_explicit_version else 'false'}\n")
 
-          if not should_run:
-              msg = "Skipped: commit message has neither '-stable' nor '-develop' (tests, APK build, and release are skipped)."
+          if test_only:
+              msg = (
+                  "Test-only run: commit message has no channel marker ('-develop', '-stable', "
+                  "'-production') and no X.Y.Z version. Running 2-stage tests; APK build and release skipped."
+              )
               print(f"::notice::{msg}")
               github_summary = os.environ.get("GITHUB_STEP_SUMMARY")
               if github_summary:
                   with open(github_summary, "a", encoding="utf-8") as s:
-                      s.write(f"### CI Skipped\n\n> {msg}\n\n")
+                      s.write(f"### Test-Only CI Run\n\n> {msg}\n\n")
           else:
               reasons = []
               if has_stable:
                   reasons.append("-stable")
+              if has_production:
+                  reasons.append("-production")
               if has_develop:
                   reasons.append("-develop")
+              if has_explicit_version:
+                  reasons.append("explicit X.Y.Z version")
               if manual_override:
                   reasons.append(f"workflow_dispatch override (channel={input_channel}, force_build={input_force_build})")
-              print(f"Gate passed: {', '.join(reasons)}")
+              print(f"Release metadata check enabled: {', '.join(reasons)}")
           PYEOF
 
       - name: Set up JDK 21
-        if: steps.gate.outputs.should_run == 'true'
+        if: steps.gate.outputs.needs_release_meta == 'true'
         timeout-minutes: 5
         uses: actions/setup-java@v5
         with:
@@ -160,13 +184,13 @@ jobs:
           java-version: '21'
 
       - name: Setup Gradle cache
-        if: steps.gate.outputs.should_run == 'true'
+        if: steps.gate.outputs.needs_release_meta == 'true'
         timeout-minutes: 5
         uses: gradle/actions/setup-gradle@v6
 
       - name: Read version metadata from Gradle
         id: gradle_meta
-        if: steps.gate.outputs.should_run == 'true'
+        if: steps.gate.outputs.needs_release_meta == 'true'
         timeout-minutes: 5
         run: |
           set -euo pipefail
@@ -182,7 +206,7 @@ jobs:
 
       - name: Analyze version, channel, tags, and release flags
         id: meta
-        if: steps.gate.outputs.should_run == 'true'
+        if: steps.gate.outputs.needs_release_meta == 'true'
         timeout-minutes: 5
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -265,9 +289,9 @@ jobs:
 
           # Decoupled regexes:
           # - version_re matches any standalone X.Y.Z (optional leading 'v') while rejecting 4-part numbers like 1.0.6.4
-          # - develop_marker_re matches '-develop' anywhere, bounded by non-letters (handles '1.0.6.-develop', '1.0.6. -develop', etc.)
-          # - stable_marker_re matches ONLY '-stable', bounded by non-letters (handles '1.1.0-stable', '1.1.0 -stable')
-          #   while rejecting bare 'stable', 'unstable', 'un-stable', 'non-stable', and 'pre-stable'
+          # - develop_marker_re matches '-develop' anywhere, bounded by non-letters (handles '1.1.1.-develop', '1.1.1 -develop', etc.)
+          # - stable_marker_re matches '-stable', bounded by non-letters (handles '1.2.0-stable', '1.2.0 -stable')
+          # - production_marker_re matches '-production', bounded by non-letters (handles '1.2.0-production', '1.2.0 -production')
           version_re = re.compile(
               r'(?<![A-Za-z0-9._-])(?:v)?(\d+\.\d+\.\d+)(?!\.?\d)',
               re.IGNORECASE,
@@ -278,6 +302,10 @@ jobs:
           )
           stable_marker_re = re.compile(
               r'(?<![A-Za-z])-stable(?![A-Za-z])',
+              re.IGNORECASE,
+          )
+          production_marker_re = re.compile(
+              r'(?<![A-Za-z])-production(?![A-Za-z])',
               re.IGNORECASE,
           )
 
@@ -292,8 +320,14 @@ jobs:
                   sys.exit(1)
 
           commit_has_develop = develop_marker_re.search(commit_msg) is not None
-          commit_has_stable = stable_marker_re.search(commit_msg) is not None
+          commit_has_stable_flag = stable_marker_re.search(commit_msg) is not None
+          commit_has_production_flag = production_marker_re.search(commit_msg) is not None
+          commit_has_stable = commit_has_stable_flag or commit_has_production_flag
           marker_unstable = commit_has_develop or version_has_develop
+          has_channel_marker = marker_unstable or commit_has_stable
+
+          base_parts = base_version.split(".")
+          patch_z = int(base_parts[2])
 
           event_name = os.environ.get("EVENT_NAME", "")
           ref_name = os.environ.get("REF_NAME", "")
@@ -303,40 +337,78 @@ jobs:
           force_build = (event_name == "workflow_dispatch") and as_bool(os.environ.get("INPUT_FORCE_BUILD", "false"))
           skip_publish = (event_name == "workflow_dispatch") and as_bool(os.environ.get("INPUT_SKIP_PUBLISH", "false"))
           input_channel = os.environ.get("INPUT_CHANNEL", "auto").strip().lower() if event_name == "workflow_dispatch" else "auto"
+          manual_override = (event_name == "workflow_dispatch") and (input_channel in ("stable", "unstable") or force_build)
 
           branch_channel_note = ""
+          test_only = False
+
           if input_channel in ("stable", "unstable"):
               channel = input_channel
               channel_reason = f"workflow_dispatch override ({input_channel})"
               target_branch = "Production" if channel == "stable" else "Develop"
+              if channel == "stable" and patch_z != 0:
+                  print(
+                      f"::warning::workflow_dispatch override 'stable' used with Z={patch_z} "
+                      f"(version '{base_version}'). Convention reserves Z==0 for Production."
+                  )
+              elif channel == "unstable" and patch_z == 0:
+                  print(
+                      f"::warning::workflow_dispatch override 'unstable' used with Z=0 "
+                      f"(version '{base_version}'). Convention reserves Z!=0 for Develop."
+                  )
+          elif not has_channel_marker and not manual_override:
+              # Version number matched Gradle, but no channel marker was supplied -> run tests only.
+              test_only = True
+              channel = "unstable" if patch_z != 0 else "stable"
+              target_branch = "Develop" if channel == "unstable" else "Production"
+              channel_reason = f"no channel marker (version '{base_version}' only -> test-only)"
+              branch_channel_note = (
+                  f"Commit mentions version '{base_version}' without '-develop', '-stable', or '-production'. "
+                  "Running tests only; APK build and release publishing are skipped."
+              )
+              print(f"::warning::{branch_channel_note}")
           else:
               if marker_unstable and commit_has_stable:
-                  msg = (
-                      "Conflicting channel markers: both '-develop' and '-stable' were detected. "
-                      "Use only one channel marker per release commit."
+                  print(
+                      "::error::Conflicting channel markers: '-develop' cannot be combined with "
+                      "'-stable' or '-production'. Use only one channel marker per release commit."
                   )
-                  if event_name == "pull_request":
-                      print(f"::warning::{msg} Treating PR as unstable.")
-                      branch_channel_note = msg
-                      commit_has_stable = False
-                  else:
-                      print(f"::error::{msg}")
-                      sys.exit(1)
+                  sys.exit(1)
+
+              # Strict dual validation against patch digit Z in X.Y.Z:
+              #   Z == 0  <=>  -stable / -production (Production)
+              #   Z != 0  <=>  -develop (Develop)
+              if marker_unstable and patch_z == 0:
+                  print(
+                      f"::error::Version/marker mismatch: '-develop' requires patch digit Z != 0 in X.Y.Z, "
+                      f"but version is '{base_version}' (Z=0 is reserved for stable Production releases "
+                      "with '-stable' or '-production')."
+                  )
+                  sys.exit(1)
+              if commit_has_stable and patch_z != 0:
+                  stable_label = "-production" if commit_has_production_flag and not commit_has_stable_flag else "-stable"
+                  print(
+                      f"::error::Version/marker mismatch: '{stable_label}' requires patch digit Z == 0 in X.Y.Z, "
+                      f"but version is '{base_version}' (Z={patch_z} is reserved for unstable Develop builds "
+                      "with '-develop')."
+                  )
+                  sys.exit(1)
 
               if effective_branch == "Develop":
                   if commit_has_stable and not marker_unstable:
                       channel = "stable"
-                      channel_reason = "-stable marker on branch Develop (sync to Production + signed release)"
+                      stable_label = "-production" if commit_has_production_flag and not commit_has_stable_flag else "-stable"
+                      channel_reason = f"{stable_label} marker on branch Develop (auto-sync to Production + signed release)"
                       target_branch = "Production"
                   else:
                       channel = "unstable"
-                      channel_reason = "branch Develop + -develop marker (pre-release)"
+                      channel_reason = "branch Develop + -develop marker (Z!=0, signed pre-release)"
                       target_branch = "Develop"
               elif effective_branch == "Production":
                   if marker_unstable:
                       msg = (
                           "Branch/channel mismatch: '-develop' marker detected on branch 'Production'. "
-                          "Production only accepts stable releases (never unstable builds or Production -> Develop sync)."
+                          "Production only accepts stable releases ('-stable' or '-production' with Z==0)."
                       )
                       if event_name == "pull_request":
                           print(f"::warning::{msg} Remove '-develop' before merging into Production.")
@@ -349,14 +421,16 @@ jobs:
                           sys.exit(1)
                   else:
                       channel = "stable"
-                      channel_reason = "branch Production + -stable marker (stable release)"
+                      stable_label = "-production" if commit_has_production_flag and not commit_has_stable_flag else "-stable"
+                      channel_reason = f"branch Production + {stable_label} marker (Z==0, signed stable release)"
                       target_branch = "Production"
               else:
                   channel = "unstable" if marker_unstable else "stable"
                   if marker_unstable:
-                      channel_reason = "-develop marker"
+                      channel_reason = "-develop marker (Z!=0)"
                   elif commit_has_stable:
-                      channel_reason = "-stable marker"
+                      stable_label = "-production" if commit_has_production_flag and not commit_has_stable_flag else "-stable"
+                      channel_reason = f"{stable_label} marker (Z==0)"
                   else:
                       channel_reason = f"default for branch '{effective_branch}'"
                   target_branch = "Develop" if channel == "unstable" else "Production"
@@ -376,7 +450,7 @@ jobs:
 
           repository = os.environ.get("REPOSITORY", "")
           token = os.environ.get("GITHUB_TOKEN", "")
-          if tag_exists and repository and token:
+          if not test_only and tag_exists and repository and token:
               req = urllib.request.Request(
                   f"https://api.github.com/repos/{repository}/releases/tags/{tag_name}",
                   headers={
@@ -395,7 +469,7 @@ jobs:
               except Exception as exc:
                   print(f"::warning::Could not inspect existing release '{tag_name}': {exc}")
 
-          if event_name != "pull_request" and tag_exists and channel == "stable" and existing_is_prerelease is True and not skip_publish:
+          if not test_only and event_name != "pull_request" and tag_exists and channel == "stable" and existing_is_prerelease is True and not skip_publish:
               print(
                   f"::error::Tag '{tag_name}' already exists as a pre-release. "
                   f"Delete the pre-release tag '{tag_name}' on GitHub or bump versionName in app/build.gradle.kts "
@@ -403,7 +477,7 @@ jobs:
               )
               sys.exit(1)
 
-          if tag_exists and event_name != "pull_request":
+          if not test_only and tag_exists and event_name != "pull_request":
               state_label = "pre-release" if existing_is_prerelease else "release"
               print(
                   f"::notice::Tag '{tag_name}' already exists ({state_label}); "
@@ -417,7 +491,7 @@ jobs:
               capture_output=True,
               text=True,
           )
-          if tags_proc.returncode == 0:
+          if not test_only and tags_proc.returncode == 0:
               prev_candidates = []
               for t in tags_proc.stdout.splitlines():
                   t = t.strip()
@@ -446,20 +520,18 @@ jobs:
                               )
                               print(f"::warning::{monotonic_warning}")
 
-          should_publish = (event_name != "pull_request") and (not tag_exists) and (not skip_publish)
-          # Non-release changes (e.g. existing stable tag without force_build) run tests only
-          should_build = (event_name != "pull_request") and (should_publish or force_build or (channel == "unstable"))
+          should_publish = (not test_only) and (event_name != "pull_request") and (not tag_exists) and (not skip_publish)
+          # Non-release changes (e.g. test-only commits or existing stable tag without force_build) run tests only
+          should_build = (not test_only) and (event_name != "pull_request") and (should_publish or force_build or (channel == "unstable"))
           # Unstable builds must NEVER sync Production -> Develop
           should_sync = should_publish and (channel == "stable") and (ref_name != target_branch)
 
-          if channel == "stable" and should_publish:
-              build_variant = "release"
-              apk_name = f"SavageBuilder.v.{base_version}.apk"
-          else:
-              build_variant = "debug"
-              apk_name = f"SavageBuilderDebug.v.{base_version}.apk"
+          # Unified signed release APK for both Develop and Production (no debug-APK builds)
+          build_variant = "release"
+          apk_name = f"SavageBuilder.v.{base_version}.apk"
 
           outputs = {
+              "test_only": "true" if test_only else "false",
               "version_name": version_name,
               "base_version": base_version,
               "effective_version": effective_version,
@@ -484,13 +556,13 @@ jobs:
 
           summary_lines = [
               "### Build Metadata",
-              f"- **Version:** `{effective_version}` (Gradle `versionName`: `{version_name}`, `versionCode`: `{version_code}`)",
+              f"- **Version:** `{effective_version}` (Gradle `versionName`: `{version_name}`, `Z={patch_z}`, `versionCode`: `{version_code}`)",
               f"- **Tag:** `{tag_name}` (exists on origin: `{outputs['tag_exists']}`)",
               f"- **Channel:** `{channel}` (`prerelease`: `{is_prerelease}` — {channel_reason})",
               f"- **Effective / Source branch:** `{effective_branch}` / `{ref_name}`",
               f"- **Target branch (source only, no APKs):** `{target_branch}`",
-              f"- **APK asset / variant:** `{apk_name}` (`{build_variant}`)",
-              f"- **Flags:** `should_build={outputs['should_build']}`, `should_publish={outputs['should_publish']}`, `should_sync={outputs['should_sync']}`",
+              f"- **APK asset / variant:** `{apk_name}` (`{build_variant}`, unified signed build)",
+              f"- **Flags:** `test_only={outputs['test_only']}`, `should_build={outputs['should_build']}`, `should_publish={outputs['should_publish']}`, `should_sync={outputs['should_sync']}`",
               f"- **Manual inputs:** `force_build={force_build}`, `skip_publish={skip_publish}`",
               "",
           ]
@@ -511,8 +583,8 @@ jobs:
                   s.write("\n".join(summary_lines))
 
           print(
-              f"Detected {tag_name} (code {version_code}): channel={channel}, "
-              f"variant={build_variant}, build={outputs['should_build']}, "
+              f"Detected {tag_name} (code {version_code}, Z={patch_z}): test_only={outputs['test_only']}, "
+              f"channel={channel}, variant={build_variant}, build={outputs['should_build']}, "
               f"publish={outputs['should_publish']}, sync={outputs['should_sync']}"
           )
           PYEOF
@@ -558,20 +630,131 @@ jobs:
             fi
           fi
 
-      - name: Run unit and Robolectric tests
-        id: tests
+      - name: Stage 1 — Critical 20% Smoke Tests (8 suites, fail-fast)
+        id: tests_critical
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          STAGE1_CLASSES=(
+            "com.savagebuilder.app.model.SwadeCalculatorTest"
+            "com.savagebuilder.app.data.LocalCharacterRepositoryTest"
+            "com.savagebuilder.app.data.SchemaVersionTest"
+            "com.savagebuilder.app.model.FullCharacterSnapshotTest"
+            "com.savagebuilder.app.model.TraitSnapshotsTest"
+            "com.savagebuilder.app.data.AppUpdateLogicTest"
+            "com.savagebuilder.app.model.SwadeCatalogIntegrityTest"
+            "com.savagebuilder.app.model.SwadeCatalogRecoveryTest"
+          )
+
+          TEST_ARGS=()
+          for cls in "${STAGE1_CLASSES[@]}"; do
+            TEST_ARGS+=(--tests "$cls")
+          done
+
+          STAGE1_XML="${RUNNER_TEMP}/test-results-stage1"
+          STAGE1_HTML="${RUNNER_TEMP}/test-reports-stage1"
+          rm -rf "$STAGE1_XML" "$STAGE1_HTML"
+          mkdir -p "$STAGE1_XML" "$STAGE1_HTML"
+
+          set +e
+          ./gradlew :app:testDebugUnitTest "${TEST_ARGS[@]}" --stacktrace --continue 2>&1 | tee "${RUNNER_TEMP}/gradle-test.log"
+          STATUS=${PIPESTATUS[0]}
+          set -e
+
+          if [ -d app/build/test-results/testDebugUnitTest ]; then
+            cp -a app/build/test-results/testDebugUnitTest/. "$STAGE1_XML/"
+          fi
+          if [ -d app/build/reports/tests/testDebugUnitTest ]; then
+            cp -a app/build/reports/tests/testDebugUnitTest/. "$STAGE1_HTML/"
+          fi
+
+          exit "$STATUS"
+
+      - name: Stage 2 — Full Test Suite (remaining 80%)
+        id: tests_remaining
+        if: steps.tests_critical.outcome == 'success'
         timeout-minutes: 20
         run: |
-          set -o pipefail
+          set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest --stacktrace --continue 2>&1 | tee "${RUNNER_TEMP}/gradle-test.log"
 
-      - name: Publish detailed test summary & cap Gradle log
+          REMAINING_LIST="${RUNNER_TEMP}/stage2-classes.txt"
+          python3 - << 'PYEOF' > "$REMAINING_LIST"
+          import os
+          import re
+
+          CRITICAL = {
+              "com.savagebuilder.app.model.SwadeCalculatorTest",
+              "com.savagebuilder.app.data.LocalCharacterRepositoryTest",
+              "com.savagebuilder.app.data.SchemaVersionTest",
+              "com.savagebuilder.app.model.FullCharacterSnapshotTest",
+              "com.savagebuilder.app.model.TraitSnapshotsTest",
+              "com.savagebuilder.app.data.AppUpdateLogicTest",
+              "com.savagebuilder.app.model.SwadeCatalogIntegrityTest",
+              "com.savagebuilder.app.model.SwadeCatalogRecoveryTest",
+          }
+
+          test_root = "app/src/test/java"
+          classes = []
+          for dirpath, _, filenames in os.walk(test_root):
+              for fn in sorted(filenames):
+                  if not fn.endswith("Test.kt"):
+                      continue
+                  full_path = os.path.join(dirpath, fn)
+                  rel = os.path.relpath(full_path, test_root)
+                  fqn = rel[:-3].replace(os.sep, ".")
+                  if fqn not in CRITICAL:
+                      classes.append(fqn)
+
+          classes.sort()
+          for fqn in classes:
+              print(fqn)
+          PYEOF
+
+          TEST_ARGS=()
+          while IFS= read -r cls; do
+            [ -n "$cls" ] && TEST_ARGS+=(--tests "$cls")
+          done < "$REMAINING_LIST"
+
+          echo "Stage 2 executing ${#TEST_ARGS[@]} flag entries ($(wc -l < "$REMAINING_LIST") test suites)..."
+
+          STAGE2_XML="${RUNNER_TEMP}/test-results-stage2"
+          STAGE2_HTML="${RUNNER_TEMP}/test-reports-stage2"
+          rm -rf "$STAGE2_XML" "$STAGE2_HTML"
+          mkdir -p "$STAGE2_XML" "$STAGE2_HTML"
+
+          if [ ${#TEST_ARGS[@]} -eq 0 ]; then
+            echo "No remaining test classes outside Stage 1."
+            exit 0
+          fi
+
+          {
+            echo ""
+            echo "================ STAGE 2: REMAINING 80% SUITE ================"
+          } >> "${RUNNER_TEMP}/gradle-test.log"
+
+          set +e
+          ./gradlew :app:testDebugUnitTest "${TEST_ARGS[@]}" --stacktrace --continue 2>&1 | tee -a "${RUNNER_TEMP}/gradle-test.log"
+          STATUS=${PIPESTATUS[0]}
+          set -e
+
+          if [ -d app/build/test-results/testDebugUnitTest ]; then
+            cp -a app/build/test-results/testDebugUnitTest/. "$STAGE2_XML/"
+          fi
+          if [ -d app/build/reports/tests/testDebugUnitTest ]; then
+            cp -a app/build/reports/tests/testDebugUnitTest/. "$STAGE2_HTML/"
+          fi
+
+          exit "$STATUS"
+
+      - name: Publish detailed 2-stage test summary & cap Gradle log
         id: test_summary
         if: always()
         timeout-minutes: 5
         env:
-          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+          STAGE1_OUTCOME: ${{ steps.tests_critical.outcome }}
+          STAGE2_OUTCOME: ${{ steps.tests_remaining.outcome }}
           TAG_NAME: ${{ needs.meta.outputs.tag_name }}
           REF_NAME: ${{ github.ref_name }}
           COMMIT_SHA: ${{ github.sha }}
@@ -586,15 +769,19 @@ jobs:
           import os
           import xml.etree.ElementTree as ET
 
-          xml_dir = "app/build/test-results/testDebugUnitTest"
-          xml_files = sorted(glob.glob(os.path.join(xml_dir, "TEST-*.xml")))
-          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           runner_temp = os.environ.get("RUNNER_TEMP", "/tmp")
+          stage1_dir = os.path.join(runner_temp, "test-results-stage1")
+          stage2_dir = os.path.join(runner_temp, "test-results-stage2")
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           report_path = os.path.join(runner_temp, "test-failure-report.md")
           gradle_log_path = os.path.join(runner_temp, "gradle-test.log")
           capped_log_path = os.path.join(runner_temp, "gradle-test-tail.log")
 
-          tests_outcome = os.environ.get("TESTS_OUTCOME", "unknown")
+          stage1_outcome = os.environ.get("STAGE1_OUTCOME", "unknown")
+          stage2_outcome = os.environ.get("STAGE2_OUTCOME", "unknown")
+          overall_failed = (stage1_outcome == "failure") or (stage2_outcome == "failure")
+          tests_outcome = "failure" if overall_failed else ("success" if stage1_outcome == "success" and stage2_outcome in ("success", "skipped") else stage1_outcome)
+
           tag_name = os.environ.get("TAG_NAME", "")
           ref_name = os.environ.get("REF_NAME", "")
           commit_sha = os.environ.get("COMMIT_SHA", "")
@@ -628,7 +815,66 @@ jobs:
                   cf.write(capped_text)
               gradle_log_tail = "\n".join(tail_lines)[-15000:].strip()
 
-          if not xml_files:
+          def parse_stage(xml_dir: str, stage_label: str):
+              xml_files = sorted(glob.glob(os.path.join(xml_dir, "TEST-*.xml")))
+              s_total = s_fail = s_err = s_skip = 0
+              s_time = 0.0
+              s_failed = []
+              s_classes = []
+              for path in xml_files:
+                  try:
+                      tree = ET.parse(path)
+                      root = tree.getroot()
+                  except ET.ParseError as exc:
+                      print(f"::warning::Failed to parse test report {path}: {exc}")
+                      continue
+                  c_name = root.attrib.get("name", os.path.basename(path))
+                  c_tests = int(root.attrib.get("tests", 0))
+                  c_fail = int(root.attrib.get("failures", 0))
+                  c_err = int(root.attrib.get("errors", 0))
+                  c_skip = int(root.attrib.get("skipped", 0))
+                  c_time = float(root.attrib.get("time", 0.0))
+
+                  s_total += c_tests
+                  s_fail += c_fail
+                  s_err += c_err
+                  s_skip += c_skip
+                  s_time += c_time
+                  s_classes.append((stage_label, c_name, c_tests, c_fail + c_err, c_time))
+
+                  suite_stdout = (root.findtext("system-out") or "").strip()
+                  suite_stderr = (root.findtext("system-err") or "").strip()
+
+                  for case in root.findall("testcase"):
+                      cls = case.attrib.get("classname", "unknown")
+                      name = case.attrib.get("name", "unknown")
+                      case_time = case.attrib.get("time", "")
+                      case_stdout = (case.findtext("system-out") or "").strip()
+                      case_stderr = (case.findtext("system-err") or "").strip()
+                      for node in list(case.findall("failure")) + list(case.findall("error")):
+                          exc_type = node.attrib.get("type", node.tag)
+                          message = (node.attrib.get("message") or "").strip()
+                          body = (node.text or "").strip()
+                          out_text = case_stdout or suite_stdout
+                          err_text = case_stderr or suite_stderr
+                          s_failed.append((cls, name, case_time, exc_type, message, body, out_text, err_text))
+              return {
+                  "files": xml_files,
+                  "total": s_total,
+                  "failures": s_fail,
+                  "errors": s_err,
+                  "skipped": s_skip,
+                  "passed": max(0, s_total - s_fail - s_err - s_skip),
+                  "time": s_time,
+                  "failed_cases": s_failed,
+                  "classes": s_classes,
+              }
+
+          st1 = parse_stage(stage1_dir, "Stage 1 (20%)")
+          st2 = parse_stage(stage2_dir, "Stage 2 (80%)")
+          all_xml_count = len(st1["files"]) + len(st2["files"])
+
+          if all_xml_count == 0:
               msg = "No JUnit XML test results found (compilation or Gradle execution failed before tests ran)."
               print(f"::error::{msg}")
               if gradle_log_tail:
@@ -640,7 +886,7 @@ jobs:
                       s.write(f"### Test Results\n\n> {msg}\n\n")
                       if gradle_log_tail:
                           s.write("```text\n" + gradle_log_tail[-4000:] + "\n```\n\n")
-              if tests_outcome == "failure":
+              if overall_failed:
                   report_lines = [
                       f"# Test Failure Report — `{tag_name or f'run-{run_number}'}`",
                       "",
@@ -665,45 +911,14 @@ jobs:
                       r.write("\n".join(report_lines))
               raise SystemExit(0)
 
-          total = 0
-          failures = 0
-          errors = 0
-          skipped = 0
-          total_time = 0.0
-          failed_cases = []
-
-          for path in xml_files:
-              try:
-                  tree = ET.parse(path)
-                  root = tree.getroot()
-              except ET.ParseError as exc:
-                  print(f"::warning::Failed to parse test report {path}: {exc}")
-                  continue
-
-              total += int(root.attrib.get("tests", 0))
-              failures += int(root.attrib.get("failures", 0))
-              errors += int(root.attrib.get("errors", 0))
-              skipped += int(root.attrib.get("skipped", 0))
-              total_time += float(root.attrib.get("time", 0.0))
-
-              suite_stdout = (root.findtext("system-out") or "").strip()
-              suite_stderr = (root.findtext("system-err") or "").strip()
-
-              for case in root.findall("testcase"):
-                  cls = case.attrib.get("classname", "unknown")
-                  name = case.attrib.get("name", "unknown")
-                  case_time = case.attrib.get("time", "")
-                  case_stdout = (case.findtext("system-out") or "").strip()
-                  case_stderr = (case.findtext("system-err") or "").strip()
-                  for node in list(case.findall("failure")) + list(case.findall("error")):
-                      exc_type = node.attrib.get("type", node.tag)
-                      message = (node.attrib.get("message") or "").strip()
-                      body = (node.text or "").strip()
-                      out_text = case_stdout or suite_stdout
-                      err_text = case_stderr or suite_stderr
-                      failed_cases.append((cls, name, case_time, exc_type, message, body, out_text, err_text))
-
+          total = st1["total"] + st2["total"]
+          failures = st1["failures"] + st2["failures"]
+          errors = st1["errors"] + st2["errors"]
+          skipped = st1["skipped"] + st2["skipped"]
           passed = max(0, total - failures - errors - skipped)
+          total_time = st1["time"] + st2["time"]
+          failed_cases = st1["failed_cases"] + st2["failed_cases"]
+          all_classes = st1["classes"] + st2["classes"]
 
           max_annotations = 25
           for cls, name, case_time, exc_type, message, body, _, _ in failed_cases[:max_annotations]:
@@ -736,13 +951,28 @@ jobs:
               print("::endgroup::")
 
           lines = [
-              "### Test Results (`:app:testDebugUnitTest`)",
+              "### Test Results (80/20 Two-Stage Suite)",
               "",
-              "| Total | Passed | Failed | Errors | Skipped | Duration |",
-              "| ---: | ---: | ---: | ---: | ---: | ---: |",
-              f"| {total} | {passed} | {failures} | {errors} | {skipped} | {total_time:.2f}s |",
+              "| Stage | Outcome | Suites | Total | Passed | Failed | Errors | Skipped | Duration |",
+              "| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+              f"| Stage 1 — Critical 20% Smoke | `{stage1_outcome}` | {len(st1['classes'])} | {st1['total']} | {st1['passed']} | {st1['failures']} | {st1['errors']} | {st1['skipped']} | {st1['time']:.2f}s |",
+              f"| Stage 2 — Remaining 80% | `{stage2_outcome}` | {len(st2['classes'])} | {st2['total']} | {st2['passed']} | {st2['failures']} | {st2['errors']} | {st2['skipped']} | {st2['time']:.2f}s |",
+              f"| **Combined** | `{tests_outcome}` | **{len(all_classes)}** | **{total}** | **{passed}** | **{failures}** | **{errors}** | **{skipped}** | **{total_time:.2f}s** |",
               "",
           ]
+
+          if all_classes:
+              lines.append("<details>")
+              lines.append("<summary><strong>Per-suite timings (sorted slowest first)</strong></summary>")
+              lines.append("")
+              lines.append("| Stage | Test Suite | Tests | Fail/Err | Duration |")
+              lines.append("| :--- | :--- | ---: | ---: | ---: |")
+              for stage_lbl, cls_name, c_tests, c_bad, c_time in sorted(all_classes, key=lambda x: x[4], reverse=True):
+                  short_cls = cls_name.rsplit(".", 1)[-1]
+                  lines.append(f"| {stage_lbl} | `{short_cls}` | {c_tests} | {c_bad} | {c_time:.3f}s |")
+              lines.append("")
+              lines.append("</details>")
+              lines.append("")
 
           if failed_cases:
               lines.append("#### Failed Tests")
@@ -764,7 +994,10 @@ jobs:
                   lines.append("</details>")
                   lines.append("")
           else:
-              lines.append("All unit and Robolectric tests passed.")
+              if stage2_outcome == "skipped" and stage1_outcome == "failure":
+                  lines.append("Stage 1 failed; Stage 2 was skipped (fail-fast).")
+              else:
+                  lines.append("All unit and Robolectric tests passed across Stage 1 and Stage 2.")
               lines.append("")
 
           if summary_path:
@@ -867,7 +1100,7 @@ jobs:
           PYEOF
 
       - name: Save test failure report to workflow folder
-        if: always() && (steps.tests.outcome == 'failure' || steps.test_summary.outcome == 'failure') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: always() && (steps.tests_critical.outcome == 'failure' || steps.tests_remaining.outcome == 'failure' || steps.test_summary.outcome == 'failure') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         timeout-minutes: 5
         env:
           REF_NAME: ${{ github.ref_name }}
@@ -948,7 +1181,7 @@ jobs:
 
           echo "Saved test failure report to ${REPORT_DST} on branch ${REF_NAME}."
 
-      - name: Upload test reports (Markdown, capped Gradle log, HTML & XML)
+      - name: Upload test reports (Markdown, capped Gradle log, Stage 1 & Stage 2 HTML/XML)
         if: always()
         timeout-minutes: 5
         uses: actions/upload-artifact@v7
@@ -957,15 +1190,17 @@ jobs:
           path: |
             ${{ runner.temp }}/test-failure-report.md
             ${{ runner.temp }}/gradle-test-tail.log
-            app/build/reports/tests/testDebugUnitTest/
-            app/build/test-results/testDebugUnitTest/
+            ${{ runner.temp }}/test-reports-stage1/
+            ${{ runner.temp }}/test-results-stage1/
+            ${{ runner.temp }}/test-reports-stage2/
+            ${{ runner.temp }}/test-results-stage2/
           if-no-files-found: warn
           retention-days: 14
 
   build-and-release:
-    name: Build APK & Publish Release
+    name: Build Signed APK & Publish Release
     needs: [ meta, test ]
-    if: github.event_name != 'pull_request' && needs.meta.outputs.should_run == 'true' && needs.meta.outputs.should_build == 'true'
+    if: github.event_name != 'pull_request' && needs.meta.outputs.should_run == 'true' && needs.meta.outputs.test_only != 'true' && needs.meta.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -989,62 +1224,15 @@ jobs:
         timeout-minutes: 5
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Ensure debug keystore exists
-        timeout-minutes: 2
-        run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v -keystore debug.keystore \
-                -storepass android -alias androiddebugkey -keypass android \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
-          fi
-
-      - name: Build Debug APK
-        id: build_debug
-        if: needs.meta.outputs.build_variant == 'debug'
-        timeout-minutes: 30
-        env:
-          APK_NAME: ${{ needs.meta.outputs.apk_name }}
-        run: |
-          set -euo pipefail
-          chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --stacktrace
-
-          mkdir -p dist
-          DEBUG_NAME="$APK_NAME"
-          if [ -z "$DEBUG_NAME" ]; then
-            DEBUG_NAME="SavageBuilderDebug.apk"
-          fi
-          APK_OUT="dist/${DEBUG_NAME}"
-          cp app/build/outputs/apk/debug/app-debug.apk "$APK_OUT"
-
-          {
-            echo "apk_name=${DEBUG_NAME}"
-            echo "apk_path=${APK_OUT}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Upload Debug APK artifact
-        if: needs.meta.outputs.build_variant == 'debug'
-        timeout-minutes: 5
-        uses: actions/upload-artifact@v7
-        with:
-          name: savage-builder-debug-apk-${{ needs.meta.outputs.tag_name || github.run_number }}
-          path: ${{ steps.build_debug.outputs.apk_path }}
-          retention-days: 14
-
-      - name: Build signed Release APK (stable)
-        id: build_stable
-        if: needs.meta.outputs.build_variant == 'release'
+      - name: Build signed Release APK
+        id: build_release
         timeout-minutes: 30
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           TAG_NAME: ${{ needs.meta.outputs.tag_name }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
           APK_NAME: ${{ needs.meta.outputs.apk_name }}
         run: |
           set -euo pipefail
@@ -1055,7 +1243,7 @@ jobs:
           [ -z "$KEY_PASSWORD" ] && MISSING+=("KEY_PASSWORD")
 
           if [ ${#MISSING[@]} -gt 0 ]; then
-            echo "::error::Stable release ${TAG_NAME} requires signing secrets: ${MISSING[*]}"
+            echo "::error::Signed release build ${TAG_NAME} (${CHANNEL}) requires signing secrets: ${MISSING[*]}"
             exit 1
           fi
 
@@ -1080,6 +1268,15 @@ jobs:
             echo "apk_path=${APK_OUT}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Upload signed APK artifact (unpublished builds only)
+        if: needs.meta.outputs.should_publish != 'true'
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v7
+        with:
+          name: savage-builder-apk-${{ needs.meta.outputs.tag_name || github.run_number }}
+          path: ${{ steps.build_release.outputs.apk_path }}
+          retention-days: 14
+
       - name: Cleanup signing keystore
         if: always()
         timeout-minutes: 2
@@ -1098,21 +1295,10 @@ jobs:
           VERSION_CODE: ${{ needs.meta.outputs.version_code }}
           CHANNEL: ${{ needs.meta.outputs.channel }}
           TARGET_BRANCH: ${{ needs.meta.outputs.target_branch }}
-          BUILD_VARIANT: ${{ needs.meta.outputs.build_variant }}
-          STABLE_APK_NAME: ${{ steps.build_stable.outputs.apk_name }}
-          STABLE_APK_PATH: ${{ steps.build_stable.outputs.apk_path }}
-          DEBUG_APK_NAME: ${{ steps.build_debug.outputs.apk_name }}
-          DEBUG_APK_PATH: ${{ steps.build_debug.outputs.apk_path }}
+          APK_NAME: ${{ steps.build_release.outputs.apk_name }}
+          APK_PATH: ${{ steps.build_release.outputs.apk_path }}
         run: |
           set -euo pipefail
-
-          if [ "$BUILD_VARIANT" = "release" ]; then
-            APK_NAME="$STABLE_APK_NAME"
-            APK_PATH="$STABLE_APK_PATH"
-          else
-            APK_NAME="$DEBUG_APK_NAME"
-            APK_PATH="$DEBUG_APK_PATH"
-          fi
 
           if [ -z "$APK_PATH" ] || [ ! -f "$APK_PATH" ]; then
             echo "::error::Expected APK not found at '${APK_PATH}'"
@@ -1201,12 +1387,12 @@ jobs:
                       f"::warning::CHANGELOG.md is missing {', '.join(missing)} section for '{effective_version}'. "
                       "Using neutral bilingual fallback text for this pre-release."
                   )
-                  en_notes = en_notes or f"- Pre-release debug build `{tag_name}` from branch `{target_branch}`."
-                  ru_notes = ru_notes or f"- Предварительная debug-сборка `{tag_name}` из ветки `{target_branch}`."
+                  en_notes = en_notes or f"- Signed pre-release build `{tag_name}` from branch `{target_branch}`."
+                  ru_notes = ru_notes or f"- Предварительная подписанная сборка `{tag_name}` из ветки `{target_branch}`."
 
           if channel == "unstable":
-              subtitle_en = f"Pre-release debug build (`{tag_name}`, branch `{target_branch}`)."
-              subtitle_ru = f"Предварительная debug-сборка (`{tag_name}`, ветка `{target_branch}`)."
+              subtitle_en = f"Signed pre-release build (`{tag_name}`, branch `{target_branch}`)."
+              subtitle_ru = f"Предварительная подписанная сборка (`{tag_name}`, ветка `{target_branch}`)."
           else:
               subtitle_en = f"Stable signed release (`{tag_name}`, branch `{target_branch}`)."
               subtitle_ru = f"Стабильный подписанный релиз (`{tag_name}`, ветка `{target_branch}`)."

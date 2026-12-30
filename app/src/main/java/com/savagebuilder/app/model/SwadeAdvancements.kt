@@ -116,9 +116,10 @@ object SwadeAdvancementEngine {
         character: SwadeCharacter,
         targetStepIndex: Int,
         edge: SwadeEdgeDef,
-        lang: AppLanguage = AppLanguageHolder.current
+        lang: AppLanguage = AppLanguageHolder.current,
+        isWildCard: Boolean = true
     ): Pair<Boolean, String?> =
-        SwadeAdvancementEligibility.edgeEligibility(character, targetStepIndex, edge, lang)
+        SwadeAdvancementEligibility.edgeEligibility(character, targetStepIndex, edge, lang, isWildCard)
 
     fun highSkillEligibility(
         character: SwadeCharacter,
@@ -178,7 +179,8 @@ object SwadeAdvancementEngine {
         character: SwadeCharacter,
         targetStepIndex: Int,
         action: AdvanceRewardAction,
-        lang: AppLanguage = AppLanguageHolder.current
+        lang: AppLanguage = AppLanguageHolder.current,
+        isWildCard: Boolean = true
     ): Result<Pair<SwadeCharacter, String>> {
         val isNewStep = targetStepIndex == character.advanceHistory.size + 1
         val existingRecord = character.advanceHistory.firstOrNull { it.stepIndex == targetStepIndex }
@@ -211,7 +213,7 @@ object SwadeAdvancementEngine {
         }
 
         return when (action) {
-            is AdvanceRewardAction.TakeEdge -> applyEdgeReward(baseChar, targetStepIndex, action.edgeId, lang)
+            is AdvanceRewardAction.TakeEdge -> applyEdgeReward(baseChar, targetStepIndex, action.edgeId, lang, isWildCard)
             is AdvanceRewardAction.RaiseHighSkill -> applyHighSkillReward(baseChar, targetStepIndex, action.skillId, lang)
             is AdvanceRewardAction.RaiseTwoLowSkills -> applyTwoLowSkillsReward(
                 baseChar,
@@ -237,7 +239,8 @@ object SwadeAdvancementEngine {
         char: SwadeCharacter,
         stepIndex: Int,
         edgeId: String,
-        lang: AppLanguage
+        lang: AppLanguage,
+        isWildCard: Boolean = true
     ): Result<Pair<SwadeCharacter, String>> {
         val edge = SwadeCatalog.edgeById(edgeId)
             ?: return Result.failure(
@@ -245,7 +248,7 @@ object SwadeAdvancementEngine {
                     LocalizationCatalog.tr("model_adv_err_edge_not_found", "Edge not found", "Черта не найдена", lang)
                 )
             )
-        val (ok, reason) = edgeEligibility(char, stepIndex, edge, lang)
+        val (ok, reason) = edgeEligibility(char, stepIndex, edge, lang, isWildCard)
         if (!ok) {
             return Result.failure(
                 IllegalStateException(

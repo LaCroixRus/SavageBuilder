@@ -64,7 +64,7 @@ enum class AncestryConflictChoice {
 
 object AncestrySnapshotHelper {
     const val CORE_NAMESPACE_PREFIX = "swade_core:"
-    const val MAX_SNAPSHOT_JSON_CHARS = 120_000
+    const val MAX_SNAPSHOT_JSON_CHARS = 300_000
     const val MAX_JSON_DEPTH = 10
     const val MAX_ABILITIES = 64
     const val MAX_CUSTOM_ABILITY_DEFS = 64
@@ -76,27 +76,32 @@ object AncestrySnapshotHelper {
 
     fun buildFromCatalog(
         ancestryId: String,
+        includeCore: Boolean = false,
         ancestryLookup: (String) -> SwadeAncestry? = { SwadeCatalog.ancestryByIdOrNull(it) },
         abilityLookup: (String) -> SwadeAbilityDef? = { SwadeCatalog.abilityById(it) },
         badgeLookup: (String) -> ModuleBadgeInfo? = { SwadeCatalog.badgeForItem(it) }
     ): AncestrySnapshot? {
-        if (ancestryId.isBlank() || isCoreAncestryId(ancestryId)) return null
+        if (ancestryId.isBlank() || (!includeCore && isCoreAncestryId(ancestryId))) return null
         val ancestry = ancestryLookup(ancestryId) ?: return null
-        val customAbilityIds = ancestry.abilities
+        val abilityIds = ancestry.abilities
             .map { it.abilityId }
-            .filter { it.isNotBlank() && !isCoreAncestryId(it) }
+            .filter { it.isNotBlank() && (includeCore || !isCoreAncestryId(it)) }
             .distinct()
-        val customAbilities = customAbilityIds
+        val abilityDefs = abilityIds
             .mapNotNull(abilityLookup)
             .sortedBy { it.id }
         val badge = badgeLookup(ancestryId)
+        val cleanBadgeText = badge?.badgeText?.takeIf { it.isNotBlank() }?.let { CustomBadgeColors.sanitizeBadgeText(it) }
+        val cleanBadgeColor = cleanBadgeText?.let {
+            CustomBadgeColors.resolveBadgeColorHex(it, badge.badgeColorHex)
+        }
         return AncestrySnapshot(
             ancestry = ancestry,
-            customAbilities = customAbilities,
+            customAbilities = abilityDefs,
             sourceModuleId = badge?.moduleId,
             sourceModuleName = badge?.moduleName,
-            sourceBadgeText = badge?.badgeText,
-            sourceBadgeColorHex = badge?.badgeColorHex
+            sourceBadgeText = cleanBadgeText,
+            sourceBadgeColorHex = cleanBadgeColor
         ).withComputedHash()
     }
 
@@ -136,11 +141,15 @@ object AncestrySnapshotHelper {
         }
         snapshot.sourceModuleId?.takeIf { it.isNotBlank() }?.let { obj.put("sourceModuleId", it.take(64)) }
         snapshot.sourceModuleName?.takeIf { it.isNotBlank() }?.let { obj.put("sourceModuleName", it.take(80)) }
-        snapshot.sourceBadgeText?.takeIf { it.isNotBlank() }?.let {
-            obj.put("sourceBadgeText", CustomBadgeColors.sanitizeBadgeText(it))
-        }
-        snapshot.sourceBadgeColorHex?.takeIf { it.isNotBlank() }?.let { raw ->
-            CustomBadgeColors.normalizeHexColor(raw)?.let { obj.put("sourceBadgeColorHex", it) }
+        val cleanBadge = snapshot.sourceBadgeText?.takeIf { it.isNotBlank() }
+            ?.let { CustomBadgeColors.sanitizeBadgeText(it) }
+        cleanBadge?.let { obj.put("sourceBadgeText", it) }
+        if (cleanBadge != null) {
+            obj.put("sourceBadgeColorHex", CustomBadgeColors.resolveBadgeColorHex(cleanBadge, snapshot.sourceBadgeColorHex))
+        } else {
+            snapshot.sourceBadgeColorHex?.takeIf { it.isNotBlank() }?.let { raw ->
+                CustomBadgeColors.normalizeHexColor(raw)?.let { obj.put("sourceBadgeColorHex", it) }
+            }
         }
         obj.put("contentHash", hash)
         return obj
@@ -186,8 +195,8 @@ object AncestrySnapshotHelper {
                 allowSingleLangFallback = true
             )
             val safeId = parsedAncestry.id.trim().ifBlank { fallbackAncestryId }.take(120)
-            if (safeId.isBlank() || isCoreAncestryId(safeId)) {
-                error("Core or empty ancestry id is not allowed in embedded snapshot")
+            if (safeId.isBlank()) {
+                error("Empty ancestry id is not allowed in embedded snapshot")
             }
             val safeAncestry = parsedAncestry.copy(
                 id = safeId,
@@ -252,15 +261,21 @@ object AncestrySnapshotHelper {
                 )
             }
 
+            val parsedBadgeText = SnapshotJsonCodec.safeOptString(obj, "sourceBadgeText").trim()
+                .takeIf { it.isNotBlank() }?.let { CustomBadgeColors.sanitizeBadgeText(it) }
+            val rawBadgeColor = SnapshotJsonCodec.safeOptString(obj, "sourceBadgeColorHex").trim()
+            val parsedBadgeColor = if (parsedBadgeText != null) {
+                CustomBadgeColors.resolveBadgeColorHex(parsedBadgeText, rawBadgeColor)
+            } else {
+                rawBadgeColor.takeIf { it.isNotBlank() }?.let { CustomBadgeColors.normalizeHexColor(it) }
+            }
             AncestrySnapshot(
                 ancestry = safeAncestry,
                 customAbilities = customAbilities.distinctBy { it.id }.sortedBy { it.id },
                 sourceModuleId = SnapshotJsonCodec.safeOptString(obj, "sourceModuleId").trim().take(64).ifBlank { null },
                 sourceModuleName = SnapshotJsonCodec.safeOptString(obj, "sourceModuleName").trim().take(80).ifBlank { null },
-                sourceBadgeText = SnapshotJsonCodec.safeOptString(obj, "sourceBadgeText").trim()
-                    .takeIf { it.isNotBlank() }?.let { CustomBadgeColors.sanitizeBadgeText(it) },
-                sourceBadgeColorHex = SnapshotJsonCodec.safeOptString(obj, "sourceBadgeColorHex").trim()
-                    .takeIf { it.isNotBlank() }?.let { CustomBadgeColors.normalizeHexColor(it) }
+                sourceBadgeText = parsedBadgeText,
+                sourceBadgeColorHex = parsedBadgeColor
             ).withComputedHash()
         }.getOrElse {
             warnings += LocalizationCatalog.tr(
@@ -289,11 +304,12 @@ object AncestrySnapshotHelper {
         if (localAncestry == null) {
             return AncestryImportResolution.MissingWithSnapshot(snapshot)
         }
-        val localCustomIds = localAncestry.abilities
+        val includesCoreAbilities = snapshot.customAbilities.any { isCoreAncestryId(it.id) }
+        val localAbilityIds = localAncestry.abilities
             .map { it.abilityId }
-            .filter { it.isNotBlank() && !isCoreAncestryId(it) }
+            .filter { it.isNotBlank() && (includesCoreAbilities || !isCoreAncestryId(it)) }
             .distinct()
-        val localCustomAbilities = localCustomIds.mapNotNull(localAbilityLookup).sortedBy { it.id }
+        val localCustomAbilities = localAbilityIds.mapNotNull(localAbilityLookup).sortedBy { it.id }
         val localHash = computeContentHash(localAncestry, localCustomAbilities)
         val snapHash = snapshot.contentHash.ifBlank {
             computeContentHash(snapshot.ancestry, snapshot.customAbilities)

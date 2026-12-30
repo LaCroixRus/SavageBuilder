@@ -492,6 +492,11 @@ class RosterViewModel(
         skillIdRemap: Map<String, String> = emptyMap(),
         hindranceIdRemap: Map<String, String> = emptyMap(),
         edgeIdRemap: Map<String, String> = emptyMap(),
+        powerIdRemap: Map<String, String> = emptyMap(),
+        gearIdRemap: Map<String, String> = emptyMap(),
+        ancestryIdRemap: Map<String, String> = emptyMap(),
+        clearAncestrySnapshotIds: Set<String> = emptySet(),
+        useEmbeddedAncestryIds: Set<String> = emptySet(),
         clearTraitSnapshotIds: Set<String> = emptySet(),
         useEmbeddedTraitIds: Set<String> = emptySet()
     ) {
@@ -505,6 +510,11 @@ class RosterViewModel(
                 skillIdRemap = skillIdRemap,
                 hindranceIdRemap = hindranceIdRemap,
                 edgeIdRemap = edgeIdRemap,
+                powerIdRemap = powerIdRemap,
+                gearIdRemap = gearIdRemap,
+                ancestryIdRemap = ancestryIdRemap,
+                clearAncestrySnapshotIds = clearAncestrySnapshotIds,
+                useEmbeddedAncestryIds = useEmbeddedAncestryIds,
                 clearTraitSnapshotIds = clearTraitSnapshotIds,
                 useEmbeddedTraitIds = useEmbeddedTraitIds
             )
@@ -520,6 +530,11 @@ class RosterViewModel(
         skillIdRemap: Map<String, String> = emptyMap(),
         hindranceIdRemap: Map<String, String> = emptyMap(),
         edgeIdRemap: Map<String, String> = emptyMap(),
+        powerIdRemap: Map<String, String> = emptyMap(),
+        gearIdRemap: Map<String, String> = emptyMap(),
+        ancestryIdRemap: Map<String, String> = emptyMap(),
+        clearAncestrySnapshotIds: Set<String> = emptySet(),
+        useEmbeddedAncestryIds: Set<String> = emptySet(),
         clearTraitSnapshotIds: Set<String> = emptySet(),
         useEmbeddedTraitIds: Set<String> = emptySet(),
         emitFailureEvent: Boolean = true
@@ -533,6 +548,11 @@ class RosterViewModel(
             skillIdRemap = skillIdRemap,
             hindranceIdRemap = hindranceIdRemap,
             edgeIdRemap = edgeIdRemap,
+            powerIdRemap = powerIdRemap,
+            gearIdRemap = gearIdRemap,
+            ancestryIdRemap = ancestryIdRemap,
+            clearAncestrySnapshotIds = clearAncestrySnapshotIds,
+            useEmbeddedAncestryIds = useEmbeddedAncestryIds,
             clearTraitSnapshotIds = clearTraitSnapshotIds,
             useEmbeddedTraitIds = useEmbeddedTraitIds
         )
@@ -605,8 +625,8 @@ class RosterViewModel(
         choices: Map<String, AncestryConflictChoice>,
         moduleRepository: CustomModuleRepository
     ) {
-        var clearAncestrySnapshot = false
-        var useEmbeddedAncestrySnapshot: Boolean? = null
+        val clearAncestryIds = mutableSetOf<String>()
+        val useEmbeddedAncestryIds = mutableSetOf<String>()
         val clearTraitIds = mutableSetOf<String>()
         val useEmbeddedTraitIds = mutableSetOf<String>()
 
@@ -614,21 +634,19 @@ class RosterViewModel(
         val bundleSkills = mutableListOf<com.savagebuilder.app.model.TraitSnapshotEntry<com.savagebuilder.app.model.SwadeSkillDef>>()
         val bundleHindrances = mutableListOf<com.savagebuilder.app.model.TraitSnapshotEntry<com.savagebuilder.app.model.SwadeHindranceDef>>()
         val bundleEdges = mutableListOf<com.savagebuilder.app.model.TraitSnapshotEntry<com.savagebuilder.app.model.SwadeEdgeDef>>()
+        val bundlePowers = mutableListOf<com.savagebuilder.app.model.TraitSnapshotEntry<com.savagebuilder.app.model.SwadePowerDef>>()
+        val bundleGear = mutableListOf<com.savagebuilder.app.model.TraitSnapshotEntry<com.savagebuilder.app.model.SwadeGearDef>>()
 
         conflicts.forEach { item ->
             val choice = choices[item.key] ?: AncestryConflictChoice.USE_SNAPSHOT
             when (item.category) {
                 TraitSnapshotCategory.ANCESTRY -> when (choice) {
-                    AncestryConflictChoice.KEEP_LOCAL -> {
-                        clearAncestrySnapshot = true
-                        useEmbeddedAncestrySnapshot = false
-                    }
-                    AncestryConflictChoice.USE_SNAPSHOT -> {
-                        clearAncestrySnapshot = false
-                        useEmbeddedAncestrySnapshot = true
-                    }
+                    AncestryConflictChoice.KEEP_LOCAL -> clearAncestryIds += item.itemId
+                    AncestryConflictChoice.USE_SNAPSHOT -> useEmbeddedAncestryIds += item.itemId
                     AncestryConflictChoice.SAVE_AS_NEW_MODULE -> {
-                        bundleAncestry = item.ancestryConflict?.snapshot
+                        if (bundleAncestry == null) {
+                            bundleAncestry = item.ancestryConflict?.snapshot
+                        }
                     }
                 }
                 TraitSnapshotCategory.SKILL -> when (choice) {
@@ -646,6 +664,16 @@ class RosterViewModel(
                     AncestryConflictChoice.USE_SNAPSHOT -> useEmbeddedTraitIds += item.itemId
                     AncestryConflictChoice.SAVE_AS_NEW_MODULE -> item.edgeSnapshot?.let(bundleEdges::add)
                 }
+                TraitSnapshotCategory.POWER -> when (choice) {
+                    AncestryConflictChoice.KEEP_LOCAL -> clearTraitIds += item.itemId
+                    AncestryConflictChoice.USE_SNAPSHOT -> useEmbeddedTraitIds += item.itemId
+                    AncestryConflictChoice.SAVE_AS_NEW_MODULE -> item.powerSnapshot?.let(bundlePowers::add)
+                }
+                TraitSnapshotCategory.GEAR -> when (choice) {
+                    AncestryConflictChoice.KEEP_LOCAL -> clearTraitIds += item.itemId
+                    AncestryConflictChoice.USE_SNAPSHOT -> useEmbeddedTraitIds += item.itemId
+                    AncestryConflictChoice.SAVE_AS_NEW_MODULE -> item.gearSnapshot?.let(bundleGear::add)
+                }
             }
         }
 
@@ -653,14 +681,16 @@ class RosterViewModel(
             ancestry = bundleAncestry,
             skills = bundleSkills,
             hindrances = bundleHindrances,
-            edges = bundleEdges
+            edges = bundleEdges,
+            powers = bundlePowers,
+            gear = bundleGear
         )
         if (bundle.isEmpty) {
             importCharacterJson(
                 rawJson = rawJson,
                 targetFolderId = targetFolderId,
-                clearAncestrySnapshot = clearAncestrySnapshot,
-                useEmbeddedAncestrySnapshot = useEmbeddedAncestrySnapshot,
+                clearAncestrySnapshotIds = clearAncestryIds,
+                useEmbeddedAncestryIds = useEmbeddedAncestryIds,
                 clearTraitSnapshotIds = clearTraitIds,
                 useEmbeddedTraitIds = useEmbeddedTraitIds
             )
@@ -678,6 +708,8 @@ class RosterViewModel(
                 ?: bundle.edges.firstOrNull()?.item?.name()
                 ?: bundle.hindrances.firstOrNull()?.item?.name()
                 ?: bundle.skills.firstOrNull()?.item?.name()
+                ?: bundle.powers.firstOrNull()?.item?.name()
+                ?: bundle.gear.firstOrNull()?.item?.name()
                 ?: defaultModuleLabel
             val importedSuffix = LocalizationCatalog.tr(
                 key = "module_imported_suffix",
@@ -689,15 +721,20 @@ class RosterViewModel(
                 (bundle.ancestry?.sourceBadgeText
                     ?: bundle.edges.firstOrNull()?.sourceBadgeText
                     ?: bundle.hindrances.firstOrNull()?.sourceBadgeText
-                    ?: bundle.skills.firstOrNull()?.sourceBadgeText).orEmpty()
+                    ?: bundle.skills.firstOrNull()?.sourceBadgeText
+                    ?: bundle.powers.firstOrNull()?.sourceBadgeText
+                    ?: bundle.gear.firstOrNull()?.sourceBadgeText).orEmpty()
                     .ifBlank { CustomModuleMetadata.suggestBadgeFromName(baseName) }
             )
-            val colorHex = CustomBadgeColors.normalizeHexColor(
-                (bundle.ancestry?.sourceBadgeColorHex
+            val colorHex = CustomBadgeColors.resolveBadgeColorHex(
+                badgeText = badgeText,
+                rawColorHex = (bundle.ancestry?.sourceBadgeColorHex
                     ?: bundle.edges.firstOrNull()?.sourceBadgeColorHex
                     ?: bundle.hindrances.firstOrNull()?.sourceBadgeColorHex
-                    ?: bundle.skills.firstOrNull()?.sourceBadgeColorHex).orEmpty()
-            ) ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+                    ?: bundle.skills.firstOrNull()?.sourceBadgeColorHex
+                    ?: bundle.powers.firstOrNull()?.sourceBadgeColorHex
+                    ?: bundle.gear.firstOrNull()?.sourceBadgeColorHex).orEmpty()
+            )
 
             moduleRepository.saveExtractedBundleModule(
                 bundle = bundle,
@@ -706,16 +743,17 @@ class RosterViewModel(
                 badgeColorHex = colorHex,
                 forceNewIds = true
             ).onSuccess { saved ->
-                val newAncestryId = bundle.ancestry?.ancestry?.id?.let { saved.ancestryIdMap[it] }
                 val importOutcome = importCharacterJsonSuspend(
                     rawJson = rawJson,
                     targetFolderId = targetFolderId,
-                    overrideAncestryId = newAncestryId,
-                    clearAncestrySnapshot = newAncestryId != null || clearAncestrySnapshot,
-                    useEmbeddedAncestrySnapshot = if (newAncestryId != null) false else useEmbeddedAncestrySnapshot,
+                    ancestryIdRemap = saved.ancestryIdMap,
+                    clearAncestrySnapshotIds = clearAncestryIds + saved.ancestryIdMap.keys,
+                    useEmbeddedAncestryIds = useEmbeddedAncestryIds - saved.ancestryIdMap.keys,
                     skillIdRemap = saved.skillIdMap,
                     hindranceIdRemap = saved.hindranceIdMap,
                     edgeIdRemap = saved.edgeIdMap,
+                    powerIdRemap = saved.powerIdMap,
+                    gearIdRemap = saved.gearIdMap,
                     clearTraitSnapshotIds = clearTraitIds,
                     useEmbeddedTraitIds = useEmbeddedTraitIds
                 )

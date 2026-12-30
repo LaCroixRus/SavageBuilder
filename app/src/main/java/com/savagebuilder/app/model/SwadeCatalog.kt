@@ -402,10 +402,24 @@ object SwadeCatalog {
         return edgeId in snaps.useEmbeddedIds || current.edgeMap[edgeId] == null
     }
 
+    fun isUsingEmbeddedPower(character: SwadeCharacter, powerId: String): Boolean {
+        val snaps = character.traitSnapshots ?: return false
+        snaps.powerEntry(powerId) ?: return false
+        return powerId in snaps.useEmbeddedIds || current.powerMap[powerId] == null
+    }
+
+    fun isUsingEmbeddedGear(character: SwadeCharacter, gearId: String): Boolean {
+        val snaps = character.traitSnapshots ?: return false
+        snaps.gearEntry(gearId) ?: return false
+        return gearId in snaps.useEmbeddedIds || current.gearMap[gearId] == null
+    }
+
     fun isUsingEmbeddedTrait(character: SwadeCharacter, itemId: String): Boolean =
         isUsingEmbeddedSkill(character, itemId) ||
             isUsingEmbeddedHindrance(character, itemId) ||
-            isUsingEmbeddedEdge(character, itemId)
+            isUsingEmbeddedEdge(character, itemId) ||
+            isUsingEmbeddedPower(character, itemId) ||
+            isUsingEmbeddedGear(character, itemId)
 
     fun resolveSkill(character: SwadeCharacter, skillId: String): SwadeSkillDef? {
         val snap = character.traitSnapshots?.skillEntry(skillId)?.item
@@ -425,13 +439,35 @@ object SwadeCatalog {
         return current.edgeMap[edgeId] ?: snap
     }
 
+    fun resolvePower(character: SwadeCharacter, powerId: String): SwadePowerDef? {
+        val snap = character.traitSnapshots?.powerEntry(powerId)?.item
+        if (snap != null && powerId in character.traitSnapshots.useEmbeddedIds) return snap
+        return current.powerMap[powerId] ?: snap
+    }
+
+    fun resolveGear(character: SwadeCharacter, gearId: String): SwadeGearDef? {
+        val snap = character.traitSnapshots?.gearEntry(gearId)?.item
+        if (snap != null && gearId in character.traitSnapshots.useEmbeddedIds) return snap
+        return current.gearMap[gearId] ?: snap
+    }
+
     fun badgeForCharacterItem(character: SwadeCharacter, itemId: String): ModuleBadgeInfo? {
         current.itemBadges[itemId]?.let { if (!isUsingEmbeddedTrait(character, itemId)) return it }
         val snaps = character.traitSnapshots ?: return current.itemBadges[itemId]
         snaps.skillEntry(itemId)?.toModuleBadgeInfo()?.let { return it }
         snaps.hindranceEntry(itemId)?.toModuleBadgeInfo()?.let { return it }
         snaps.edgeEntry(itemId)?.toModuleBadgeInfo()?.let { return it }
+        snaps.powerEntry(itemId)?.toModuleBadgeInfo()?.let { return it }
+        snaps.gearEntry(itemId)?.toModuleBadgeInfo()?.let { return it }
         return current.itemBadges[itemId]
+    }
+
+    fun badgeForCharacterAncestry(character: SwadeCharacter): ModuleBadgeInfo? {
+        if (isUsingEmbeddedAncestry(character)) {
+            return character.ancestrySnapshot?.toModuleBadgeInfo()
+        }
+        return current.itemBadges[character.ancestryId]
+            ?: character.ancestrySnapshot?.toModuleBadgeInfo()
     }
 
     fun skillById(id: String): SwadeSkillDef? = current.skillMap[id]

@@ -53,8 +53,10 @@ object CharacterJsonSerializer {
         character: SwadeCharacter,
         includePortraitBase64: Boolean = true,
         lang: AppLanguage = AppLanguageHolder.current,
-        prettyPrint: Boolean = includePortraitBase64
+        prettyPrint: Boolean = includePortraitBase64,
+        forceFullSnapshots: Boolean = false
     ): String {
+        val includeCoreSnapshots = forceFullSnapshots || character.isFinalized
         val defaultHeroName = LocalizationCatalog.tr("model_char_default_new_hero", "New Hero", "Новый герой", lang)
         val root = JSONObject().apply {
             put("schemaVersion", SCHEMA_VERSION)
@@ -68,12 +70,12 @@ object CharacterJsonSerializer {
             val effectiveSnapshot = when {
                 character.useEmbeddedAncestrySnapshot && character.ancestrySnapshot != null ->
                     character.ancestrySnapshot
-                !AncestrySnapshotHelper.isCoreAncestryId(character.ancestryId) ->
-                    AncestrySnapshotHelper.buildFromCatalog(character.ancestryId)
-                        ?: character.ancestrySnapshot
-                else -> character.ancestrySnapshot?.takeIf {
-                    !AncestrySnapshotHelper.isCoreAncestryId(it.ancestry.id)
-                }
+                includeCoreSnapshots || !AncestrySnapshotHelper.isCoreAncestryId(character.ancestryId) ->
+                    AncestrySnapshotHelper.buildFromCatalog(
+                        ancestryId = character.ancestryId,
+                        includeCore = includeCoreSnapshots
+                    ) ?: character.ancestrySnapshot
+                else -> character.ancestrySnapshot
             }
             if (effectiveSnapshot != null) {
                 put("ancestrySnapshot", AncestrySnapshotHelper.toJsonObject(effectiveSnapshot))
@@ -81,7 +83,13 @@ object CharacterJsonSerializer {
             if (character.useEmbeddedAncestrySnapshot && effectiveSnapshot != null) {
                 put("useEmbeddedAncestrySnapshot", true)
             }
-            val effectiveTraitSnapshots = TraitSnapshotsHelper.buildForCharacter(character)
+            val effectiveTraitSnapshots = TraitSnapshotsHelper.buildForCharacter(
+                character = character.copy(
+                    ancestrySnapshot = effectiveSnapshot,
+                    useEmbeddedAncestrySnapshot = character.useEmbeddedAncestrySnapshot && effectiveSnapshot != null
+                ),
+                includeCore = includeCoreSnapshots
+            )
             if (effectiveTraitSnapshots != null && !effectiveTraitSnapshots.isEmpty) {
                 put("traitSnapshots", TraitSnapshotsHelper.toJsonObject(effectiveTraitSnapshots))
             }
@@ -161,6 +169,9 @@ object CharacterJsonSerializer {
             }
             if (character.rollHistory.isNotEmpty()) {
                 put("rollHistory", CharacterJsonSectionCodecs.writeRollHistory(character.rollHistory))
+            }
+            if (character.allies.isNotEmpty()) {
+                put("allies", CharacterJsonAlliesCodec.writeAllies(character.allies, lang))
             }
             character.createdAt?.let { put("createdAt", it) }
             character.updatedAt?.let { put("updatedAt", it) }
@@ -274,6 +285,8 @@ object CharacterJsonSerializer {
             val snapshotSkillIds = parsedTraitSnapshots?.skills?.mapTo(HashSet()) { it.item.id }.orEmpty()
             val snapshotHindranceIds = parsedTraitSnapshots?.hindrances?.mapTo(HashSet()) { it.item.id }.orEmpty()
             val snapshotEdgeIds = parsedTraitSnapshots?.edges?.mapTo(HashSet()) { it.item.id }.orEmpty()
+            val snapshotPowerIds = parsedTraitSnapshots?.powers?.mapTo(HashSet()) { it.item.id }.orEmpty()
+            val snapshotGearIds = parsedTraitSnapshots?.gear?.mapTo(HashSet()) { it.item.id }.orEmpty()
 
             val skillsMap = linkedMapOf<String, Long>()
             val skillsObj = root.optJSONObject("skills")
@@ -317,14 +330,16 @@ object CharacterJsonSerializer {
                 .filter {
                     preserveUnresolvedCatalogIds ||
                         SwadeCatalog.gearById(it) != null ||
-                        SwadeCatalog.isKnownDisabledItemId(it)
+                        SwadeCatalog.isKnownDisabledItemId(it) ||
+                        it in snapshotGearIds
                 }
                 .take(60)
             val powerIds = CharacterJsonSectionCodecs.readStringList(root.optJSONArray("powerIds"))
                 .filter {
                     preserveUnresolvedCatalogIds ||
                         SwadeCatalog.powerById(it) != null ||
-                        SwadeCatalog.isKnownDisabledItemId(it)
+                        SwadeCatalog.isKnownDisabledItemId(it) ||
+                        it in snapshotPowerIds
                 }
                 .distinct()
                 .take(80)
@@ -379,13 +394,6 @@ object CharacterJsonSerializer {
                 ancestryId = validAncestry,
                 snapshot = parsedSnapshot
             )
-            val unifiedResolution = TraitSnapshotsHelper.analyzeImport(
-                ancestryId = validAncestry,
-                ancestrySnapshot = parsedSnapshot,
-                ancestryResolution = ancestryResolution,
-                traitSnapshots = parsedTraitSnapshots,
-                lang = lang
-            )
             if (!preserveUnresolvedCatalogIds &&
                 ancestryResolution is AncestryImportResolution.MissingWithoutSnapshot
             ) {
@@ -400,6 +408,30 @@ object CharacterJsonSerializer {
 
             val advanceHistory = CharacterJsonSectionCodecs.readAdvanceHistory(root.optJSONArray("advanceHistory"))
             val rollHistory = CharacterJsonSectionCodecs.readRollHistory(root.optJSONArray("rollHistory"))
+            val allies = CharacterJsonAlliesCodec.readAllies(
+                array = root.optJSONArray("allies"),
+                preserveUnresolvedCatalogIds = preserveUnresolvedCatalogIds,
+                warnings = allWarnings,
+                lang = lang
+            )
+            val parsedName = root.safeOptString("name", "").trim()
+                .ifEmpty {
+                    LocalizationCatalog.tr(
+                        key = "model_char_default_imported_hero",
+                        defaultEn = "Imported Hero",
+                        legacyRu = "Импортированный герой",
+                        lang = lang
+                    )
+                }.take(60)
+            val unifiedResolution = TraitSnapshotsHelper.analyzeCharacterWithAlliesImport(
+                heroName = parsedName,
+                ancestryId = validAncestry,
+                ancestrySnapshot = parsedSnapshot,
+                ancestryResolution = ancestryResolution,
+                traitSnapshots = parsedTraitSnapshots,
+                allies = allies,
+                lang = lang
+            )
             val rawAdvances = root.optLong("advances", 0L).coerceIn(0L, 100L)
             val advances = if (advanceHistory.isNotEmpty()) advanceHistory.size.toLong() else rawAdvances
             val rawRank = root.safeOptString("rank", "")
@@ -417,7 +449,8 @@ object CharacterJsonSerializer {
             val inventoryContainers = CharacterJsonSectionCodecs.readContainers(root.optJSONArray("inventoryContainers"))
             val inventoryItems = CharacterJsonSectionCodecs.readInventoryItems(
                 array = root.optJSONArray("inventoryItems"),
-                preserveUnresolvedCatalogIds = preserveUnresolvedCatalogIds
+                preserveUnresolvedCatalogIds = preserveUnresolvedCatalogIds,
+                snapshotGearIds = snapshotGearIds
             )
 
             val portraitCroppedFile = root.safeOptString("portraitCroppedFile", "")
@@ -491,6 +524,7 @@ object CharacterJsonSerializer {
                         portraitFullBase64 = portraitFullBase64,
                         advanceHistory = advanceHistory,
                         rollHistory = rollHistory,
+                        allies = allies,
                         createdAt = createdAt,
                         updatedAt = updatedAt,
                         folderId = folderId
@@ -523,6 +557,8 @@ object CharacterJsonSerializer {
             .ifEmpty { "swade_character" }
         return "$sanitized.json"
     }
+
+    internal fun sanitizeDiePublic(raw: Long): Long = sanitizeDie(raw)
 
     private fun sanitizeDie(raw: Long): Long {
         if (raw in VALID_DICE) return raw

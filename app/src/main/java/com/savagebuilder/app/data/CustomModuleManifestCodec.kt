@@ -23,8 +23,7 @@ internal object CustomModuleManifestCodec {
                 if (id.isBlank() || name.isBlank()) continue
                 val badge = CustomBadgeColors.sanitizeBadgeText(obj.optString("badgeText", ""))
                     .ifBlank { CustomModuleMetadata.suggestBadgeFromName(name) }
-                val color = CustomBadgeColors.normalizeHexColor(obj.optString("badgeColorHex", ""))
-                    ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+                val color = CustomBadgeColors.resolveBadgeColorHex(badge, obj.optString("badgeColorHex", ""))
                 val countsObj = obj.optJSONObject("counts")
                 val counts = if (countsObj != null) {
                     CustomModuleItemCounts(

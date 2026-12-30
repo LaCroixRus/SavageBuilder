@@ -67,8 +67,7 @@ class CustomModuleRepository(
                     .ifBlank { parsedPackage.metadata.name.ifBlank { "Module" } }
                 val cleanBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
                     .ifBlank { CustomModuleMetadata.suggestBadgeFromName(cleanName) }
-                val cleanColor = CustomBadgeColors.normalizeHexColor(badgeColorHex)
-                    ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+                val cleanColor = CustomBadgeColors.resolveBadgeColorHex(cleanBadge, badgeColorHex)
 
                 val finalMeta = parsedPackage.metadata.copy(
                     id = uniqueId,
@@ -110,8 +109,7 @@ class CustomModuleRepository(
                     .ifBlank { parsedLocalization.metadata.name.ifBlank { parsedLocalization.languageName } }
                 val cleanBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
                     .ifBlank { parsedLocalization.shortCode.ifBlank { CustomModuleMetadata.suggestBadgeFromName(cleanName) } }
-                val cleanColor = CustomBadgeColors.normalizeHexColor(badgeColorHex)
-                    ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+                val cleanColor = CustomBadgeColors.resolveBadgeColorHex(cleanBadge, badgeColorHex)
                 val cleanShort = CustomBadgeColors.sanitizeBadgeText(cleanBadge)
                     .uppercase()
                     .ifBlank { parsedLocalization.shortCode }
@@ -189,7 +187,7 @@ class CustomModuleRepository(
                 val cleanBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
                     .ifBlank { CustomModuleMetadata.suggestBadgeFromName(cleanName) }
                 val cleanColor = CustomBadgeColors.normalizeHexColor(badgeColorHex)
-                    ?: target.badgeColorHex
+                    ?: CustomBadgeColors.resolveBadgeColorHex(cleanBadge, target.badgeColorHex)
                 val updatedMeta = target.copy(
                     name = cleanName,
                     badgeText = cleanBadge,
@@ -333,8 +331,7 @@ class CustomModuleRepository(
                 val cleanName = draftPkg.metadata.name.trim().take(60).ifBlank { "Custom Traits" }
                 val cleanBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
                     .ifBlank { draftPkg.metadata.badgeText }
-                val cleanColor = CustomBadgeColors.normalizeHexColor(badgeColorHex)
-                    ?: draftPkg.metadata.badgeColorHex
+                val cleanColor = CustomBadgeColors.resolveBadgeColorHex(cleanBadge, badgeColorHex.ifBlank { draftPkg.metadata.badgeColorHex })
 
                 val (remappedPkg, extractedResult) = com.savagebuilder.app.model.TraitSnapshotModuleBuilder.remapPackageIds(
                     pkg = draftPkg,
@@ -345,6 +342,8 @@ class CustomModuleRepository(
                     existingSkillIds = SwadeCatalog.skills.mapTo(HashSet()) { it.id },
                     existingHindranceIds = SwadeCatalog.hindrances.mapTo(HashSet()) { it.id },
                     existingEdgeIds = SwadeCatalog.edges.mapTo(HashSet()) { it.id },
+                    existingPowerIds = SwadeCatalog.powers.mapTo(HashSet()) { it.id },
+                    existingGearIds = SwadeCatalog.gear.mapTo(HashSet()) { it.id },
                     existingGroupIds = SwadeCatalog.hindrances.mapNotNullTo(HashSet()) { h -> h.groupId.takeIf { it.isNotBlank() } }
                 )
                 val finalMeta = remappedPkg.metadata.copy(

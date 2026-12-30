@@ -230,9 +230,10 @@ object SwadeGearModifier {
 
     fun resolve(
         entry: InventoryEntry,
-        lang: AppLanguage = AppLanguageHolder.current
+        lang: AppLanguage = AppLanguageHolder.current,
+        character: SwadeCharacter? = null
     ): ResolvedGearProfile {
-        val gear = entry.resolvedCatalogGear()
+        val gear = entry.resolvedCatalogGear(character)
         val ov = entry.overrides
         val activeUpgrades = entry.upgrades.filter { it.enabled }
 

@@ -12,8 +12,8 @@ import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.GearSortOption
 
 @Stable
-internal class GearShopFilterState {
-    var purchaseMode by mutableStateOf(true)
+internal class GearShopFilterState(initialPurchaseMode: Boolean = true) {
+    var purchaseMode by mutableStateOf(initialPurchaseMode)
     var searchQuery by mutableStateOf("")
     var selectedCategory by mutableStateOf<GearCategory?>(null)
     var selectedGroup by mutableStateOf<String?>(null)
@@ -59,6 +59,7 @@ internal class GearShopFilterState {
 }
 
 @Composable
-internal fun rememberGearShopFilterState(): GearShopFilterState = remember {
-    GearShopFilterState()
-}
+internal fun rememberGearShopFilterState(initialPurchaseMode: Boolean = true): GearShopFilterState =
+    remember(initialPurchaseMode) {
+        GearShopFilterState(initialPurchaseMode = initialPurchaseMode)
+    }

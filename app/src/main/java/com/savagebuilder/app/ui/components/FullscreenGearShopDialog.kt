@@ -91,7 +91,8 @@ fun FullscreenGearShopDialog(
     character: SwadeCharacter,
     containers: List<InventoryContainer>,
     onApplyTransaction: (changes: List<GearShopChange>, purchase: Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    lootOnly: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val langCode = LocalAppLanguageCode.current
@@ -99,7 +100,7 @@ fun FullscreenGearShopDialog(
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val purseMoney = (character.purseMoney ?: 0L).coerceAtLeast(0L)
 
-    val shop = rememberGearShopFilterState()
+    val shop = rememberGearShopFilterState(initialPurchaseMode = !lootOnly)
 
     val ownedRawCounts = remember(character.inventoryItems) {
         character.inventoryItems
@@ -444,28 +445,30 @@ fun FullscreenGearShopDialog(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                         )
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        FilterChip(
-                            selected = shop.purchaseMode,
-                            onClick = { shop.purchaseMode = true },
-                            label = { Text(stringResource(R.string.inv_shop_buy_mode)) },
+                    if (!lootOnly) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("catalog_buy_mode_chip")
-                        )
-                        FilterChip(
-                            selected = !shop.purchaseMode,
-                            onClick = { shop.purchaseMode = false },
-                            label = { Text(stringResource(R.string.inv_shop_loot_mode)) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("catalog_loot_mode_chip")
-                        )
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            FilterChip(
+                                selected = shop.purchaseMode,
+                                onClick = { shop.purchaseMode = true },
+                                label = { Text(stringResource(R.string.inv_shop_buy_mode)) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("catalog_buy_mode_chip")
+                            )
+                            FilterChip(
+                                selected = !shop.purchaseMode,
+                                onClick = { shop.purchaseMode = false },
+                                label = { Text(stringResource(R.string.inv_shop_loot_mode)) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("catalog_loot_mode_chip")
+                            )
+                        }
                     }
 
                     LazyColumn(

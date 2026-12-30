@@ -90,11 +90,16 @@ fun CharacterCombatPage(
                 onRollDualAttack = { viewModel.rollDualAttack() },
                 onEquipToHand = { entry, hand -> viewModel.equipItemToHand(entry.uid, hand) },
                 onStowToBelt = { entry -> viewModel.stowItemToBelt(entry.uid) },
-                onRollAttack = viewModel::rollWeaponAttack,
-                onRollDamage = { entry, withRaise -> viewModel.rollWeaponDamage(entry, withRaise) },
+                onRollAttack = { entry, rangeBand, doubleBarrel ->
+                    viewModel.rollWeaponAttack(entry, rangeBand, doubleBarrel)
+                },
+                onRollDamage = { entry, withRaise, rangeOverride, doubleBarrel ->
+                    viewModel.rollWeaponDamage(entry, withRaise, rangeOverride, doubleBarrel)
+                },
                 onRollNaturalAttack = viewModel::rollNaturalWeaponAttack,
                 onRollNaturalDamage = { nat, withRaise -> viewModel.rollNaturalWeaponDamage(nat, withRaise) },
                 onReloadWeapon = viewModel::reloadWeapon,
+                onSwitchShotgunAmmo = viewModel::switchShotgunAmmo,
                 onModifyWeapon = onModifyWeapon
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -128,8 +133,14 @@ fun CharacterMagicPage(
     val powerLimit = remember(character.ancestryId, character.edgeIds, catalogState.revision) {
         SwadeMagicRules.powerLimit(character)
     }
-    val learnedPowers = remember(character.ancestryId, character.powerIds, catalogState.revision) {
-        SwadeMagicRules.effectivePowerIds(character).mapNotNull { SwadeCatalog.powerById(it) }
+    val learnedPowers = remember(
+        character.ancestryId,
+        character.powerIds,
+        character.traitSnapshots?.contentHash,
+        character.traitSnapshots?.useEmbeddedIds,
+        catalogState.revision
+    ) {
+        SwadeMagicRules.effectivePowerIds(character).mapNotNull { SwadeCatalog.resolvePower(character, it) }
     }
 
     LazyColumn(
@@ -200,7 +211,8 @@ fun CharacterMagicPage(
 
                     LearnedPowerCard(
                         power = power,
-                        sourceBadge = catalogState.itemBadges[power.id],
+                        sourceBadge = SwadeCatalog.badgeForCharacterItem(character, power.id),
+                        isEmbedded = SwadeCatalog.isUsingEmbeddedPower(character, power.id),
                         arcaneSkillName = activeTradition.skillName(lang),
                         arcaneSkillDie = skillDie,
                         arcaneSkillMod = skillMod,

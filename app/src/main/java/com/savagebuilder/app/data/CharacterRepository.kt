@@ -508,6 +508,11 @@ class CharacterRepository(
         skillIdRemap: Map<String, String> = emptyMap(),
         hindranceIdRemap: Map<String, String> = emptyMap(),
         edgeIdRemap: Map<String, String> = emptyMap(),
+        powerIdRemap: Map<String, String> = emptyMap(),
+        gearIdRemap: Map<String, String> = emptyMap(),
+        ancestryIdRemap: Map<String, String> = emptyMap(),
+        clearAncestrySnapshotIds: Set<String> = emptySet(),
+        useEmbeddedAncestryIds: Set<String> = emptySet(),
         clearTraitSnapshotIds: Set<String> = emptySet(),
         useEmbeddedTraitIds: Set<String> = emptySet()
     ): Result<CharacterImportResult> = withContext(Dispatchers.IO) {
@@ -526,63 +531,116 @@ class CharacterRepository(
                     croppedBase64 = parsed.portraitCroppedBase64,
                     fullBase64 = parsed.portraitFullBase64
                 )
-                val resolvedAncestryId = overrideAncestryId?.takeIf { it.isNotBlank() } ?: parsed.ancestryId
-                val resolvedSnapshot = if (clearAncestrySnapshot) null else parsed.ancestrySnapshot
-                val resolvedUseEmbedded = if (clearAncestrySnapshot) {
-                    false
-                } else {
-                    useEmbeddedAncestrySnapshot ?: parsed.useEmbeddedAncestrySnapshot
-                }
-                val remappedSkills = if (skillIdRemap.isEmpty()) {
-                    parsed.skills
-                } else {
-                    val merged = linkedMapOf<String, Long>()
-                    parsed.skills.forEach { (k, v) ->
-                        val targetKey = skillIdRemap[k] ?: k
-                        val existingDie = merged[targetKey]
-                        merged[targetKey] = if (existingDie == null) v else maxOf(existingDie, v)
+                fun applyResolution(
+                    src: SwadeCharacter,
+                    explicitOverrideAncestryId: String?,
+                    explicitClearAncestry: Boolean,
+                    explicitUseEmbeddedAncestry: Boolean?
+                ): SwadeCharacter {
+                    val mappedAncestry = explicitOverrideAncestryId?.takeIf { it.isNotBlank() }
+                        ?: ancestryIdRemap[src.ancestryId]
+                        ?: src.ancestryId
+                    val shouldClearAnc = explicitClearAncestry ||
+                        src.ancestryId in clearAncestrySnapshotIds ||
+                        src.ancestryId in ancestryIdRemap.keys
+                    val resolvedSnapshot = if (shouldClearAnc) null else src.ancestrySnapshot
+                    val resolvedUseEmbedded = if (shouldClearAnc) {
+                        false
+                    } else {
+                        explicitUseEmbeddedAncestry
+                            ?: if (src.ancestryId in useEmbeddedAncestryIds) true else src.useEmbeddedAncestrySnapshot
                     }
-                    merged
-                }
-                val remappedHindrances = if (hindranceIdRemap.isEmpty()) {
-                    parsed.hindrances
-                } else {
-                    parsed.hindrances.map { hindranceIdRemap[it] ?: it }.distinct()
-                }
-                val remappedEdges = if (edgeIdRemap.isEmpty()) {
-                    parsed.edgeIds
-                } else {
-                    parsed.edgeIds.map { edgeIdRemap[it] ?: it }.distinct()
-                }
-                val adjustedTraitSnaps = parsed.traitSnapshots?.let { snaps ->
-                    val keptSkills = snaps.skills.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in skillIdRemap.keys }
-                    val keptHindrances = snaps.hindrances.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in hindranceIdRemap.keys }
-                    val keptEdges = snaps.edges.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in edgeIdRemap.keys }
-                    val keptIds = HashSet<String>(keptSkills.size + keptHindrances.size + keptEdges.size).apply {
-                        keptSkills.forEach { add(it.item.id) }
-                        keptHindrances.forEach { add(it.item.id) }
-                        keptEdges.forEach { add(it.item.id) }
+                    val remappedSkills = if (skillIdRemap.isEmpty()) {
+                        src.skills
+                    } else {
+                        val merged = linkedMapOf<String, Long>()
+                        src.skills.forEach { (k, v) ->
+                            val targetKey = skillIdRemap[k] ?: k
+                            val existingDie = merged[targetKey]
+                            merged[targetKey] = if (existingDie == null) v else maxOf(existingDie, v)
+                        }
+                        merged
                     }
-                    val nextUseEmbedded = ((snaps.useEmbeddedIds - clearTraitSnapshotIds - skillIdRemap.keys - hindranceIdRemap.keys - edgeIdRemap.keys) + useEmbeddedTraitIds)
-                        .filterTo(LinkedHashSet()) { it in keptIds }
-                    if (keptSkills.isEmpty() && keptHindrances.isEmpty() && keptEdges.isEmpty()) null
-                    else snaps.copy(
-                        skills = keptSkills,
-                        hindrances = keptHindrances,
-                        edges = keptEdges,
-                        useEmbeddedIds = nextUseEmbedded
-                    ).withComputedHash()
-                }
-                val imported = sanitizeForSave(
-                    parsed.copy(
-                        id = newId,
-                        ancestryId = resolvedAncestryId,
+                    val remappedHindrances = if (hindranceIdRemap.isEmpty()) src.hindrances
+                    else src.hindrances.map { hindranceIdRemap[it] ?: it }.distinct()
+                    val remappedEdges = if (edgeIdRemap.isEmpty()) src.edgeIds
+                    else src.edgeIds.map { edgeIdRemap[it] ?: it }.distinct()
+                    val remappedPowers = if (powerIdRemap.isEmpty()) src.powerIds
+                    else src.powerIds.map { powerIdRemap[it] ?: it }.distinct()
+                    val remappedGear = if (gearIdRemap.isEmpty()) src.gearIds
+                    else src.gearIds.map { gearIdRemap[it] ?: it }.distinct()
+                    val remappedInventory = if (gearIdRemap.isEmpty()) src.inventoryItems
+                    else src.inventoryItems.map { item ->
+                        item.copy(
+                            catalogGearId = item.catalogGearId?.let { gearIdRemap[it] ?: it },
+                            loadedAmmoTypeId = item.loadedAmmoTypeId?.let { gearIdRemap[it] ?: it }
+                        )
+                    }
+                    val adjustedTraitSnaps = src.traitSnapshots?.let { snaps ->
+                        val allRemappedKeys = skillIdRemap.keys + hindranceIdRemap.keys + edgeIdRemap.keys +
+                            powerIdRemap.keys + gearIdRemap.keys
+                        val keptSkills = snaps.skills.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in skillIdRemap.keys }
+                        val keptHindrances = snaps.hindrances.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in hindranceIdRemap.keys }
+                        val keptEdges = snaps.edges.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in edgeIdRemap.keys }
+                        val keptPowers = snaps.powers.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in powerIdRemap.keys }
+                        val keptGear = snaps.gear.filter { it.item.id !in clearTraitSnapshotIds && it.item.id !in gearIdRemap.keys }
+                        val keptIds = HashSet<String>(
+                            keptSkills.size + keptHindrances.size + keptEdges.size + keptPowers.size + keptGear.size
+                        ).apply {
+                            keptSkills.forEach { add(it.item.id) }
+                            keptHindrances.forEach { add(it.item.id) }
+                            keptEdges.forEach { add(it.item.id) }
+                            keptPowers.forEach { add(it.item.id) }
+                            keptGear.forEach { add(it.item.id) }
+                        }
+                        val nextUseEmbedded = ((snaps.useEmbeddedIds - clearTraitSnapshotIds - allRemappedKeys) + useEmbeddedTraitIds)
+                            .filterTo(LinkedHashSet()) { it in keptIds }
+                        if (keptSkills.isEmpty() && keptHindrances.isEmpty() && keptEdges.isEmpty() &&
+                            keptPowers.isEmpty() && keptGear.isEmpty()
+                        ) null
+                        else snaps.copy(
+                            skills = keptSkills,
+                            hindrances = keptHindrances,
+                            edges = keptEdges,
+                            powers = keptPowers,
+                            gear = keptGear,
+                            useEmbeddedIds = nextUseEmbedded
+                        ).withComputedHash()
+                    }
+                    return src.copy(
+                        ancestryId = mappedAncestry,
                         ancestrySnapshot = resolvedSnapshot,
                         useEmbeddedAncestrySnapshot = resolvedUseEmbedded,
                         skills = remappedSkills,
                         hindrances = remappedHindrances,
                         edgeIds = remappedEdges,
-                        traitSnapshots = adjustedTraitSnaps,
+                        powerIds = remappedPowers,
+                        gearIds = remappedGear,
+                        inventoryItems = remappedInventory,
+                        traitSnapshots = adjustedTraitSnaps
+                    )
+                }
+
+                val resolvedHero = applyResolution(
+                    src = parsed,
+                    explicitOverrideAncestryId = overrideAncestryId,
+                    explicitClearAncestry = clearAncestrySnapshot,
+                    explicitUseEmbeddedAncestry = useEmbeddedAncestrySnapshot
+                )
+                val resolvedAllies = parsed.allies.map { ally ->
+                    ally.copy(
+                        character = applyResolution(
+                            src = ally.character,
+                            explicitOverrideAncestryId = null,
+                            explicitClearAncestry = false,
+                            explicitUseEmbeddedAncestry = null
+                        )
+                    )
+                }
+                val imported = sanitizeForSave(
+                    resolvedHero.copy(
+                        id = newId,
+                        allies = resolvedAllies,
                         folderId = resolvedFolderId,
                         portraitCroppedPath = croppedPath,
                         portraitFullPath = fullPath,
@@ -611,7 +669,11 @@ class CharacterRepository(
     }
 
     fun exportToJson(character: SwadeCharacter): String {
-        return CharacterJsonSerializer.toJson(buildPortableCharacter(character), includePortraitBase64 = true)
+        return CharacterJsonSerializer.toJson(
+            character = buildPortableCharacter(character),
+            includePortraitBase64 = true,
+            forceFullSnapshots = true
+        )
     }
 
     suspend fun prepareShareFile(character: SwadeCharacter): Result<File> = withContext(Dispatchers.IO) {
@@ -624,8 +686,9 @@ class CharacterRepository(
                 val fileName = CharacterJsonSerializer.suggestedFileName(character)
                 val target = File(shareCacheDir, fileName)
                 val json = CharacterJsonSerializer.toJson(
-                    buildPortableCharacter(character),
-                    includePortraitBase64 = true
+                    character = buildPortableCharacter(character),
+                    includePortraitBase64 = true,
+                    forceFullSnapshots = true
                 )
                 writeAtomic(target, json)
                 target
@@ -634,7 +697,7 @@ class CharacterRepository(
     }
 
     private fun buildPortableCharacter(character: SwadeCharacter): SwadeCharacter {
-        val sanitized = sanitizeForSave(character)
+        val sanitized = sanitizeForSave(character, forceFullSnapshots = true)
         val croppedB64 = sanitized.portraitCroppedBase64?.takeIf { it.isNotBlank() }
             ?: portraitStorage.readPortraitAsBase64(sanitized.portraitCroppedPath)
         val fullB64 = sanitized.portraitFullBase64?.takeIf { it.isNotBlank() }
@@ -708,22 +771,53 @@ class CharacterRepository(
         return File(storageDir, "$safeId.json")
     }
 
-    private fun sanitizeForSave(character: SwadeCharacter): SwadeCharacter {
+    private fun sanitizeForSave(
+        character: SwadeCharacter,
+        forceFullSnapshots: Boolean = false
+    ): SwadeCharacter {
         val defaultName = LocalizationCatalog.tr("model_char_default_new_hero", "New Hero", "Новый герой")
+        val includeCore = forceFullSnapshots || character.isFinalized
         val resolvedSnapshot = when {
             character.useEmbeddedAncestrySnapshot && character.ancestrySnapshot != null ->
                 character.ancestrySnapshot
-            !com.savagebuilder.app.model.AncestrySnapshotHelper.isCoreAncestryId(character.ancestryId) ->
-                com.savagebuilder.app.model.AncestrySnapshotHelper.buildFromCatalog(character.ancestryId)
-                    ?: character.ancestrySnapshot
-            else -> null
+            includeCore || !com.savagebuilder.app.model.AncestrySnapshotHelper.isCoreAncestryId(character.ancestryId) ->
+                com.savagebuilder.app.model.AncestrySnapshotHelper.buildFromCatalog(
+                    ancestryId = character.ancestryId,
+                    includeCore = includeCore
+                ) ?: character.ancestrySnapshot
+            else -> character.ancestrySnapshot
         }
         val resolvedTraitSnapshots = com.savagebuilder.app.model.TraitSnapshotsHelper.buildForCharacter(
-            character.copy(
+            character = character.copy(
                 ancestrySnapshot = resolvedSnapshot,
                 useEmbeddedAncestrySnapshot = character.useEmbeddedAncestrySnapshot && resolvedSnapshot != null
-            )
+            ),
+            includeCore = includeCore
         )
+        val resolvedAllies = character.allies.map { ally ->
+            val aChar = ally.character
+            val allyAncSnap = when {
+                aChar.useEmbeddedAncestrySnapshot && aChar.ancestrySnapshot != null -> aChar.ancestrySnapshot
+                else -> com.savagebuilder.app.model.AncestrySnapshotHelper.buildFromCatalog(
+                    ancestryId = aChar.ancestryId,
+                    includeCore = true
+                ) ?: aChar.ancestrySnapshot
+            }
+            val allyTraitSnaps = com.savagebuilder.app.model.TraitSnapshotsHelper.buildForCharacter(
+                character = aChar.copy(
+                    ancestrySnapshot = allyAncSnap,
+                    useEmbeddedAncestrySnapshot = aChar.useEmbeddedAncestrySnapshot && allyAncSnap != null
+                ),
+                includeCore = true
+            )
+            ally.copy(
+                character = aChar.copy(
+                    ancestrySnapshot = allyAncSnap,
+                    useEmbeddedAncestrySnapshot = aChar.useEmbeddedAncestrySnapshot && allyAncSnap != null,
+                    traitSnapshots = allyTraitSnaps
+                )
+            )
+        }
         return character.copy(
             name = character.name.trim().ifEmpty { defaultName }.take(60),
             concept = character.concept.trim().take(80),
@@ -732,6 +826,7 @@ class CharacterRepository(
             ancestrySnapshot = resolvedSnapshot,
             useEmbeddedAncestrySnapshot = character.useEmbeddedAncestrySnapshot && resolvedSnapshot != null,
             traitSnapshots = resolvedTraitSnapshots,
+            allies = resolvedAllies,
             wounds = character.wounds.coerceIn(0L, 5L),
             fatigue = character.fatigue.coerceIn(0L, 3L),
             bennies = character.bennies.coerceIn(0L, 10L),

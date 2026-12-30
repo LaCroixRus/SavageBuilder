@@ -66,6 +66,7 @@ data class DiceRollResult(
     val isMagazineEmptyWarning: Boolean = false,
     val visualDice: List<RolledDieVisual> = emptyList(),
     val dualHandRolls: List<DualHandRollSummary>? = null,
+    val canCheckExtraCritFail: Boolean = false,
     val rollId: Long = rollIdCounter.incrementAndGet()
 )
 
@@ -151,16 +152,18 @@ object SwadeDiceRoller {
         label: String,
         dieSides: Int,
         modifier: Int = 0,
-        random: Random = Random.Default
+        random: Random = Random.Default,
+        includeWildDie: Boolean = true
     ): DiceRollResult {
         val die = SwadeDie.fromSides(dieSides)
         val effectiveModifier = modifier + die.rollModifier
         val traitRolls = rollExploding(die.rollDieSides, random)
-        val wildRolls = rollExploding(6, random)
-        val isCritFail = traitRolls.firstOrNull() == 1 && wildRolls.firstOrNull() == 1
+        val wildRolls = if (includeWildDie) rollExploding(6, random) else emptyList()
+        val isCritFail = includeWildDie && traitRolls.firstOrNull() == 1 && wildRolls.firstOrNull() == 1
+        val canCheckExtraCritFail = !includeWildDie && traitRolls.firstOrNull() == 1
         val traitTotal = traitRolls.sum() + effectiveModifier
-        val wildTotal = wildRolls.sum() + effectiveModifier
-        val finalResult = maxOf(traitTotal, wildTotal)
+        val wildTotal = if (includeWildDie) wildRolls.sum() + effectiveModifier else 0
+        val finalResult = if (includeWildDie) maxOf(traitTotal, wildTotal) else traitTotal
         val raises = if (!isCritFail && finalResult >= 4) (finalResult - 4) / 4 else 0
 
         val visuals = buildList {
@@ -199,7 +202,53 @@ object SwadeDiceRoller {
             finalResult = finalResult,
             isCriticalFailure = isCritFail,
             raises = raises,
-            visualDice = visuals
+            visualDice = visuals,
+            canCheckExtraCritFail = canCheckExtraCritFail
+        )
+    }
+
+    /**
+     * Secondary d6 check for Extras who rolled a natural 1 on a trait die (SWADE rule:
+     * 1 on the check die confirms Critical Failure; 2–6 is an ordinary failure).
+     */
+    fun rollExtraCritFailCheck(
+        label: String,
+        random: Random = Random.Default,
+        lang: AppLanguage = AppLanguageHolder.current
+    ): DiceRollResult {
+        val rolled = random.nextInt(1, 7)
+        val isCritFail = rolled == 1
+        val detail = if (isCritFail) {
+            LocalizationCatalog.tr(
+                key = "model_roll_extra_crit_confirmed",
+                defaultEn = "Confirmation d6: %1\$d — Critical Failure!",
+                legacyRu = "Проверка крит. провала d6: %1\$d — Критический провал!",
+                lang = lang,
+                rolled
+            )
+        } else {
+            LocalizationCatalog.tr(
+                key = "model_roll_extra_crit_safe",
+                defaultEn = "Confirmation d6: %1\$d — Ordinary failure",
+                legacyRu = "Проверка крит. провала d6: %1\$d — Обычный провал",
+                lang = lang,
+                rolled
+            )
+        }
+        return DiceRollResult(
+            label = label,
+            traitDieSides = 6,
+            traitRolls = listOf(rolled),
+            wildRolls = emptyList(),
+            modifier = 0,
+            traitTotal = rolled,
+            wildTotal = 0,
+            finalResult = rolled,
+            isCriticalFailure = isCritFail,
+            raises = 0,
+            detailText = detail,
+            visualDice = listOf(RolledDieVisual(sides = 6, faceValue = rolled, isWildDie = false)),
+            canCheckExtraCritFail = false
         )
     }
 
@@ -269,12 +318,45 @@ object SwadeDiceRoller {
         }
     }
 
+    private fun parseAttributeToken(term: String): SwadeAttribute? = when {
+        term.equals("сил", ignoreCase = true) ||
+            term.equals("сила", ignoreCase = true) ||
+            term.equals("str", ignoreCase = true) ||
+            term.equals("strength", ignoreCase = true) -> SwadeAttribute.STRENGTH
+        term.equals("лов", ignoreCase = true) ||
+            term.equals("ловк", ignoreCase = true) ||
+            term.equals("ловкость", ignoreCase = true) ||
+            term.equals("agi", ignoreCase = true) ||
+            term.equals("agility", ignoreCase = true) -> SwadeAttribute.AGILITY
+        term.equals("смек", ignoreCase = true) ||
+            term.equals("смекалка", ignoreCase = true) ||
+            term.equals("sma", ignoreCase = true) ||
+            term.equals("smarts", ignoreCase = true) -> SwadeAttribute.SMARTS
+        term.equals("хар", ignoreCase = true) ||
+            term.equals("характер", ignoreCase = true) ||
+            term.equals("spi", ignoreCase = true) ||
+            term.equals("spirit", ignoreCase = true) -> SwadeAttribute.SPIRIT
+        term.equals("вын", ignoreCase = true) ||
+            term.equals("выносливость", ignoreCase = true) ||
+            term.equals("vig", ignoreCase = true) ||
+            term.equals("vigor", ignoreCase = true) -> SwadeAttribute.VIGOR
+        else -> null
+    }
+
+    private fun attributeShortLabel(attr: SwadeAttribute, lang: AppLanguage): String = when (attr) {
+        SwadeAttribute.STRENGTH -> LocalizationCatalog.tr("model_roll_str_short", "Str", "Сил", lang)
+        SwadeAttribute.AGILITY -> LocalizationCatalog.tr("model_attr_short_agi", "Agi", "Лов", lang)
+        SwadeAttribute.SMARTS -> LocalizationCatalog.tr("model_attr_short_sma", "Sma", "Смек", lang)
+        SwadeAttribute.SPIRIT -> LocalizationCatalog.tr("model_attr_short_spi", "Spi", "Хар", lang)
+        SwadeAttribute.VIGOR -> LocalizationCatalog.tr("model_attr_short_vig", "Vig", "Вын", lang)
+    }
+
     fun canRollDamage(damageSpec: String?): Boolean {
         if (damageSpec.isNullOrBlank()) return false
         val normalized = damageSpec.trim()
-        return normalized.contains("сил", ignoreCase = true) ||
-            normalized.contains("str", ignoreCase = true) ||
-            diceTokenRegex.containsMatchIn(normalized)
+        return diceTokenRegex.containsMatchIn(normalized) ||
+            Regex("""[+-]?[^+-]+""").findAll(normalized.replace(" ", ""))
+                .any { parseAttributeToken(it.value.trimStart('+', '-', '−', '–')) != null }
     }
 
     fun rollWeaponDamage(
@@ -286,7 +368,9 @@ object SwadeDiceRoller {
         lang: AppLanguage = AppLanguageHolder.current,
         meleeStrengthPenalty: Int = 0,
         extraDamageDice: List<ExtraDamageDieSpec> = emptyList(),
-        flatDamageBonuses: List<FlatDamageBonusSpec> = emptyList()
+        flatDamageBonuses: List<FlatDamageBonusSpec> = emptyList(),
+        attributeDice: Map<SwadeAttribute, Int> = emptyMap(),
+        attributePenalties: Map<SwadeAttribute, Int> = emptyMap()
     ): DiceRollResult {
         val normalized = damageSpec
             .replace('−', '-')
@@ -410,8 +494,10 @@ object SwadeDiceRoller {
         }
 
         val allRolls = mutableListOf<Int>()
+        var signedRollSum = 0
+        var primaryDieSides: Int? = null
         val visuals = mutableListOf<RolledDieVisual>()
-        val parts = mutableListOf<String>()
+        val parts = mutableListOf<Pair<Int, String>>()
         var flatMod = 0
 
         val tokenRegex = Regex("""[+-]?[^+-]+""")
@@ -421,39 +507,49 @@ object SwadeDiceRoller {
             val term = rawToken.trimStart('+', '-')
             if (term.isEmpty()) continue
 
+            val attrToken = parseAttributeToken(term)
             val diceMatch = diceTokenRegex.matchEntire(term)
             when {
-                term.equals("сил", ignoreCase = true) ||
-                    term.equals("сила", ignoreCase = true) ||
-                    term.equals("str", ignoreCase = true) ||
-                    term.equals("strength", ignoreCase = true) -> {
-                    val strDie = SwadeDie.fromSides(strengthDieSides.coerceAtLeast(4))
-                    val strRolls = rollExploding(strDie.rollDieSides, random)
-                    allRolls.addAll(strRolls)
-                    strRolls.forEachIndexed { idx, value ->
+                attrToken != null -> {
+                    val rawDieSides = when (attrToken) {
+                        SwadeAttribute.STRENGTH -> attributeDice[SwadeAttribute.STRENGTH] ?: strengthDieSides
+                        else -> attributeDice[attrToken] ?: 4
+                    }
+                    val attrDie = SwadeDie.fromSides(rawDieSides.coerceAtLeast(4))
+                    if (primaryDieSides == null) primaryDieSides = attrDie.rollDieSides
+                    val attrRolls = rollExploding(attrDie.rollDieSides, random)
+                    allRolls.addAll(attrRolls)
+                    signedRollSum += attrRolls.sum() * sign
+                    attrRolls.forEachIndexed { idx, value ->
                         visuals.add(
                             RolledDieVisual(
-                                sides = strDie.rollDieSides,
+                                sides = attrDie.rollDieSides,
                                 faceValue = value,
                                 isExplodedExtra = idx > 0,
                                 explosionDepth = idx
                             )
                         )
                     }
-                    flatMod += strDie.rollModifier * sign
-                    if (meleeStrengthPenalty != 0) {
-                        flatMod += meleeStrengthPenalty * sign
+                    flatMod += attrDie.rollModifier * sign
+                    val penalty = when (attrToken) {
+                        SwadeAttribute.STRENGTH -> attributePenalties[SwadeAttribute.STRENGTH] ?: meleeStrengthPenalty
+                        else -> attributePenalties[attrToken] ?: 0
                     }
-                    val strShort = LocalizationCatalog.tr("model_roll_str_short", "Str", "Сил", lang)
-                    parts.add("$strShort ${SwadeDie.formatSides(strengthDieSides)} [${strRolls.joinToString("+")}]")
+                    if (penalty != 0) {
+                        flatMod += penalty * sign
+                    }
+                    val shortLbl = attributeShortLabel(attrToken, lang)
+                    parts.add(sign to "$shortLbl ${SwadeDie.formatSides(rawDieSides)} [${attrRolls.joinToString("+")}]")
                 }
                 diceMatch != null -> {
                     val m = diceMatch
                     val count = (m.groupValues[1].toIntOrNull() ?: 1).coerceIn(1, 12)
                     val sides = (m.groupValues[2].toIntOrNull() ?: 6).coerceIn(4, 20)
+                    if (primaryDieSides == null) primaryDieSides = sides
                     val rolledGroups = (1..count).map {
                         val r = rollExploding(sides, random)
                         allRolls.addAll(r)
+                        signedRollSum += r.sum() * sign
                         r.forEachIndexed { idx, value ->
                             visuals.add(
                                 RolledDieVisual(
@@ -467,7 +563,7 @@ object SwadeDiceRoller {
                         r.joinToString("+")
                     }
                     val prefix = if (count > 1) "${count}d$sides" else "d$sides"
-                    parts.add("$prefix [${rolledGroups.joinToString(", ")}]")
+                    parts.add(sign to "$prefix [${rolledGroups.joinToString(", ")}]")
                 }
                 term.toIntOrNull() != null -> {
                     flatMod += term.toInt() * sign
@@ -486,6 +582,7 @@ object SwadeDiceRoller {
             val rolledGroups = (1..count).map {
                 val r = rollExploding(sides, random)
                 allRolls.addAll(r)
+                signedRollSum += r.sum()
                 r.forEachIndexed { idx, value ->
                     visuals.add(
                         RolledDieVisual(
@@ -502,12 +599,13 @@ object SwadeDiceRoller {
             }
             val prefix = if (count > 1) "${count}d$sides" else "d$sides"
             val typeSuffix = spec.typeLabel?.let { " ($it)" }.orEmpty()
-            parts.add("$prefix$typeSuffix [${rolledGroups.joinToString(", ")}]")
+            parts.add(1 to "$prefix$typeSuffix [${rolledGroups.joinToString(", ")}]")
         }
 
         if (withRaise) {
             val raiseRolls = rollExploding(6, random)
             allRolls.addAll(raiseRolls)
+            signedRollSum += raiseRolls.sum()
             raiseRolls.forEachIndexed { idx, value ->
                 visuals.add(
                     RolledDieVisual(
@@ -520,13 +618,13 @@ object SwadeDiceRoller {
                 )
             }
             val raisePrefix = LocalizationCatalog.tr("model_roll_raise_d6_label", "Raise d6", "Подъём d6", lang)
-            parts.add("$raisePrefix [${raiseRolls.joinToString("+")}]")
+            parts.add(1 to "$raisePrefix [${raiseRolls.joinToString("+")}]")
         }
 
         val baseFlatMod = flatMod
         val bonusFlatTotal = flatDamageBonuses.sumOf { it.value }
         val totalFlatMod = baseFlatMod + bonusFlatTotal
-        val total = (allRolls.sum() + totalFlatMod).coerceAtLeast(0)
+        val total = (signedRollSum + totalFlatMod).coerceAtLeast(0)
         val baseModSuffix = when {
             baseFlatMod > 0 -> " + $baseFlatMod"
             baseFlatMod < 0 -> " - ${-baseFlatMod}"
@@ -536,12 +634,23 @@ object SwadeDiceRoller {
         val detail = if (parts.isEmpty()) {
             "$damageSpec$typedBonusSuffix = $total"
         } else {
-            "${parts.joinToString(" + ")}$baseModSuffix$typedBonusSuffix = $total"
+            val joined = buildString {
+                parts.forEachIndexed { index, (sign, text) ->
+                    if (index == 0) {
+                        if (sign < 0) append('-')
+                        append(text)
+                    } else {
+                        append(if (sign < 0) " - " else " + ")
+                        append(text)
+                    }
+                }
+            }
+            "$joined$baseModSuffix$typedBonusSuffix = $total"
         }
 
         return DiceRollResult(
             label = resultLabel,
-            traitDieSides = strengthDieSides,
+            traitDieSides = primaryDieSides ?: strengthDieSides,
             traitRolls = allRolls,
             wildRolls = emptyList(),
             modifier = totalFlatMod,

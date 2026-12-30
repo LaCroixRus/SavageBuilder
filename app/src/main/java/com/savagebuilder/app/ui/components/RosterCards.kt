@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -268,7 +268,7 @@ fun EmptyRosterCard(
 fun CharacterRosterCard(
     character: SwadeCharacter,
     onOpenSheet: () -> Unit,
-    onExportJson: () -> Unit,
+    onShareJson: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     folder: CharacterFolder? = null,
@@ -371,13 +371,13 @@ fun CharacterRosterCard(
                         modifier = Modifier.testTag("character_menu_dropdown_${character.id}")
                     ) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.roster_export_json)) },
-                            leadingIcon = { Icon(Icons.Default.SaveAlt, contentDescription = null) },
+                            text = { Text(stringResource(R.string.roster_share_json)) },
+                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
-                                onExportJson()
+                                onShareJson()
                             },
-                            modifier = Modifier.testTag("export_json_${character.id}")
+                            modifier = Modifier.testTag("share_json_${character.id}")
                         )
                         val disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                         DropdownMenuItem(
@@ -473,9 +473,11 @@ fun CharacterRosterCard(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
+                if (ancestryBadge != null) {
+                    ModuleSourceBadge(badge = ancestryBadge)
+                }
                 when {
                     isAncestryEmbedded -> EmbeddedAncestryBadge()
-                    ancestryBadge != null -> ModuleSourceBadge(badge = ancestryBadge)
                     ancestry == null -> DisabledModuleBadge()
                 }
                 if (onMoveToFolder != null) {

@@ -50,6 +50,7 @@ import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeDiceRoller
 import com.savagebuilder.app.model.SwadeDie
 import com.savagebuilder.app.model.SwadeHandRules
+import com.savagebuilder.app.model.SwadeShotgunRules
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
 import com.savagebuilder.app.ui.theme.LocalAppLanguageCode
 import com.savagebuilder.app.ui.theme.LocalLocalizationRevision
@@ -66,9 +67,10 @@ internal fun EquippedWeaponCombatCard(
     ambidextrous: Boolean,
     onEquipToHand: (InventoryEntry, EquippedHandState?) -> Unit,
     onStowToBelt: (InventoryEntry) -> Unit,
-    onRollAttack: (InventoryEntry, CombatRangeBand) -> Unit,
-    onRollDamage: (InventoryEntry, Boolean) -> Unit,
+    onRollAttack: (InventoryEntry, CombatRangeBand, Boolean) -> Unit,
+    onRollDamage: (InventoryEntry, Boolean, CombatRangeBand?, Boolean) -> Unit,
     onReloadWeapon: (InventoryEntry) -> Unit,
+    onSwitchShotgunAmmo: (InventoryEntry) -> Unit = {},
     onModifyWeapon: ((InventoryEntry) -> Unit)?
 ) {
     val lang = LocalAppLanguage.current
@@ -76,8 +78,11 @@ internal fun EquippedWeaponCombatCard(
     val locRev = LocalLocalizationRevision.current
     val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
 
-    val profile = remember(entry, lang, langCode, locRev, catalogState.revision) {
-        entry.resolvedProfile(lang)
+    val profile = remember(entry, character.traitSnapshots?.contentHash, character.traitSnapshots?.useEmbeddedIds, lang, langCode, locRev, catalogState.revision) {
+        entry.resolvedProfile(lang, character)
+    }
+    val isShotgun = remember(entry.catalogGearId, catalogState.revision) {
+        SwadeShotgunRules.isShotgun(entry)
     }
     val handedness = remember(entry, catalogState.revision) {
         SwadeHandRules.effectiveHandedness(entry)
@@ -85,8 +90,9 @@ internal fun EquippedWeaponCombatCard(
     val containerName = containerNameMap[entry.containerId]
         ?: containerNameMap[InventoryContainers.WORN_ID]
         ?: InventoryContainers.WORN_NAME
-    val weaponBadge = entry.catalogGearId?.let { catalogState.itemBadges[it] }
-    val isWeaponMissing = entry.catalogGearId != null && entry.catalogGearId !in catalogState.gearMap
+    val weaponBadge = entry.catalogGearId?.let { SwadeCatalog.badgeForCharacterItem(character, it) }
+    val isWeaponEmbedded = entry.catalogGearId?.let { SwadeCatalog.isUsingEmbeddedGear(character, it) } == true
+    val isWeaponMissing = entry.catalogGearId != null && SwadeCatalog.resolveGear(character, entry.catalogGearId) == null
     val handBadgeLabel = when (entry.handState) {
         EquippedHandState.OFF_HAND -> {
             val penLabel = if (ambidextrous) {
@@ -146,54 +152,72 @@ internal fun EquippedWeaponCombatCard(
                             )
                         }
                         if (profile.isModified) {
-                            ModifiedGearBadge(
-                                modifier = Modifier.align(Alignment.CenterVertically)
-                            )
+                            ModifiedGearBadge(modifier = Modifier.align(Alignment.CenterVertically))
+                        }
+                        if (weaponBadge != null) {
+                            ModuleSourceBadge(badge = weaponBadge)
                         }
                         when {
-                            weaponBadge != null -> ModuleSourceBadge(badge = weaponBadge)
+                            isWeaponEmbedded -> EmbeddedTraitBadge()
                             isWeaponMissing -> DisabledModuleBadge()
                         }
                     }
-                    if (onModifyWeapon != null) {
-                        IconButton(
-                            onClick = { onModifyWeapon(entry) },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("weapon_modify_${entry.uid}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoFixHigh,
-                                contentDescription = stringResource(
-                                    R.string.combat_weapon_modify_cd,
-                                    entry.displayName(lang)
-                                ),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (SwadeShotgunRules.canSwitchAmmoType(entry)) {
+                            ShotgunAmmoSwitchButton(
+                                entry = entry,
+                                onClick = { onSwitchShotgunAmmo(entry) },
+                                testTag = "weapon_switch_ammo_${entry.uid}"
                             )
+                        }
+                        if (onModifyWeapon != null) {
+                            IconButton(
+                                onClick = { onModifyWeapon(entry) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("weapon_modify_${entry.uid}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoFixHigh,
+                                    contentDescription = stringResource(
+                                        R.string.combat_weapon_modify_cd,
+                                        entry.displayName(lang)
+                                    ),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
 
-                Surface(
-                    color = if (entry.handState == EquippedHandState.OFF_HAND && !ambidextrous) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
-                    },
-                    shape = CutCornerShape(4.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = handBadgeLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
+                    Surface(
                         color = if (entry.handState == EquippedHandState.OFF_HAND && !ambidextrous) {
-                            MaterialTheme.colorScheme.onErrorContainer
+                            MaterialTheme.colorScheme.errorContainer
                         } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MaterialTheme.colorScheme.primaryContainer
                         },
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                    )
+                        shape = CutCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = handBadgeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (entry.handState == EquippedHandState.OFF_HAND && !ambidextrous) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (isShotgun) {
+                        ShotgunAmmoBadge(entry = entry)
+                    }
                 }
 
                 if (entry.isShield()) {
@@ -242,43 +266,58 @@ internal fun EquippedWeaponCombatCard(
                     val skillName = skillDef?.name(lang) ?: stringResource(R.string.combat_skill_default_name)
                     val skillDie = remember(character.skills, skillId) { character.skillDie(skillId) }
                     val offPenalty = SwadeHandRules.offHandAttackPenalty(character, entry)
+                    val shotgunBonus = if (isShotgun) SwadeShotgunRules.attackBonus(entry) else 0
                     val trademarkBonus = remember(character.edgeIds, character.ancestryId, entry, catalogState.revision) {
                         SwadeCalculator.trademarkBonusForEntry(character, entry)
                     }
-                    val skillMod = (derived.skillModifiers[skillId] ?: 0) + profile.attackBonus + trademarkBonus + offPenalty
+                    val skillMod = (derived.skillModifiers[skillId] ?: 0) + profile.attackBonus +
+                        trademarkBonus + offPenalty + shotgunBonus
+                    val modStr = when {
+                        skillMod > 0 -> " +$skillMod"
+                        skillMod < 0 -> " $skillMod"
+                        else -> ""
+                    }
                     val skillText = if (skillDie < 4) {
-                        val modStr = when {
-                            skillMod > 0 -> " +$skillMod"
-                            skillMod < 0 -> " $skillMod"
-                            else -> ""
-                        }
                         stringResource(R.string.combat_skill_untrained_label, skillName) + modStr
                     } else {
-                        val modStr = when {
-                            skillMod > 0 -> " +$skillMod"
-                            skillMod < 0 -> " $skillMod"
-                            else -> ""
-                        }
                         "$skillName: ${SwadeDie.formatSides(skillDie)}$modStr"
                     }
-                    val damageSpec = profile.fullDamageText
-                    val canRollDmg = remember(profile.baseDamage, profile.extraDamageDice) {
+                    val damageSpec = if (isShotgun) {
+                        SwadeShotgunRules.damageDisplaySummary(entry)
+                    } else {
+                        profile.fullDamageText
+                    }
+                    val canRollDmg = isShotgun || remember(profile.baseDamage, profile.extraDamageDice) {
                         SwadeDiceRoller.canRollDamage(profile.baseDamage) ||
                             profile.extraDamageDice.isNotEmpty()
                     }
-
                     val ammoReq = remember(entry.catalogGearId, lang, langCode, locRev, catalogState.revision) {
                         SwadeAmmoRules.requirementForWeapon(entry.catalogGearId, lang)
                     }
-                    val ammoCount = remember(ammoReq, character.inventoryItems, entry.catalogGearId, catalogState.revision) {
-                        if (ammoReq != null) {
-                            SwadeAmmoRules.availableCountForWeapon(character.inventoryItems, entry.catalogGearId)
-                        } else null
+                    val ammoCount = remember(
+                        ammoReq,
+                        character.inventoryItems,
+                        entry.catalogGearId,
+                        entry.loadedAmmoTypeId,
+                        isShotgun,
+                        catalogState.revision
+                    ) {
+                        when {
+                            isShotgun -> SwadeShotgunRules.availableAmmoForActiveType(character.inventoryItems, entry)
+                            ammoReq != null -> SwadeAmmoRules.availableCountForWeapon(character.inventoryItems, entry.catalogGearId)
+                            else -> null
+                        }
+                    }
+                    val ammoLabel = if (isShotgun) {
+                        SwadeShotgunRules.ammoInventoryLabel(entry, lang)
+                    } else {
+                        ammoReq?.caliberLabel
                     }
                     val maxShots = remember(entry, catalogState.revision) { entry.magazineCapacity() }
-                    val currentMag = if (maxShots != null) {
-                        entry.effectiveLoadedAmmo()
-                    } else null
+                    val currentMag = if (maxShots != null) entry.effectiveLoadedAmmo() else null
+                    val hasReserve = ammoCount == null || ammoCount > 0
+                    val canReload = maxShots != null && currentMag != null && currentMag < maxShots && hasReserve
+                    val isEmptyMag = maxShots != null && currentMag != null && currentMag == 0
 
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -341,16 +380,12 @@ internal fun EquippedWeaponCombatCard(
                                 modifier = Modifier.align(Alignment.CenterVertically)
                             )
                         }
-                        if (ammoReq != null && ammoCount != null) {
+                        if (ammoLabel != null && ammoCount != null) {
                             Text(
-                                text = stringResource(R.string.combat_inline_ammo_pcs, ammoReq.caliberLabel, ammoCount),
+                                text = stringResource(R.string.combat_inline_ammo_pcs, ammoLabel, ammoCount),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (ammoCount > 0) {
-                                    MaterialTheme.colorScheme.secondary
-                                } else {
-                                    MaterialTheme.colorScheme.error
-                                },
+                                color = if (ammoCount > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                                 modifier = Modifier
                                     .align(Alignment.CenterVertically)
                                     .testTag("weapon_ammo_${entry.uid}")
@@ -384,31 +419,26 @@ internal fun EquippedWeaponCombatCard(
                         profile = profile,
                         canRollDmg = canRollDmg,
                         damageSpec = damageSpec,
+                        currentMag = currentMag,
+                        maxShots = maxShots,
+                        canReload = canReload,
+                        hasReserveAmmo = hasReserve,
+                        onReloadWeapon = onReloadWeapon,
                         onRollAttack = onRollAttack,
                         onRollDamage = onRollDamage
                     )
 
-                    if (maxShots != null && currentMag != null) {
-                        val hasReserve = ammoCount == null || ammoCount > 0
-                        val canReload = currentMag < maxShots && hasReserve
-                        val isEmpty = currentMag == 0
+                    if (maxShots != null && currentMag != null && !isEmptyMag) {
                         val isLastRound = currentMag == 1 && maxShots >= 2
                         val reloadBorderColor = when {
-                            isEmpty -> MaterialTheme.colorScheme.error.copy(alpha = if (canReload) 0.9f else 0.7f)
                             isLastRound && canReload -> MaterialTheme.colorScheme.primary
                             canReload -> MaterialTheme.colorScheme.outline
                             else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
                         }
                         val reloadContentColor = when {
-                            isEmpty -> MaterialTheme.colorScheme.error
                             isLastRound && canReload -> MaterialTheme.colorScheme.primary
                             canReload -> MaterialTheme.colorScheme.onSurface
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                        val reloadDisabledColor = if (isEmpty) {
-                            MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         }
                         OutlinedButton(
                             onClick = { onReloadWeapon(entry) },
@@ -417,7 +447,7 @@ internal fun EquippedWeaponCombatCard(
                             border = BorderStroke(1.dp, reloadBorderColor),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = reloadContentColor,
-                                disabledContentColor = reloadDisabledColor
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             ),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier

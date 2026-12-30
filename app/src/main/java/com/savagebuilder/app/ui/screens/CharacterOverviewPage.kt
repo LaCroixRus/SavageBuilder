@@ -123,7 +123,9 @@ fun CharacterOverviewPage(
     val showBundleBanner = missingBundle.totalCount >= 2 ||
         missingBundle.skills.isNotEmpty() ||
         missingBundle.hindrances.isNotEmpty() ||
-        missingBundle.edges.isNotEmpty()
+        missingBundle.edges.isNotEmpty() ||
+        missingBundle.powers.isNotEmpty() ||
+        missingBundle.gear.isNotEmpty()
     val ancestryBadge = if (isAncestryEmbedded) {
         character.ancestrySnapshot?.toModuleBadgeInfo()
     } else {
@@ -221,12 +223,14 @@ fun CharacterOverviewPage(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.align(Alignment.CenterVertically)
                                 )
-                                when {
-                                    isAncestryEmbedded -> EmbeddedAncestryBadge(
+                                if (ancestryBadge != null) {
+                                    ModuleSourceBadge(
+                                        badge = ancestryBadge,
                                         modifier = Modifier.align(Alignment.CenterVertically)
                                     )
-                                    ancestryBadge != null -> ModuleSourceBadge(
-                                        badge = ancestryBadge,
+                                }
+                                when {
+                                    isAncestryEmbedded -> EmbeddedAncestryBadge(
                                         modifier = Modifier.align(Alignment.CenterVertically)
                                     )
                                     ancestry == null -> DisabledModuleBadge(
@@ -532,7 +536,7 @@ fun CharacterOverviewPage(
                                 else -> ""
                             }
                             val isEmbedded = SwadeCatalog.isUsingEmbeddedSkill(character, skill.id)
-                            val sourceBadge = if (isEmbedded) null else SwadeCatalog.badgeForCharacterItem(character, skill.id)
+                            val sourceBadge = SwadeCatalog.badgeForCharacterItem(character, skill.id)
                             val skillEntry = if (isEmbedded) character.traitSnapshots?.skillEntry(skill.id) else null
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -559,10 +563,11 @@ fun CharacterOverviewPage(
                                     )
                                 ) {
                                     Text("${skill.name(lang)}$modLabel", style = MaterialTheme.typography.bodyMedium)
+                                    if (sourceBadge != null) {
+                                        ModuleSourceBadge(badge = sourceBadge)
+                                    }
                                     if (isEmbedded) {
                                         EmbeddedTraitBadge()
-                                    } else if (sourceBadge != null) {
-                                        ModuleSourceBadge(badge = sourceBadge)
                                     }
                                     DieBadge(dieSides = die)
                                     if (isEmbedded && skillEntry != null) {

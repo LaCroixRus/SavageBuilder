@@ -91,7 +91,8 @@ fun AdvancementRewardModal(
     onDefer: () -> Unit,
     onCancelDeferred: () -> Unit,
     onConfirmReward: (AdvanceRewardAction) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isWildCard: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     val evalChar = remember(character, targetStepIndex) {
@@ -270,7 +271,8 @@ fun AdvancementRewardModal(
                                 evalChar = evalChar,
                                 targetStepIndex = targetStepIndex,
                                 selectedEdgeId = selectedEdgeId,
-                                onSelectEdge = { selectedEdgeId = it }
+                                onSelectEdge = { selectedEdgeId = it },
+                                isWildCard = isWildCard
                             )
                             1 -> HighSkillRewardTab(
                                 evalChar = evalChar,

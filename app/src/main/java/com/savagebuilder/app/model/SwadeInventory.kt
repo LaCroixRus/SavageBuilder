@@ -109,6 +109,7 @@ data class InventoryEntry(
     val armorBonus: Int = 0,
     val isAmmoNormalized: Boolean = false,
     val loadedAmmo: Int? = null,
+    val loadedAmmoTypeId: String? = null,
     val handState: EquippedHandState = EquippedHandState.ON_BELT,
     val overrides: ItemCustomOverrides? = null,
     val upgrades: List<GearUpgradeModifier> = emptyList()
@@ -116,28 +117,37 @@ data class InventoryEntry(
     val isModified: Boolean
         get() = (overrides != null && !overrides.isEmpty) || upgrades.isNotEmpty()
 
-    fun resolvedCatalogGear(): SwadeGearDef? = catalogGearId?.let { SwadeCatalog.gearById(it) }
+    fun resolvedCatalogGear(character: SwadeCharacter? = null): SwadeGearDef? =
+        catalogGearId?.let { id ->
+            if (character != null) SwadeCatalog.resolveGear(character, id) else SwadeCatalog.gearById(id)
+        }
 
-    fun resolvedProfile(lang: AppLanguage = AppLanguageHolder.current): ResolvedGearProfile =
-        SwadeGearModifier.resolve(this, lang)
+    fun resolvedProfile(
+        lang: AppLanguage = AppLanguageHolder.current,
+        character: SwadeCharacter? = null
+    ): ResolvedGearProfile =
+        SwadeGearModifier.resolve(this, lang, character)
 
-    fun displayName(lang: AppLanguage = AppLanguageHolder.current): String =
-        SwadeGearModifier.resolve(this, lang).displayName
+    fun displayName(
+        lang: AppLanguage = AppLanguageHolder.current,
+        character: SwadeCharacter? = null
+    ): String =
+        SwadeGearModifier.resolve(this, lang, character).displayName
 
-    fun resolvedCategory(): GearCategory =
-        resolvedCatalogGear()?.category ?: category
+    fun resolvedCategory(character: SwadeCharacter? = null): GearCategory =
+        resolvedCatalogGear(character)?.category ?: category
 
-    fun resolvedUnitCost(): Int =
+    fun resolvedUnitCost(character: SwadeCharacter? = null): Int =
         overrides?.costOverride?.coerceAtLeast(0)
-            ?: resolvedCatalogGear()?.cost
+            ?: resolvedCatalogGear(character)?.cost
             ?: unitCost.coerceAtLeast(0)
 
-    fun resolvedUnitWeightKg(): Double {
+    fun resolvedUnitWeightKg(character: SwadeCharacter? = null): Double {
         overrides?.weightOverrideKg?.takeIf { it.isFinite() }?.coerceAtLeast(0.0)?.let { return it }
-        val gear = resolvedCatalogGear()
+        val gear = resolvedCatalogGear(character)
         if (gear != null) {
             val packSize = if (isAmmoNormalized && gear.category == GearCategory.AMMO) {
-                SwadeAmmoRules.ammoPackSize(gear.id)
+                SwadeAmmoRules.ammoPackSize(gear.id, character)
             } else {
                 1
             }
@@ -146,39 +156,40 @@ data class InventoryEntry(
         return unitWeightKg.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
     }
 
-    fun resolvedParryBonus(): Int =
-        SwadeGearModifier.resolve(this).parryBonus
+    fun resolvedParryBonus(character: SwadeCharacter? = null): Int =
+        SwadeGearModifier.resolve(this, character = character).parryBonus
 
-    fun resolvedArmorBonus(): Int =
-        SwadeGearModifier.resolve(this).armorBonus
+    fun resolvedArmorBonus(character: SwadeCharacter? = null): Int =
+        SwadeGearModifier.resolve(this, character = character).armorBonus
 
-    fun isWeapon(): Boolean {
-        val cat = resolvedCategory()
+    fun isWeapon(character: SwadeCharacter? = null): Boolean {
+        val cat = resolvedCategory(character)
         return cat == GearCategory.MELEE || cat == GearCategory.RANGED
     }
 
-    fun isShield(): Boolean = resolvedCategory() == GearCategory.SHIELD
+    fun isShield(character: SwadeCharacter? = null): Boolean =
+        resolvedCategory(character) == GearCategory.SHIELD
 
-    fun isCombatGear(): Boolean {
-        val cat = resolvedCategory()
+    fun isCombatGear(character: SwadeCharacter? = null): Boolean {
+        val cat = resolvedCategory(character)
         return cat == GearCategory.MELEE || cat == GearCategory.RANGED || cat == GearCategory.SHIELD
     }
 
     fun isHeldInHand(): Boolean = handState != EquippedHandState.ON_BELT && quantity > 0
 
-    fun isModifiableGear(): Boolean {
-        val cat = resolvedCategory()
+    fun isModifiableGear(character: SwadeCharacter? = null): Boolean {
+        val cat = resolvedCategory(character)
         return cat == GearCategory.MELEE ||
             cat == GearCategory.RANGED ||
             cat == GearCategory.ARMOR ||
             cat == GearCategory.SHIELD
     }
 
-    fun magazineCapacity(): Int? =
-        SwadeGearModifier.resolve(this).shots
+    fun magazineCapacity(character: SwadeCharacter? = null): Int? =
+        SwadeGearModifier.resolve(this, character = character).shots
 
-    fun effectiveLoadedAmmo(): Int? {
-        val capacity = magazineCapacity() ?: return null
+    fun effectiveLoadedAmmo(character: SwadeCharacter? = null): Int? {
+        val capacity = magazineCapacity(character) ?: return null
         return (loadedAmmo ?: capacity).coerceIn(0, capacity)
     }
 }

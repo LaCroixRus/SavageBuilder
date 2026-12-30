@@ -352,6 +352,21 @@ object SwadeHandRules {
         }
     }
 
+    fun autoEquipFirstWeaponIfHandsEmpty(character: SwadeCharacter): SwadeCharacter {
+        val sanitized = sanitizeHandLoadout(character)
+        if (sanitized.inventoryItems.any { it.isHeldInHand() }) {
+            return sanitized
+        }
+        val oneArm = hasOneArm(sanitized)
+        val preferred = sanitized.inventoryItems.firstOrNull {
+            it.quantity > 0 &&
+                it.containerId == InventoryContainers.WORN_ID &&
+                it.isWeapon() &&
+                !(oneArm && effectiveHandedness(it) == GearHandedness.TWO_HANDED)
+        } ?: return sanitized
+        return equipItemToHand(sanitized, preferred.uid).first
+    }
+
     fun mergeMatchingBeltEntries(items: List<InventoryEntry>): List<InventoryEntry> {
         val merged = mutableListOf<InventoryEntry>()
         items.forEach { candidate ->
@@ -379,6 +394,7 @@ object SwadeHandRules {
         if (existing.containerId != candidate.containerId) return false
         if (existing.isModified || candidate.isModified) return false
         if (existing.effectiveLoadedAmmo() != candidate.effectiveLoadedAmmo()) return false
+        if (existing.loadedAmmoTypeId != candidate.loadedAmmoTypeId) return false
         return if (candidate.catalogGearId != null) {
             existing.catalogGearId == candidate.catalogGearId &&
                 existing.isAmmoNormalized == candidate.isAmmoNormalized &&

@@ -7,7 +7,9 @@ import com.savagebuilder.app.model.DiceRollResult
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.NaturalWeaponDef
 import com.savagebuilder.app.model.RollKind
+import com.savagebuilder.app.model.CombatRangeBand
 import com.savagebuilder.app.model.SwadeAttribute
+import com.savagebuilder.app.model.SwadeShotgunRules
 import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
@@ -46,6 +48,7 @@ internal fun buildRollModifierBreakdown(
     offHandPenalty: Int = 0,
     isOffHand: Boolean = false,
     itemBonus: Int = 0,
+    shotgunBonus: Int = 0,
     trademarkBonus: Int = 0
 ): String? {
     fun fmt(value: Int): String = if (value > 0) "+$value" else "−${-value}"
@@ -76,6 +79,17 @@ internal fun buildRollModifierBreakdown(
                 "Улучш. %s",
                 lang,
                 fmt(itemBonus)
+            )
+        )
+    }
+    if (shotgunBonus != 0) {
+        parts.add(
+            LocalizationCatalog.tr(
+                "model_shotgun_mod_buckshot",
+                "Buckshot %s",
+                "Картечь %s",
+                lang,
+                fmt(shotgunBonus)
             )
         )
     }
@@ -158,7 +172,8 @@ internal fun buildRollModifierBreakdown(
 }
 
 internal class SheetDiceRollCoordinator(
-    private val host: SheetCoordinatorHost
+    private val host: SheetCoordinatorHost,
+    private val lastAttackRangeProvider: (String) -> CombatRangeBand = { CombatRangeBand.SHORT }
 ) {
     fun rollDice(label: String, dieSides: Int, bonusModifier: Int = 0) {
         val lang = AppLanguageHolder.current
@@ -258,12 +273,23 @@ internal class SheetDiceRollCoordinator(
         host.recordRollResult(result)
     }
 
-    fun rollWeaponDamage(entry: InventoryEntry, withRaise: Boolean = false) {
+    fun rollWeaponDamage(
+        entry: InventoryEntry,
+        withRaise: Boolean = false,
+        rangeBandOverride: CombatRangeBand? = null,
+        doubleBarrel: Boolean = false
+    ) {
         val lang = AppLanguageHolder.current
         val char = host.currentCharacter
         val liveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: entry
         val profile = liveEntry.resolvedProfile(lang)
-        val baseSpec = profile.baseDamage
+        val isShotgun = SwadeShotgunRules.isShotgun(liveEntry)
+        val effectiveBand = if (isShotgun) {
+            SwadeShotgunRules.clampRangeBand(liveEntry, rangeBandOverride ?: lastAttackRangeProvider(liveEntry.uid))
+        } else {
+            CombatRangeBand.SHORT
+        }
+        val baseSpec = if (isShotgun) SwadeShotgunRules.damageFormula(liveEntry, effectiveBand) else profile.baseDamage
         val hasBase = SwadeDiceRoller.canRollDamage(baseSpec)
         val hasExtraDice = profile.extraDamageDice.isNotEmpty()
         if (!hasBase && !hasExtraDice) {
@@ -280,16 +306,29 @@ internal class SheetDiceRollCoordinator(
         }
         val derived = SwadeCalculator.calculateDerivedStats(char)
         val strengthPenalty = derived.attributeModifiers[SwadeAttribute.STRENGTH] ?: 0
-        val rollableSpec = baseSpec?.takeIf { hasBase }
+        val flatBonuses = if (doubleBarrel && SwadeShotgunRules.isDoubleBarrel(liveEntry)) {
+            profile.flatDamageBonuses + SwadeShotgunRules.doubleBarrelDamageBonus(lang)
+        } else {
+            profile.flatDamageBonuses
+        }
+        val rollName = if (isShotgun) {
+            val ammoLabel = SwadeShotgunRules.effectiveAmmoType(liveEntry).shortLabel(lang)
+            val rangeLabel = if (SwadeShotgunRules.effectiveAmmoType(liveEntry) == com.savagebuilder.app.model.ShotgunAmmoType.BUCKSHOT) {
+                ", ${effectiveBand.title(lang)}"
+            } else ""
+            "${profile.displayName} ($ammoLabel$rangeLabel)"
+        } else {
+            profile.displayName
+        }
         val result = SwadeDiceRoller.rollWeaponDamage(
-            weaponName = profile.displayName,
-            damageSpec = rollableSpec ?: "0",
+            weaponName = rollName,
+            damageSpec = baseSpec?.takeIf { hasBase } ?: "0",
             strengthDieSides = char.strengthDie.toInt(),
             withRaise = withRaise,
             lang = lang,
             meleeStrengthPenalty = strengthPenalty,
             extraDamageDice = profile.extraDamageDice,
-            flatDamageBonuses = profile.flatDamageBonuses
+            flatDamageBonuses = flatBonuses
         )
         host.recordRollResult(result)
     }

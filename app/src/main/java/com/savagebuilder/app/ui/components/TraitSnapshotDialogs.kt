@@ -144,6 +144,8 @@ fun UnifiedImportConflictDialog(
                         TraitSnapshotCategory.SKILL -> stringResource(R.string.trait_category_skill)
                         TraitSnapshotCategory.HINDRANCE -> stringResource(R.string.trait_category_hindrance)
                         TraitSnapshotCategory.EDGE -> stringResource(R.string.trait_category_edge)
+                        TraitSnapshotCategory.POWER -> stringResource(R.string.trait_category_power)
+                        TraitSnapshotCategory.GEAR -> stringResource(R.string.trait_category_gear)
                     }
 
                     Surface(
@@ -183,6 +185,13 @@ fun UnifiedImportConflictDialog(
                                     modifier = Modifier.weight(1f)
                                 )
                                 conflict.sourceBadge?.let { ModuleSourceBadge(badge = it) }
+                            }
+                            if (conflict.ownerLabels.isNotEmpty()) {
+                                Text(
+                                    text = conflict.ownerLabels.joinToString(", "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
 
                             Row(

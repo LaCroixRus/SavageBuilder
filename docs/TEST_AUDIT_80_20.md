@@ -1,0 +1,134 @@
+# Объективный аудит тестов 80/20 (`app/src/test`)
+
+Дата снимка: **2026-12-30**
+Конфигурация CI: `.github/workflows/android-ci-release.yml` (двухэтапный прогон: **Stage 1 — Critical 20% Smoke**, **Stage 2 — Remaining 80%**).
+
+---
+
+## 1. Методика и заранее заданные критерии
+
+До ранжирования наборов зафиксированы 4 критерия оценки:
+
+1. **Цена сбоя (0–3):** потеря пользовательских данных, битые сохранения, несовместимость схем JSON, неверный SHA-256 при обновлении APK, поломка математики SWADE или нерабочий каталог.
+2. **Глубина реальной интеграции (0–2):** прогон через реальные сериализаторы, репозитории, калькуляторы и экраны Compose против проверки констант или параметров по умолчанию.
+3. **Уникальность покрытия (0–2):** отсутствие прямого пересечения с более полными наборами.
+4. **Чистота сигнала (0–2):** отсутствие `@Ignore`, подавленных исключений, тавтологий и тривиальных заглушек.
+
+Примечание по подсчёту проверок: использовался воспроизводимый regex по `assert*` / `fail(...)` / Compose `onNode*` / `assertIsDisplayed|DoesNotExist|...` (поэтому цифры отражают плотность явных проверок и могут незначительно отличаться от подсчёта только `org.junit.Assert.*`).
+
+---
+
+## 2. Проверенные факты и опровергнутые гипотезы
+
+- **Объём тестовой базы:** **41** файл, **295** `@Test`-методов, **3 321** проверка (включая Compose-ноды/assertions), **15 806** строк кода.
+- **Типы раннеров (по факту кода на диске):**
+  - **9** чистых JVM-наборов (без Robolectric);
+  - **24** Robolectric-набора (модель/данные/репозитории/каталог, включая `IdentityAndAncestryAndAcknowledgementsTest` без `createComposeRule`);
+  - **8** Compose UI Robolectric-наборов (`createComposeRule`).
+- **Устранение дрейфа SDK:** ранее 2 файла (`Phase1SecurityAndReliabilityTest`, `DataDrivenRulesParityTest`) оставались на `@Config(sdk = [34])`. После аудита оба переведены на **`@Config(sdk = [36])`** — теперь все **32** Robolectric-набора используют единый `sdk = [36]`.
+- **Гипотеза «часть тестов написана, чтобы всегда быть зелёной» — опровергнута по коду:**
+  - `@Ignore`: **0**
+  - `assertTrue(true)` / `assertFalse(false)` / `assertEquals(x, x)`: **0**
+  - `@Test(expected = ...)`: **0**
+  - Тестов с `0` проверок (при корректном разборе `runTest`/`runBlocking`): **0**
+  - Все `4` блока `catch` в тестах (`AppUpdateLogicTest`, `EncodingAndLocalizationParityTest`, `TraitSnapshotsTest` ×2) либо проверяют ожидаемое исключение безопасности/отмены, либо пробрасывают `AssertionError`.
+- **Ограничение данных по времени выполнения (прямое указание):**
+  - Локально измерены **10** наборов (все **8** из Stage 1 + `Phase1SecurityAndReliabilityTest` и `DataDrivenRulesParityTest`), суммарное время **Stage 1 = 14.474 с** (`AppUpdateLogicTest` доминирует с `11.774 с`, остальные 7 вместе — `2.700 с`).
+  - Точное время остальных **31** набора (включая тяжёлые Compose UI-наборы вроде `ComposeUiCujTest`) **локально отсутствует** и будет собрано автоматически в GitHub Actions Step Summary (`Per-suite timings (sorted slowest first)`) после первого прогона нового двухэтапного CI.
+
+---
+
+## 3. Разделение 80/20
+
+### Stage 1 — Критическое ядро (8 из 41 файлов = 19.5%, 64 теста, измерено 14.474 с)
+
+Запускается первым в CI с политикой `fail-fast`: если упало ядро, Stage 2 не тратит время.
+
+| Набор тестов | Раннер | Тестов | Проверок | Измеренное время | Зачем жизненно важен |
+| :--- | :---: | ---: | ---: | ---: | :--- |
+| `SwadeCalculatorTest` | JVM | 17 | 162 | `0.206s` | Базовая математика SWADE: бюджеты, характеристики, конфликты, перегрузка, раны, производные статы |
+| `LocalCharacterRepositoryTest` | Robolectric (36) | 10 | 49 | `1.037s` | Сохранение, чтение, защита от битых файлов, импорт/экспорт, папки |
+| `SchemaVersionTest` | Robolectric (36) | 3 | 33 | `0.173s` | Обратная совместимость старых JSON и последовательные миграции |
+| `FullCharacterSnapshotTest` | Robolectric (36) | 5 | 55 | `0.300s` | Встроенные снимки героя и союзников (включая силы/снаряжение), бейджи, конфликты |
+| `TraitSnapshotsTest` | Robolectric (36) | 12 | 98 | `0.587s` | DoS-защита парсера снимков, diff-анализ, извлечение модулей и ремап ID |
+| `AppUpdateLogicTest` | Robolectric (36) | 11 | 86 | `11.774s` | Контракт SHA-256 с CI (включая единое имя `SavageBuilder.v.X.Y.Z.apk` и legacy `SavageBuilderDebug`), каналы, троттлинг, rate-limit |
+| `SwadeCatalogIntegrityTest` | Robolectric (36) | 4 | 105 | `0.228s` | Целостность JSON-каталогов, уникальность ID, валидность формул урона и ссылок *(см. замечание о жёстких числах ниже)* |
+| `SwadeCatalogRecoveryTest` | Robolectric (36) | 2 | 9 | `0.169s` | Восстановление каталога после временного сбоя чтения |
+
+### Stage 2 — Оставшиеся 80% (33 из 41 файлов = 80.5%, 231 тест)
+
+В CI формируются динамически (вычитанием 8 классов Stage 1 из всех `app/src/test/java/**/*Test.kt`), поэтому новые тестовые файлы автоматически попадают в Stage 2 без ручной правки YAML.
+
+#### Нижние 20% от оставшихся 80% (7 из 33 файлов = 21.2%, 31 тест — кандидаты на пересмотр/консолидацию)
+
+| Набор тестов | Раннер | Тестов | Проверок | Объективная причина низкого приоритета |
+| :--- | :---: | ---: | ---: | :--- |
+| `Phase1SecurityAndReliabilityTest` | Robolectric (36) | 2 | 2 | 1 тест проверяет константу `50..250 МБ`; второй (URL-схемы) стоит перенести в `AppUpdateLogicTest` и убрать отдельный файл |
+| `DataDrivenRulesParityTest` | Robolectric (36) | 4 | 25 | Заметное пересечение с `SwadeCalculatorTest`, `SwadeCatalogIntegrityTest` и `SwadeShotgunRulesTest` |
+| `IdentityAndAncestryAndAcknowledgementsTest` | Robolectric (36) | 3 | 27 | Низкая цена сбоя, содержит проверку отсутствия уже удалённого экрана `acknowledgements_dialog` |
+| `MarkdownLivePreviewTransformationTest` | JVM | 4 | 25 | Узкий визуальный трансформер предпросмотра; сбой не угрожает данным или правилам |
+| `NotesAndPortraitBugfixTest` | Compose UI (36) | 5 | 57 | Точечные фиксы прошлого этапа, пересекаются с `PortraitAndViewModelTest` и `NotesMarkdownCodecTest` |
+| `SwadeAuditRegressionTest` | JVM | 5 | 55 | Смешанный архив разовых правок (транслитерация ID, зоны брони), логичнее разнести по профильным тестам |
+| `SwadeAllyAuditTest` | Robolectric (36) | 8 | 28 | Низкая плотность проверок (`3.5` A/T по этому regex), частичное пересечение с `SwadeAllyTest` и `AllyQuickStatusAndPagerTest` |
+
+Дополнительно отмечен один тривиальный метод в полезном UI-наборе:
+- `UpdateAndDataFolderUiTest.apkVerificationFailed_defaultsCanSaveForManualReinstallToFalse` — проверяет значение параметра по умолчанию в Kotlin data-классе.
+
+---
+
+## 4. Реальные риски и шероховатости для будущих правок
+
+1. **Хрупкие жёсткие количества в `SwadeCatalogIntegrityTest`:** наряду с критически важными инвариантами тест проверяет точное число сущностей базового каталога и будет падать при любом штатном добавлении нового предмета/черты в JSON.
+2. **Контракт `AppUpdateLogicTest.sha256Extractor_matchesCiReleaseBodyContract`:** обновлён, чтобы проверять **и** новое единое имя подписанной предварительной сборки (`SavageBuilder.v.1.1.1.apk`), **и** совместимость со старым форматом `SavageBuilderDebug.v.1.0.6.apk` для исторических релизов.
+3. **Кандидат на повышение в Stage 1:** после получения полных CI-таймингов первым кандидатом является `SwadeInventoryTest` (23 теста, 201 проверка — крупнейший модельный набор).
+
+---
+
+## 5. Полная таблица всех 41 тестовых файлов (проверено по диску)
+
+| № | Файл | Раннер | SDK | Тестов | Проверок | Строк | `@Ignore` | Время |
+| ---: | :--- | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | `AllyQuickStatusAndPagerTest` | Robolectric | 36 | 4 | 29 | 159 | 0 | — |
+| 2 | `AncestrySnapshotTest` | Robolectric | 36 | 6 | 63 | 386 | 0 | — |
+| 3 | `AppUpdateLogicTest` *(Stage 1)* | Robolectric | 36 | 11 | 86 | 517 | 0 | `11.774s` |
+| 4 | `CharacterSheetSixTabsTest` | Compose UI | 36 | 8 | 74 | 374 | 0 | — |
+| 5 | `ComposeUiCujTest` | Compose UI | 36 | 31 | 844 | 2590 | 0 | — |
+| 6 | `CustomModuleTest` | Robolectric | 36 | 7 | 117 | 562 | 0 | — |
+| 7 | `CustomTraitModuleBuilderTest` | JVM | - | 5 | 107 | 357 | 0 | — |
+| 8 | `DataDrivenRulesParityTest` | Robolectric | 36 | 4 | 25 | 122 | 0 | `0.197s` |
+| 9 | `DiceAndWeaponVisualsTest` | Compose UI | 36 | 4 | 56 | 227 | 0 | — |
+| 10 | `EncodingAndLocalizationParityTest` | JVM | - | 2 | 4 | 69 | 0 | — |
+| 11 | `ExternalDataFolderSyncEngineTest` | Robolectric | 36 | 11 | 76 | 399 | 0 | — |
+| 12 | `FullCharacterSnapshotTest` *(Stage 1)* | Robolectric | 36 | 5 | 55 | 540 | 0 | `0.300s` |
+| 13 | `IdentityAndAncestryAndAcknowledgementsTest` | Robolectric | 36 | 3 | 27 | 111 | 0 | — |
+| 14 | `LocalCharacterRepositoryTest` *(Stage 1)* | Robolectric | 36 | 10 | 49 | 325 | 0 | `1.037s` |
+| 15 | `LocalizationModuleTest` | Robolectric | 36 | 5 | 93 | 356 | 0 | — |
+| 16 | `MarkdownLivePreviewTransformationTest` | JVM | - | 4 | 25 | 144 | 0 | — |
+| 17 | `NotesAndPortraitBugfixTest` | Compose UI | 36 | 5 | 57 | 221 | 0 | — |
+| 18 | `NotesMarkdownCodecTest` | JVM | - | 16 | 74 | 245 | 0 | — |
+| 19 | `Phase1SecurityAndReliabilityTest` | Robolectric | 36 | 2 | 2 | 36 | 0 | `0.103s` |
+| 20 | `PortraitAndViewModelTest` | Robolectric | 36 | 5 | 48 | 334 | 0 | — |
+| 21 | `RaceConstructorTest` | JVM | - | 4 | 70 | 398 | 0 | — |
+| 22 | `RollHistoryTest` | Robolectric | 36 | 2 | 10 | 218 | 0 | — |
+| 23 | `RollHistoryUiTest` | Compose UI | 36 | 1 | 33 | 164 | 0 | — |
+| 24 | `SchemaVersionTest` *(Stage 1)* | Robolectric | 36 | 3 | 33 | 152 | 0 | `0.173s` |
+| 25 | `SwadeAdvancementEngineTest` | JVM | - | 6 | 46 | 260 | 0 | — |
+| 26 | `SwadeAllyAuditTest` | Robolectric | 36 | 8 | 28 | 396 | 0 | — |
+| 27 | `SwadeAllyTest` | Robolectric | 36 | 17 | 144 | 520 | 0 | — |
+| 28 | `SwadeAuditRegressionTest` | JVM | - | 5 | 55 | 297 | 0 | — |
+| 29 | `SwadeCalculatorTest` *(Stage 1)* | JVM | - | 17 | 162 | 631 | 0 | `0.206s` |
+| 30 | `SwadeCatalogIntegrityTest` *(Stage 1)* | Robolectric | 36 | 4 | 105 | 329 | 0 | `0.228s` |
+| 31 | `SwadeCatalogRecoveryTest` *(Stage 1)* | Robolectric | 36 | 2 | 9 | 76 | 0 | `0.169s` |
+| 32 | `SwadeGearConstructorAndModifierTest` | JVM | - | 4 | 74 | 329 | 0 | — |
+| 33 | `SwadeGearRequirementsTest` | Robolectric | 36 | 3 | 25 | 99 | 0 | — |
+| 34 | `SwadeHandRulesTest` | Robolectric | 36 | 6 | 66 | 396 | 0 | — |
+| 35 | `SwadeInventoryTest` | Robolectric | 36 | 23 | 201 | 1361 | 0 | — |
+| 36 | `SwadeJsonWriterAndKeysTest` | JVM | - | 4 | 58 | 280 | 0 | — |
+| 37 | `SwadeMagicRulesTest` | Robolectric | 36 | 3 | 50 | 244 | 0 | — |
+| 38 | `SwadeShotgunRulesTest` | Robolectric | 36 | 10 | 83 | 409 | 0 | — |
+| 39 | `TrademarkWeaponTest` | Compose UI | 36 | 6 | 26 | 246 | 0 | — |
+| 40 | `TraitSnapshotsTest` *(Stage 1)* | Robolectric | 36 | 12 | 98 | 695 | 0 | `0.587s` |
+| 41 | `UpdateAndDataFolderUiTest` | Compose UI | 36 | 7 | 34 | 232 | 0 | — |
+| **Итого** | **41 файл** | **9 JVM / 24 Robo / 8 UI** | **36** | **295** | **3 321** | **15 806** | **0** | **Stage 1: 14.474s** |
+
+*(Примечание: `—` означает отсутствие актуального локального XML-отчёта для этого класса; полная сортированная таблица длительностей будет публиковаться в GitHub Actions Step Summary на каждом прогоне.)*

@@ -145,12 +145,14 @@ fun CharacterSheetStep(
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.align(Alignment.CenterVertically)
                                 )
-                                when {
-                                    isAncestryEmbedded -> EmbeddedAncestryBadge(
+                                if (ancestryBadge != null) {
+                                    ModuleSourceBadge(
+                                        badge = ancestryBadge,
                                         modifier = Modifier.align(Alignment.CenterVertically)
                                     )
-                                    ancestryBadge != null -> ModuleSourceBadge(
-                                        badge = ancestryBadge,
+                                }
+                                when {
+                                    isAncestryEmbedded -> EmbeddedAncestryBadge(
                                         modifier = Modifier.align(Alignment.CenterVertically)
                                     )
                                     ancestry == null -> DisabledModuleBadge(
@@ -373,7 +375,7 @@ fun CharacterSheetStep(
                     val emptyText = stringResource(R.string.common_empty)
                     val gearValueText = remember(character.gearIds, emptyText, lang, langCode, locRev, catalogState.revision) {
                         val counts = character.gearIds
-                            .mapNotNull { SwadeCatalog.gearById(it) }
+                            .mapNotNull { SwadeCatalog.resolveGear(character, it) }
                             .groupingBy { it }
                             .eachCount()
                         if (counts.isEmpty()) emptyText else {

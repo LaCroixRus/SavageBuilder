@@ -38,6 +38,7 @@ object CustomBadgeColors {
     const val THIRD_PARTY_BADGE_COLOR_HEX = "#4A148C"
 
     val PALETTE: List<BadgeColorPreset> = listOf(
+        BadgeColorPreset(THIRD_PARTY_BADGE_COLOR_HEX, "Тёмно-фиолетовый", "Deep Purple"),
         BadgeColorPreset("#7B1FA2", "Аметист", "Amethyst"),
         BadgeColorPreset("#5E35B1", "Индиго", "Indigo"),
         BadgeColorPreset("#1E88E5", "Лазурит", "Cobalt"),
@@ -51,6 +52,22 @@ object CustomBadgeColors {
     )
 
     private val HEX_COLOR_REGEX = Regex("^#?([0-9a-fA-F]{6})$")
+
+    fun isThirdPartyBadge(badgeText: String?): Boolean =
+        sanitizeBadgeText(badgeText.orEmpty()).equals(THIRD_PARTY_BADGE_TEXT, ignoreCase = true)
+
+    fun defaultColorForBadge(badgeText: String?): String =
+        if (isThirdPartyBadge(badgeText)) THIRD_PARTY_BADGE_COLOR_HEX else DEFAULT_BADGE_COLOR_HEX
+
+    fun resolveBadgeColorHex(badgeText: String?, rawColorHex: String?): String {
+        val normalized = normalizeHexColor(rawColorHex.orEmpty())
+        return when {
+            isThirdPartyBadge(badgeText) && (normalized == null || normalized == DEFAULT_BADGE_COLOR_HEX) ->
+                THIRD_PARTY_BADGE_COLOR_HEX
+            normalized != null -> normalized
+            else -> defaultColorForBadge(badgeText)
+        }
+    }
 
     fun sanitizeBadgeText(raw: String): String {
         val collapsed = raw.trim().replace(Regex("\\s+"), " ")
@@ -162,14 +179,16 @@ data class CustomModuleMetadata(
             else -> CustomModuleFilterType.PACKAGES
         }
 
-    fun toBadgeInfo(): ModuleBadgeInfo = ModuleBadgeInfo(
-        moduleId = id,
-        moduleName = name,
-        badgeText = CustomBadgeColors.sanitizeBadgeText(badgeText)
-            .ifBlank { suggestBadgeFromName(name) },
-        badgeColorHex = CustomBadgeColors.normalizeHexColor(badgeColorHex)
-            ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
-    )
+    fun toBadgeInfo(): ModuleBadgeInfo {
+        val resolvedBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
+            .ifBlank { suggestBadgeFromName(name) }
+        return ModuleBadgeInfo(
+            moduleId = id,
+            moduleName = name,
+            badgeText = resolvedBadge,
+            badgeColorHex = CustomBadgeColors.resolveBadgeColorHex(resolvedBadge, badgeColorHex)
+        )
+    }
 
     companion object {
         const val MODULE_ORIGIN_IMPORTED = "imported"

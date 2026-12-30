@@ -44,11 +44,12 @@ fun WeaponsCombatCard(
     onRollDualAttack: () -> Unit = {},
     onEquipToHand: (InventoryEntry, EquippedHandState?) -> Unit = { _, _ -> },
     onStowToBelt: (InventoryEntry) -> Unit = {},
-    onRollAttack: (InventoryEntry, CombatRangeBand) -> Unit,
-    onRollDamage: (InventoryEntry, Boolean) -> Unit,
+    onRollAttack: (InventoryEntry, CombatRangeBand, Boolean) -> Unit,
+    onRollDamage: (InventoryEntry, Boolean, CombatRangeBand?, Boolean) -> Unit,
     onRollNaturalAttack: (NaturalWeaponDef) -> Unit = {},
     onRollNaturalDamage: (NaturalWeaponDef, Boolean) -> Unit = { _, _ -> },
     onReloadWeapon: (InventoryEntry) -> Unit = {},
+    onSwitchShotgunAmmo: (InventoryEntry) -> Unit = {},
     onModifyWeapon: ((InventoryEntry) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
@@ -175,6 +176,7 @@ fun WeaponsCombatCard(
                             onRollAttack = onRollAttack,
                             onRollDamage = onRollDamage,
                             onReloadWeapon = onReloadWeapon,
+                            onSwitchShotgunAmmo = onSwitchShotgunAmmo,
                             onModifyWeapon = onModifyWeapon
                         )
                     }

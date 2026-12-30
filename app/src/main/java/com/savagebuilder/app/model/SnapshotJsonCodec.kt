@@ -28,14 +28,14 @@ inline fun <R> runCancellableCatching(block: () -> R): Result<R> {
  * before DOM allocation (`JSONObject(raw)`) to prevent stack overflow and OOM DoS.
  */
 object SnapshotJsonGuard {
-    const val MAX_CHARACTER_JSON_BYTES = 12_000_000
+    const val MAX_CHARACTER_JSON_BYTES = 16_000_000
     const val MAX_CHARACTER_JSON_DEPTH = 32
-    const val MAX_CHARACTER_JSON_NODES = 60_000
+    const val MAX_CHARACTER_JSON_NODES = 180_000
 
-    const val MAX_SNAPSHOT_JSON_BYTES = 180_000
-    const val MAX_SNAPSHOT_NODES = 10_000
-    const val MAX_TRAIT_SNAPSHOTS_JSON_BYTES = 300_000
-    const val MAX_TRAIT_SNAPSHOTS_NODES = 18_000
+    const val MAX_SNAPSHOT_JSON_BYTES = 360_000
+    const val MAX_SNAPSHOT_NODES = 20_000
+    const val MAX_TRAIT_SNAPSHOTS_JSON_BYTES = 1_500_000
+    const val MAX_TRAIT_SNAPSHOTS_NODES = 80_000
 
     fun checkRawJsonLimits(
         raw: String,
@@ -301,14 +301,14 @@ object SnapshotJsonCodec {
         sourceBadgeColorHex: String?
     ): ModuleBadgeInfo? {
         val badgeText = sourceBadgeText?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        val cleanBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
         val moduleId = sourceModuleId?.trim()?.takeIf { it.isNotBlank() } ?: "embedded"
-        val moduleName = sourceModuleName?.trim()?.takeIf { it.isNotBlank() } ?: badgeText
-        val color = CustomBadgeColors.normalizeHexColor(sourceBadgeColorHex.orEmpty())
-            ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+        val moduleName = sourceModuleName?.trim()?.takeIf { it.isNotBlank() } ?: cleanBadge
+        val color = CustomBadgeColors.resolveBadgeColorHex(cleanBadge, sourceBadgeColorHex)
         return ModuleBadgeInfo(
             moduleId = moduleId,
             moduleName = moduleName,
-            badgeText = CustomBadgeColors.sanitizeBadgeText(badgeText),
+            badgeText = cleanBadge,
             badgeColorHex = color
         )
     }

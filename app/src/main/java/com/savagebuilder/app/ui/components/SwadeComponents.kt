@@ -377,7 +377,8 @@ fun DiceRollFloatingPopup(
     result: DiceRollResult?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    autoDismissMs: Long? = 3500L
+    autoDismissMs: Long? = 3500L,
+    onCheckExtraCritFail: ((String) -> Unit)? = null
 ) {
     var displayedResult by remember { mutableStateOf<DiceRollResult?>(null) }
     if (result != null) {
@@ -561,15 +562,25 @@ fun DiceRollFloatingPopup(
                                 else -> ""
                             }
                             val rolledDieSides = minOf(active.traitDieSides, 12)
-                            val base = stringResource(
-                                R.string.dice_breakdown_format,
-                                rolledDieSides,
-                                active.traitRolls.joinToString("+"),
-                                modStr,
-                                active.traitTotal,
-                                active.wildRolls.joinToString("+"),
-                                active.wildTotal
-                            )
+                            val base = if (active.wildRolls.isEmpty()) {
+                                stringResource(
+                                    R.string.ally_extra_roll_breakdown,
+                                    rolledDieSides,
+                                    active.traitRolls.joinToString("+"),
+                                    modStr,
+                                    active.traitTotal
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.dice_breakdown_format,
+                                    rolledDieSides,
+                                    active.traitRolls.joinToString("+"),
+                                    modStr,
+                                    active.traitTotal,
+                                    active.wildRolls.joinToString("+"),
+                                    active.wildTotal
+                                )
+                            }
                             if (!active.detailText.isNullOrBlank()) "$base\n${active.detailText}" else base
                         }
                         Text(
@@ -577,6 +588,23 @@ fun DiceRollFloatingPopup(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (active.canCheckExtraCritFail && onCheckExtraCritFail != null) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { onCheckExtraCritFail(active.label) },
+                                shape = CutCornerShape(6.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("dice_popup_extra_crit_check_btn")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.ally_extra_crit_check_btn),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
                     }
                     if (!active.magazineWarning.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(6.dp))

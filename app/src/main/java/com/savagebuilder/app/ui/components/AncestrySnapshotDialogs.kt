@@ -248,8 +248,7 @@ fun SaveAncestryAsModuleDialog(
     }
     var colorHex by remember(snapshot) {
         mutableStateOf(
-            CustomBadgeColors.normalizeHexColor(snapshot.sourceBadgeColorHex.orEmpty())
-                ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+            CustomBadgeColors.resolveBadgeColorHex(badgeInput, snapshot.sourceBadgeColorHex.orEmpty())
         )
     }
     var hexInput by remember(colorHex) { mutableStateOf(colorHex) }

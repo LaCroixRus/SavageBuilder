@@ -9,7 +9,8 @@ internal object SwadeEdgePrerequisites {
     fun checkEdgePrerequisites(
         edge: SwadeEdgeDef,
         character: SwadeCharacter,
-        lang: AppLanguage = AppLanguageHolder.current
+        lang: AppLanguage = AppLanguageHolder.current,
+        isWildCard: Boolean = true
     ): Pair<Boolean, String?> {
         val conflictReason = SwadeConflictRules.edgeConflictReason(edge.id, character, lang)
         if (conflictReason != null) {
@@ -17,7 +18,7 @@ internal object SwadeEdgePrerequisites {
         }
 
         for (req in edge.requirements) {
-            val (ok, reason) = evaluateRequirement(req, character, lang)
+            val (ok, reason) = evaluateRequirement(req, character, lang, isWildCard)
             if (!ok) return false to reason
         }
         return true to null
@@ -26,10 +27,20 @@ internal object SwadeEdgePrerequisites {
     private fun evaluateRequirement(
         req: EdgeRequirement,
         character: SwadeCharacter,
-        lang: AppLanguage
+        lang: AppLanguage,
+        isWildCard: Boolean
     ): Pair<Boolean, String?> {
         return when (req) {
-            EdgeRequirement.WildCardReq -> true to null
+            EdgeRequirement.WildCardReq -> if (isWildCard) {
+                true to null
+            } else {
+                false to LocalizationCatalog.tr(
+                    key = "model_prereq_wild_card",
+                    defaultEn = "Requires Wild Card",
+                    legacyRu = "Требуется Дикая Карта",
+                    lang = lang
+                )
+            }
             is EdgeRequirement.RankReq -> {
                 val rank = SwadeRank.fromId(character.rank)
                 if (rank.ordinal >= req.minRank.ordinal) true to null
@@ -94,7 +105,7 @@ internal object SwadeEdgePrerequisites {
                 }
             }
             is EdgeRequirement.OrReq -> {
-                val results = req.children.map { evaluateRequirement(it, character, lang) }
+                val results = req.children.map { evaluateRequirement(it, character, lang, isWildCard) }
                 if (results.any { it.first }) true to null
                 else {
                     val orSep = LocalizationCatalog.tr("model_prereq_or_sep", " or ", " или ", lang)

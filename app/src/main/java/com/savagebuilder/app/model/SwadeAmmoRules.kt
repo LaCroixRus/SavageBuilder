@@ -32,9 +32,11 @@ object SwadeAmmoRules {
 
     private val PACK_SUFFIX_REGEX = Regex("""\s*\([^)]*(?:шт\.|выстр\.|pcs|shots?|rnds?|pack)\)\s*$""", RegexOption.IGNORE_CASE)
 
-    fun ammoPackSize(catalogGearId: String?): Int {
+    fun ammoPackSize(catalogGearId: String?, character: SwadeCharacter? = null): Int {
         if (catalogGearId == null) return 1
-        return SwadeCatalog.gearById(catalogGearId)?.ammoPackSize?.takeIf { it > 0 } ?: 1
+        val def = if (character != null) SwadeCatalog.resolveGear(character, catalogGearId)
+        else SwadeCatalog.gearById(catalogGearId)
+        return def?.ammoPackSize?.takeIf { it > 0 } ?: 1
     }
 
     fun ammoCleanName(
@@ -48,7 +50,8 @@ object SwadeAmmoRules {
 
     fun ammoShortLabel(
         catalogGearId: String,
-        lang: AppLanguage = AppLanguageHolder.current
+        lang: AppLanguage = AppLanguageHolder.current,
+        character: SwadeCharacter? = null
     ): String {
         val pair = SHORT_LABELS[catalogGearId]
         if (pair != null) {
@@ -59,16 +62,20 @@ object SwadeAmmoRules {
                 lang = lang
             )
         }
-        return SwadeCatalog.gearById(catalogGearId)?.let { ammoCleanName(it, lang) }
-            ?: catalogGearId
+        val def = if (character != null) SwadeCatalog.resolveGear(character, catalogGearId)
+        else SwadeCatalog.gearById(catalogGearId)
+        return def?.let { ammoCleanName(it, lang) } ?: catalogGearId
     }
 
     fun requirementForWeapon(
         catalogGearId: String?,
-        lang: AppLanguage = AppLanguageHolder.current
+        lang: AppLanguage = AppLanguageHolder.current,
+        character: SwadeCharacter? = null
     ): WeaponAmmoRequirement? {
         if (catalogGearId == null) return null
-        val ammoIds = SwadeCatalog.gearById(catalogGearId)?.ammoGearIds.orEmpty()
+        val def = if (character != null) SwadeCatalog.resolveGear(character, catalogGearId)
+        else SwadeCatalog.gearById(catalogGearId)
+        val ammoIds = def?.ammoGearIds.orEmpty()
             .filter { it.isNotBlank() }
         if (ammoIds.isEmpty()) return null
         val label = if (ammoIds.size > 1 && ammoIds.all { it in SHOTGUN_12G_IDS }) {
@@ -79,7 +86,7 @@ object SwadeAmmoRules {
                 lang = lang
             )
         } else {
-            ammoShortLabel(ammoIds.first(), lang)
+            ammoShortLabel(ammoIds.first(), lang, character)
         }
         return WeaponAmmoRequirement(
             ammoGearIds = ammoIds,

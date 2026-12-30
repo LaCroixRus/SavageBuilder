@@ -169,7 +169,7 @@ fun TraitsInteractiveCard(
                         val hindBadge = stringResource(R.string.traits_hindrance_badge, h.level.title(lang))
                         val hindPts = stringResource(R.string.traits_hindrance_pts, h.level.points)
                         val isEmbedded = SwadeCatalog.isUsingEmbeddedHindrance(character, h.id)
-                        val sourceBadge = if (isEmbedded) null else SwadeCatalog.badgeForCharacterItem(character, h.id)
+                        val sourceBadge = SwadeCatalog.badgeForCharacterItem(character, h.id)
                         val saveBundle = if (isEmbedded) {
                             character.traitSnapshots?.hindranceEntry(h.id)?.let {
                                 MissingEmbeddedBundle(hindrances = listOf(it))
@@ -223,7 +223,7 @@ fun TraitsInteractiveCard(
                             stringResource(R.string.traits_edge_reqs, e.reqSummary(lang))
                         } else null
                         val isEmbedded = SwadeCatalog.isUsingEmbeddedEdge(character, e.id)
-                        val sourceBadge = if (isEmbedded) null else SwadeCatalog.badgeForCharacterItem(character, e.id)
+                        val sourceBadge = SwadeCatalog.badgeForCharacterItem(character, e.id)
                         val saveBundle = if (isEmbedded) {
                             character.traitSnapshots?.edgeEntry(e.id)?.let {
                                 MissingEmbeddedBundle(edges = listOf(it))
@@ -295,10 +295,11 @@ private fun TraitChipButton(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            if (sourceBadge != null) {
+                ModuleSourceBadge(badge = sourceBadge)
+            }
             if (isEmbedded) {
                 EmbeddedTraitBadge()
-            } else if (sourceBadge != null) {
-                ModuleSourceBadge(badge = sourceBadge)
             }
             Icon(
                 imageVector = Icons.Default.Info,
@@ -360,13 +361,14 @@ fun TraitDetailDialog(
                         text = trait.title,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
-                    if (trait.isEmbedded) {
-                        EmbeddedTraitBadge(
-                            modifier = Modifier.align(Alignment.CenterVertically)
-                        )
-                    } else if (trait.sourceBadge != null) {
+                    if (trait.sourceBadge != null) {
                         ModuleSourceBadge(
                             badge = trait.sourceBadge,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                    }
+                    if (trait.isEmbedded) {
+                        EmbeddedTraitBadge(
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }

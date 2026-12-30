@@ -233,8 +233,7 @@ fun ModuleBadgeLivePreview(
 ) {
     val cleanBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
         .ifBlank { "Mod" }
-    val normalizedColor = CustomBadgeColors.normalizeHexColor(badgeColorHex)
-        ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+    val normalizedColor = CustomBadgeColors.resolveBadgeColorHex(cleanBadge, badgeColorHex)
     val previewBadge = ModuleBadgeInfo(
         moduleId = "preview",
         moduleName = moduleName.ifBlank { "Module" },

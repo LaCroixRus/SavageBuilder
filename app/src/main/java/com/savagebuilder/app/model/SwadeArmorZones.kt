@@ -69,14 +69,14 @@ object SwadeArmorZones {
                 .filter {
                     it.containerId == InventoryContainers.WORN_ID &&
                         it.quantity > 0 &&
-                        it.resolvedCategory() == GearCategory.ARMOR
+                        it.resolvedCategory(character) == GearCategory.ARMOR
                 }
         } else {
             emptyList()
         }
 
         val draftArmorDefs = if (!useStructuredWorn) {
-            character.gearIds.mapNotNull { SwadeCatalog.gearById(it) }
+            character.gearIds.mapNotNull { SwadeCatalog.resolveGear(character, it) }
                 .filter { it.category == GearCategory.ARMOR }
         } else {
             emptyList()
@@ -88,15 +88,15 @@ object SwadeArmorZones {
         ArmorBodyZone.entries.forEach { zone ->
             if (useStructuredWorn) {
                 val covering = wornArmorItems.filter { entry ->
-                    val profile = entry.resolvedProfile(lang)
+                    val profile = entry.resolvedProfile(lang, character)
                     val zones = parseCoverageZones(profile.coverageRu ?: profile.coverageEn)
                     zone in zones
                 }
-                val bestWorn = covering.maxOfOrNull { it.resolvedArmorBonus() } ?: 0
+                val bestWorn = covering.maxOfOrNull { it.resolvedArmorBonus(character) } ?: 0
                 zoneArmor[zone] = bestWorn + natural
                 zoneSources[zone] = covering.map { entry ->
-                    val bonus = entry.resolvedArmorBonus()
-                    val name = entry.displayName(lang)
+                    val bonus = entry.resolvedArmorBonus(character)
+                    val name = entry.displayName(lang, character)
                     if (bonus > 0) "$name (+$bonus)" else name
                 }
             } else {

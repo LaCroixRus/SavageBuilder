@@ -5,7 +5,9 @@ data class ExtractedModuleResult(
     val ancestryIdMap: Map<String, String> = emptyMap(),
     val skillIdMap: Map<String, String> = emptyMap(),
     val hindranceIdMap: Map<String, String> = emptyMap(),
-    val edgeIdMap: Map<String, String> = emptyMap()
+    val edgeIdMap: Map<String, String> = emptyMap(),
+    val powerIdMap: Map<String, String> = emptyMap(),
+    val gearIdMap: Map<String, String> = emptyMap()
 )
 
 object TraitSnapshotModuleBuilder {
@@ -23,13 +25,14 @@ object TraitSnapshotModuleBuilder {
             ?: bundle.edges.firstOrNull()?.item?.let { it.nameEn.ifBlank { it.nameRu } }
             ?: bundle.hindrances.firstOrNull()?.item?.let { it.nameEn.ifBlank { it.nameRu } }
             ?: bundle.skills.firstOrNull()?.item?.let { it.nameEn.ifBlank { it.nameRu } }
+            ?: bundle.powers.firstOrNull()?.item?.let { it.nameEn.ifBlank { it.nameRu } }
+            ?: bundle.gear.firstOrNull()?.item?.let { it.nameEn.ifBlank { it.nameRu } }
             ?: "Custom Traits"
 
         val cleanName = moduleName.trim().ifBlank { fallbackName }.take(60)
         val cleanBadge = CustomBadgeColors.sanitizeBadgeText(badgeText)
             .ifBlank { CustomModuleMetadata.suggestBadgeFromName(cleanName) }
-        val cleanColor = CustomBadgeColors.normalizeHexColor(badgeColorHex)
-            ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+        val cleanColor = CustomBadgeColors.resolveBadgeColorHex(cleanBadge, badgeColorHex)
 
         val slug = SwadeIdUtils.transliterateCyrillicToAscii(cleanName)
             .lowercase()
@@ -44,6 +47,8 @@ object TraitSnapshotModuleBuilder {
                     ?: bundle.skills.firstOrNull()?.sourceModuleId?.takeIf { it.isNotBlank() && it != "embedded" }
                     ?: bundle.hindrances.firstOrNull()?.sourceModuleId?.takeIf { it.isNotBlank() && it != "embedded" }
                     ?: bundle.edges.firstOrNull()?.sourceModuleId?.takeIf { it.isNotBlank() && it != "embedded" }
+                    ?: bundle.powers.firstOrNull()?.sourceModuleId?.takeIf { it.isNotBlank() && it != "embedded" }
+                    ?: bundle.gear.firstOrNull()?.sourceModuleId?.takeIf { it.isNotBlank() && it != "embedded" }
             } else null)
             ?: "custom_traits_$slug"
         val safeModId = if (rawModId.startsWith("custom_")) rawModId else "custom_$rawModId"
@@ -52,6 +57,8 @@ object TraitSnapshotModuleBuilder {
             bundle.skills.isEmpty() &&
             bundle.hindrances.isEmpty() &&
             bundle.edges.isEmpty() &&
+            bundle.powers.isEmpty() &&
+            bundle.gear.isEmpty() &&
             bundle.ancestry.ancestry.abilities.all { ab ->
                 ab.isCustomAbility || SwadeRaceConstructorCatalog.templateById(ab.abilityId) != null
             }
@@ -76,7 +83,9 @@ object TraitSnapshotModuleBuilder {
             ancestries = listOfNotNull(bundle.ancestry?.ancestry),
             skills = bundle.skills.map { it.item },
             hindrances = bundle.hindrances.map { it.item },
-            edges = bundle.edges.map { it.item }
+            edges = bundle.edges.map { it.item },
+            powers = bundle.powers.map { it.item },
+            gear = bundle.gear.map { it.item }
         )
         return pkg.copy(metadata = pkg.metadata.copy(counts = pkg.recomputeCounts()))
     }
@@ -90,7 +99,9 @@ object TraitSnapshotModuleBuilder {
         existingSkillIds: Set<String>,
         existingHindranceIds: Set<String>,
         existingEdgeIds: Set<String>,
-        existingGroupIds: Set<String> = emptySet()
+        existingGroupIds: Set<String> = emptySet(),
+        existingPowerIds: Set<String> = emptySet(),
+        existingGearIds: Set<String> = emptySet()
     ): Pair<CustomModulePackage, ExtractedModuleResult> {
         fun uniqueCandidate(originalId: String, defaultSuffix: String, taken: MutableSet<String>): String {
             val suffix = originalId.substringAfter(':').ifBlank { defaultSuffix }
@@ -159,6 +170,19 @@ object TraitSnapshotModuleBuilder {
             )
         }
 
+        val takenPowers = existingPowerIds.toMutableSet()
+        val powerMap = pkg.powers.associate { it.id to uniqueCandidate(it.id, "power", takenPowers) }
+        val remappedPowers = pkg.powers.map { it.copy(id = powerMap[it.id] ?: it.id) }
+
+        val takenGear = existingGearIds.toMutableSet()
+        val gearMap = pkg.gear.associate { it.id to uniqueCandidate(it.id, "gear", takenGear) }
+        val remappedGear = pkg.gear.map { g ->
+            g.copy(
+                id = gearMap[g.id] ?: g.id,
+                ammoGearIds = g.ammoGearIds.map { aid -> gearMap[aid] ?: aid }
+            )
+        }
+
         val takenAncestries = existingAncestryIds.toMutableSet()
         val ancestryMap = pkg.ancestries.associate { it.id to uniqueCandidate(it.id, "race", takenAncestries) }
         val remappedAncestries = pkg.ancestries.map { anc ->
@@ -169,9 +193,10 @@ object TraitSnapshotModuleBuilder {
                 skillModifiers = anc.skillModifiers.mapKeys { (k, _) -> skillMap[k] ?: k },
                 racialHindranceIds = anc.racialHindranceIds.map { hindranceMap[it] ?: it },
                 racialEdgeIds = anc.racialEdgeIds.map { edgeMap[it] ?: it },
+                racialPowerIds = anc.racialPowerIds.map { powerMap[it] ?: it },
                 abilities = anc.abilities.map { entry ->
                     val newTargetId = entry.targetId?.let { tid ->
-                        skillMap[tid] ?: edgeMap[tid] ?: hindranceMap[tid] ?: tid
+                        skillMap[tid] ?: edgeMap[tid] ?: hindranceMap[tid] ?: powerMap[tid] ?: tid
                     }
                     entry.copy(
                         abilityId = abilityMap[entry.abilityId] ?: entry.abilityId,
@@ -186,7 +211,9 @@ object TraitSnapshotModuleBuilder {
             ancestries = remappedAncestries,
             skills = remappedSkills,
             hindrances = remappedHindrances,
-            edges = remappedEdges
+            edges = remappedEdges,
+            powers = remappedPowers,
+            gear = remappedGear
         )
         val countedPkg = finalPkg.copy(metadata = finalPkg.metadata.copy(counts = finalPkg.recomputeCounts()))
         return countedPkg to ExtractedModuleResult(
@@ -194,7 +221,9 @@ object TraitSnapshotModuleBuilder {
             ancestryIdMap = ancestryMap,
             skillIdMap = skillMap,
             hindranceIdMap = hindranceMap,
-            edgeIdMap = edgeMap
+            edgeIdMap = edgeMap,
+            powerIdMap = powerMap,
+            gearIdMap = gearMap
         )
     }
 
@@ -217,6 +246,8 @@ object TraitSnapshotModuleBuilder {
             if (bundle.skills.isNotEmpty()) add("Skills: ${bundle.skills.size}")
             if (bundle.hindrances.isNotEmpty()) add("Hindrances: ${bundle.hindrances.size}")
             if (bundle.edges.isNotEmpty()) add("Edges: ${bundle.edges.size}")
+            if (bundle.powers.isNotEmpty()) add("Powers: ${bundle.powers.size}")
+            if (bundle.gear.isNotEmpty()) add("Gear: ${bundle.gear.size}")
         }
         return parts.joinToString(" • ").take(600)
     }

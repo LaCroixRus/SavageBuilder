@@ -52,17 +52,21 @@ fun SaveBundleAsModuleDialog(
                 ?: bundle.edges.firstOrNull()?.sourceBadgeText
                 ?: bundle.hindrances.firstOrNull()?.sourceBadgeText
                 ?: bundle.skills.firstOrNull()?.sourceBadgeText
+                ?: bundle.powers.firstOrNull()?.sourceBadgeText
+                ?: bundle.gear.firstOrNull()?.sourceBadgeText
                 ?: CustomModuleMetadata.suggestBadgeFromName(defaultTitle)
         )
     }
-    val initialColor = remember(bundle) {
-        CustomBadgeColors.normalizeHexColor(
-            bundle.ancestry?.sourceBadgeColorHex
+    val initialColor = remember(bundle, suggestedBadge) {
+        CustomBadgeColors.resolveBadgeColorHex(
+            badgeText = suggestedBadge,
+            rawColorHex = (bundle.ancestry?.sourceBadgeColorHex
                 ?: bundle.edges.firstOrNull()?.sourceBadgeColorHex
                 ?: bundle.hindrances.firstOrNull()?.sourceBadgeColorHex
                 ?: bundle.skills.firstOrNull()?.sourceBadgeColorHex
-                ?: ""
-        ) ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+                ?: bundle.powers.firstOrNull()?.sourceBadgeColorHex
+                ?: bundle.gear.firstOrNull()?.sourceBadgeColorHex).orEmpty()
+        )
     }
 
     var name by remember(defaultTitle) { mutableStateOf(defaultTitle.take(60)) }
@@ -134,6 +138,20 @@ fun SaveBundleAsModuleDialog(
                         if (bundle.edges.isNotEmpty()) {
                             Text(
                                 text = stringResource(R.string.trait_save_bundle_summary_edges, bundle.edges.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        if (bundle.powers.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.trait_save_bundle_summary_powers, bundle.powers.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        if (bundle.gear.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.trait_save_bundle_summary_gear, bundle.gear.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )

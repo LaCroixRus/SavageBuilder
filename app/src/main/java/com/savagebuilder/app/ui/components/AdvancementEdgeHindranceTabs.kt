@@ -58,7 +58,8 @@ internal fun EdgeRewardTab(
     evalChar: SwadeCharacter,
     targetStepIndex: Int,
     selectedEdgeId: String?,
-    onSelectEdge: (String) -> Unit
+    onSelectEdge: (String) -> Unit,
+    isWildCard: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     val langCode = LocalAppLanguageCode.current
@@ -67,7 +68,7 @@ internal fun EdgeRewardTab(
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<EdgeCategory?>(null) }
 
-    val items = remember(evalChar, targetStepIndex, query, selectedCategory, lang, langCode, locRev, catalogState.revision) {
+    val items = remember(evalChar, targetStepIndex, query, selectedCategory, isWildCard, lang, langCode, locRev, catalogState.revision) {
         catalogState.edges
             .asSequence()
             .filter { edge ->
@@ -82,7 +83,8 @@ internal fun EdgeRewardTab(
                     evalChar,
                     targetStepIndex,
                     edge,
-                    lang
+                    lang,
+                    isWildCard
                 )
                 EdgeEligibilityItem(edge, ok, reason)
             }

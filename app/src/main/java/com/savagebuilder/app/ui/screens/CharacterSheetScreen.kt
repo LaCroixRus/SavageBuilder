@@ -18,7 +18,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -69,6 +72,12 @@ import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeRank
 import com.savagebuilder.app.ui.components.AdvancementRibbonBar
+import com.savagebuilder.app.ui.components.AllyConstructorOverlay
+import com.savagebuilder.app.ui.components.AllyMiniSheetOverlay
+import com.savagebuilder.app.ui.components.VIRTUAL_PAGER_CYCLES
+import com.savagebuilder.app.ui.components.initialCircularVirtualPage
+import com.savagebuilder.app.ui.components.realCircularPageIndex
+import com.savagebuilder.app.ui.components.shortestCircularPageDelta as sharedShortestCircularPageDelta
 import com.savagebuilder.app.ui.components.CharacterSheetExpandingTabBar
 import com.savagebuilder.app.ui.components.DiceRollFloatingPopup
 import com.savagebuilder.app.ui.components.DiceRollPresentationHost
@@ -128,8 +137,7 @@ fun CharacterSheetScreen(
     val realPageCount = tabs.size
     val virtualPageCount = realPageCount * VIRTUAL_PAGER_CYCLES
     val initialVirtualPage = remember(realPageCount) {
-        val mid = virtualPageCount / 2
-        mid - (mid % realPageCount)
+        initialCircularVirtualPage(realPageCount)
     }
     val pagerState = rememberPagerState(
         initialPage = initialVirtualPage,
@@ -141,6 +149,13 @@ fun CharacterSheetScreen(
     val combatListState = rememberLazyListState()
     val magicListState = rememberLazyListState()
     val notesListState = rememberLazyListState()
+    val alliesListState = rememberLazyListState()
+
+    var showAllyConstructor by remember { mutableStateOf(false) }
+    var activeAllyId by remember { mutableStateOf<String?>(null) }
+    val activeAlly = remember(character.allies, activeAllyId) {
+        activeAllyId?.let { id -> character.allies.firstOrNull { it.id == id } }
+    }
 
     val modals = rememberCharacterSheetModalState()
 
@@ -250,9 +265,9 @@ fun CharacterSheetScreen(
         result = state.lastDiceRoll,
         settings = appSettings
     ) { popupResult, autoDismissMs ->
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column(
                 modifier = Modifier
@@ -486,19 +501,78 @@ fun CharacterSheetScreen(
                                 onOpenEditor = { modals.showNotesEditor = true },
                                 listState = notesListState
                             )
-                            else -> CharacterAlliesPage()
+                            else -> CharacterAlliesPage(
+                                allies = character.allies,
+                                onAddAlly = { showAllyConstructor = true },
+                                onOpenAlly = { id -> activeAllyId = id },
+                                onDuplicateAlly = viewModel::duplicateAlly,
+                                onDeleteAlly = { id ->
+                                    if (activeAllyId == id) activeAllyId = null
+                                    viewModel.deleteAlly(id)
+                                },
+                                onUpdateAllyWounds = { id, w -> viewModel.updateAllyTracker(id, wounds = w, notifyStatusChange = true) },
+                                onToggleAllyShaken = { id, sh -> viewModel.updateAllyTracker(id, shaken = sh, notifyStatusChange = true) },
+                                onToggleAllyDistracted = { id, d -> viewModel.updateAllyTracker(id, distracted = d, notifyStatusChange = true) },
+                                onToggleAllyVulnerable = { id, v -> viewModel.updateAllyTracker(id, vulnerable = v, notifyStatusChange = true) },
+                                onRollWeaponAttack = { id, entry, band, doubleBarrel ->
+                                    viewModel.rollAllyWeaponAttack(id, entry, band, doubleBarrel)
+                                },
+                                onRollWeaponDamage = { id, entry, raise, rangeOverride, doubleBarrel ->
+                                    viewModel.rollAllyWeaponDamage(id, entry, raise, rangeOverride, doubleBarrel)
+                                },
+                                onReloadWeapon = { id, entry -> viewModel.reloadAllyWeapon(id, entry) },
+                                onSwitchShotgunAmmo = { id, entry -> viewModel.switchAllyShotgunAmmo(id, entry) },
+                                onRollRacialNaturalAttack = { id, nw -> viewModel.rollAllyRacialNaturalAttack(id, nw) },
+                                onRollRacialNaturalDamage = { id, nw, raise -> viewModel.rollAllyRacialNaturalDamage(id, nw, raise) },
+                                onRollCustomNaturalAttack = { id, nw -> viewModel.rollAllyNaturalWeaponAttack(id, nw.name, nw.attackType) },
+                                onRollCustomNaturalDamage = { id, nw, raise -> viewModel.rollAllyNaturalWeaponDamage(id, nw.name, nw.damage, raise) },
+                                listState = alliesListState
+                            )
                         }
                     }
-
-                    DiceRollFloatingPopup(
-                        result = popupResult,
-                        onDismiss = viewModel::clearDiceRoll,
-                        autoDismissMs = autoDismissMs,
-                        modifier = Modifier.align(Alignment.TopEnd)
-                    )
                 }
             }
         }
+    }
+
+    if (showAllyConstructor) {
+        AllyConstructorOverlay(
+            onCreate = { template, isWildCard, name, concept, edges ->
+                val newId = viewModel.addAlly(template, isWildCard, name, concept, edges)
+                showAllyConstructor = false
+                if (newId != null) {
+                    activeAllyId = newId
+                }
+            },
+            onDismiss = { showAllyConstructor = false }
+        )
+    }
+
+    if (activeAlly != null) {
+        AllyMiniSheetOverlay(
+            ally = activeAlly,
+            viewModel = viewModel,
+            onDismiss = { activeAllyId = null }
+        )
+    }
+
+    DiceRollFloatingPopup(
+        result = popupResult,
+        onDismiss = viewModel::clearDiceRoll,
+        autoDismissMs = autoDismissMs,
+        onCheckExtraCritFail = viewModel::rollAllyExtraCritFailCheck,
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = 64.dp)
+    )
+
+    SnackbarHost(
+        hostState = snackbarHostState,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .padding(bottom = 64.dp)
+    )
     }
     }
 
@@ -526,12 +600,8 @@ fun CharacterSheetScreen(
 }
 }
 
-private const val VIRTUAL_PAGER_CYCLES = 100_000
-
 internal fun realSheetPageIndex(virtualPage: Int, pageCount: Int): Int =
-    ((virtualPage % pageCount) + pageCount) % pageCount
+    realCircularPageIndex(virtualPage, pageCount)
 
-internal fun shortestCircularPageDelta(from: Int, to: Int, pageCount: Int): Int {
-    val raw = ((to - from) % pageCount + pageCount) % pageCount
-    return if (raw > pageCount / 2) raw - pageCount else raw
-}
+internal fun shortestCircularPageDelta(from: Int, to: Int, pageCount: Int): Int =
+    sharedShortestCircularPageDelta(from, to, pageCount)

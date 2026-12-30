@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 object CharacterFileActions {
-    private const val MAX_JSON_BYTES = 2 * 1024 * 1024
+    private const val MAX_JSON_BYTES = 6 * 1024 * 1024
 
     private fun findActivity(context: Context): Activity? {
         var current: Context? = context

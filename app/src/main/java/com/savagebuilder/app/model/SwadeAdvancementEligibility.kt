@@ -74,7 +74,8 @@ internal object SwadeAdvancementEligibility {
         character: SwadeCharacter,
         targetStepIndex: Int,
         edge: SwadeEdgeDef,
-        lang: AppLanguage
+        lang: AppLanguage,
+        isWildCard: Boolean = true
     ): Pair<Boolean, String?> {
         val evalChar = SwadeAdvancementEngine.characterForStepSelection(character, targetStepIndex)
         val effectiveEdges = SwadeCalculator.effectiveEdgeIds(evalChar)
@@ -121,7 +122,7 @@ internal object SwadeAdvancementEligibility {
             }
         }
 
-        return SwadeCalculator.checkEdgePrerequisites(edge, evalChar, lang)
+        return SwadeCalculator.checkEdgePrerequisites(edge, evalChar, lang, isWildCard)
     }
 
     fun highSkillEligibility(

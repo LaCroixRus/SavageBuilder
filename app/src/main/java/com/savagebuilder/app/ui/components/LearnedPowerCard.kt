@@ -72,7 +72,8 @@ fun LearnedPowerCard(
     onCast: (cost: Int, optionLabel: String?) -> Unit,
     onRollDamage: (damageSpecOverride: String?, optionLabel: String?, withRaise: Boolean) -> Unit,
     onRemovePower: () -> Unit,
-    sourceBadge: ModuleBadgeInfo? = null
+    sourceBadge: ModuleBadgeInfo? = null,
+    isEmbedded: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val langCode = LocalAppLanguageCode.current
@@ -133,6 +134,9 @@ fun LearnedPowerCard(
                         )
                         if (sourceBadge != null) {
                             ModuleSourceBadge(badge = sourceBadge)
+                        }
+                        if (isEmbedded) {
+                            EmbeddedTraitBadge()
                         }
                     }
                     if (langCode != LocalizationCatalogState.DEFAULT_LANGUAGE_CODE && power.nameEn.isNotBlank()) {

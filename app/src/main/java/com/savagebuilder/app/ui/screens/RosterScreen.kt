@@ -45,7 +45,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.savagebuilder.app.R
 import com.savagebuilder.app.data.AppSettingsRepository
 import com.savagebuilder.app.data.CharacterFileActions
-import com.savagebuilder.app.data.CharacterJsonSerializer
 import com.savagebuilder.app.data.CustomModuleRepository
 import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.model.CharacterFolder
@@ -61,9 +60,7 @@ import com.savagebuilder.app.viewmodel.RosterViewModel
 import com.savagebuilder.app.viewmodel.UiEvent
 import com.savagebuilder.app.viewmodel.UiState
 import com.savagebuilder.app.viewmodel.UpdateSettingsSummary
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun RosterScreen(
@@ -100,7 +97,6 @@ fun RosterScreen(
 
         var characterToDelete by remember { mutableStateOf<SwadeCharacter?>(null) }
         var characterToMove by remember { mutableStateOf<SwadeCharacter?>(null) }
-        var pendingExportCharacter by remember { mutableStateOf<SwadeCharacter?>(null) }
         var pendingImport by remember { mutableStateOf<PendingImportPayload?>(null) }
         var folderDialogRequest by remember { mutableStateOf<FolderDialogRequest?>(null) }
         var folderToDelete by remember { mutableStateOf<CharacterFolder?>(null) }
@@ -168,28 +164,25 @@ fun RosterScreen(
             }
         }
 
-        val exportLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.CreateDocument("application/json")
-        ) { uri ->
-            val target = pendingExportCharacter
-            pendingExportCharacter = null
-            if (uri != null && target != null) {
-                coroutineScope.launch {
-                    val jsonText = withContext(Dispatchers.IO) {
-                        viewModel.exportCharacterJson(target)
+        val shareCharacter: (SwadeCharacter) -> Unit = { character ->
+            coroutineScope.launch {
+                viewModel.prepareShareJsonFile(character)
+                    .onSuccess { file ->
+                        CharacterFileActions.launchShareJsonIntent(
+                            context = context,
+                            file = file,
+                            characterName = character.name
+                        ).onFailure { err ->
+                            snackbarHostState.showSnackbar(
+                                err.localizedMessage ?: context.getString(R.string.roster_error_share_menu)
+                            )
+                        }
                     }
-                    CharacterFileActions.writeJsonToUri(context, uri, jsonText)
-                        .onSuccess {
-                            snackbarHostState.showSnackbar(
-                                context.getString(R.string.roster_file_saved, target.name)
-                            )
-                        }
-                        .onFailure { err ->
-                            snackbarHostState.showSnackbar(
-                                err.localizedMessage ?: context.getString(R.string.roster_error_save_json)
-                            )
-                        }
-                }
+                    .onFailure { err ->
+                        snackbarHostState.showSnackbar(
+                            err.localizedMessage ?: context.getString(R.string.roster_error_prepare_json)
+                        )
+                    }
             }
         }
 
@@ -388,10 +381,7 @@ fun RosterScreen(
                                                     character = character,
                                                     folder = character.folderId?.let { content.foldersById[it] },
                                                     onOpenSheet = { onOpenSheet(character.id) },
-                                                    onExportJson = {
-                                                        pendingExportCharacter = character
-                                                        exportLauncher.launch(CharacterJsonSerializer.suggestedFileName(character))
-                                                    },
+                                                    onShareJson = { shareCharacter(character) },
                                                     onDuplicate = { viewModel.duplicateCharacter(character) },
                                                     onDelete = { characterToDelete = character },
                                                     onMoveToFolder = { characterToMove = character }
@@ -428,10 +418,7 @@ fun RosterScreen(
                                             character = character,
                                             folder = character.folderId?.let { content.foldersById[it] },
                                             onOpenSheet = { onOpenSheet(character.id) },
-                                            onExportJson = {
-                                                pendingExportCharacter = character
-                                                exportLauncher.launch(CharacterJsonSerializer.suggestedFileName(character))
-                                            },
+                                            onShareJson = { shareCharacter(character) },
                                             onDuplicate = { viewModel.duplicateCharacter(character) },
                                             onDelete = { characterToDelete = character },
                                             onMoveToFolder = { characterToMove = character }

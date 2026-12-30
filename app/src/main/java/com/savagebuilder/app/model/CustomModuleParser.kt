@@ -189,9 +189,7 @@ object CustomModuleParser {
         val rawColor = (metaObj["badgeColorHex"] as? String)
             ?: (metaObj["badgeColor"] as? String)
             ?: (metaObj["color"] as? String)
-            ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
-        val badgeColorHex = CustomBadgeColors.normalizeHexColor(rawColor)
-            ?: CustomBadgeColors.DEFAULT_BADGE_COLOR_HEX
+        val badgeColorHex = CustomBadgeColors.resolveBadgeColorHex(badgeText, rawColor)
         val description = (metaObj["description"] as? String).orEmpty().trim().take(600)
         val author = (metaObj["author"] as? String).orEmpty().trim().take(80)
         val enabled = (metaObj["enabled"] as? Boolean) ?: true
@@ -791,4 +789,10 @@ object CustomModuleParser {
 
     internal fun edgeToJson(e: SwadeEdgeDef): LinkedHashMap<String, Any?> =
         CustomModuleJsonWriter.edgeToJson(e)
+
+    internal fun gearToJson(g: SwadeGearDef): LinkedHashMap<String, Any?> =
+        CustomModuleJsonWriter.gearToJson(g)
+
+    internal fun powerToJson(p: SwadePowerDef): LinkedHashMap<String, Any?> =
+        CustomModuleJsonWriter.powerToJson(p)
 }
