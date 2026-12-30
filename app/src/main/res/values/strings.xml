@@ -1095,7 +1095,6 @@
     <string name="trait_category_edge">Edge</string>
     <string name="trait_category_power">Power</string>
     <string name="trait_category_gear">Gear</string>
-    <string name="model_badge_color_4a148c">Deep Purple</string>
 
     <!-- Pre-release Updates Channel -->
     <string name="settings_include_prerelease_title">Receive unstable versions</string>

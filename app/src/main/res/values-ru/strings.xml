@@ -1037,7 +1037,6 @@
     <string name="trait_category_edge">Черта</string>
     <string name="trait_category_power">Сила</string>
     <string name="trait_category_gear">Снаряжение</string>
-    <string name="model_badge_color_4a148c">Тёмно-фиолетовый</string>
 
     <!-- Канал нестабильных (pre-release) обновлений -->
     <string name="settings_include_prerelease_title">Получать нестабильные версии</string>
