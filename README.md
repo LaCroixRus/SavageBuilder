@@ -28,14 +28,6 @@
 
 ---
 
-## Fan Product Disclaimer / Уведомление о фанатском продукте
-
-> **EN:** This application references the Savage Worlds game system, available from Pinnacle Entertainment Group at [www.peginc.com](https://www.peginc.com). Savage Worlds and all associated logos and trademarks are copyrights of Pinnacle Entertainment Group. Used with permission. Pinnacle makes no representation or warranty as to the quality, viability, or suitability for purpose of this product.
->
-> **RU:** Это неофициальное фанатское приложение использует игровую систему Savage Worlds («Дневник авантюриста»), доступную от компании Pinnacle Entertainment Group на сайте [www.peginc.com](https://www.peginc.com). Savage Worlds и все связанные логотипы и товарные знаки являются объектами авторского права Pinnacle Entertainment Group и используются с разрешения. Продукт распространяется полностью бесплатно (некоммерчески). Pinnacle не даёт никаких гарантий относительно качества, работоспособности или пригодности данного продукта для каких-либо целей.
-
----
-
 ## Features / Возможности
 
 ### English
@@ -63,6 +55,14 @@
 > **Open Beta Notice:** Versions `1.x.x` are in beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
 
 > **Примечание об открытой бете:** Версии `1.x.x` — это бета-версии. Пожалуйста, экспортируйте JSON-резервные копии важных персонажей перед обновлением или тестированием экспериментальных пользовательских модулей.
+
+---
+
+## Fan Product Disclaimer / Уведомление о фанатском продукте
+
+> **EN:** This application references the Savage Worlds game system, available from Pinnacle Entertainment Group at [www.peginc.com](https://www.peginc.com). Savage Worlds and all associated logos and trademarks are copyrights of Pinnacle Entertainment Group. Used with permission. Pinnacle makes no representation or warranty as to the quality, viability, or suitability for purpose of this product.
+>
+> **RU:** Это неофициальное фанатское приложение использует игровую систему Savage Worlds («Дневник авантюриста»), доступную от компании Pinnacle Entertainment Group на сайте [www.peginc.com](https://www.peginc.com). Savage Worlds и все связанные логотипы и товарные знаки являются объектами авторского права Pinnacle Entertainment Group и используются с разрешения. Продукт распространяется полностью бесплатно (некоммерчески). Pinnacle не даёт никаких гарантий относительно качества, работоспособности или пригодности данного продукта для каких-либо целей.
 
 ---
 
