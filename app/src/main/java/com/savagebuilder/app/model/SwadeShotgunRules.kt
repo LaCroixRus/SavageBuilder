@@ -159,11 +159,12 @@ object SwadeShotgunRules {
         entry: InventoryEntry
     ): Int {
         val targetGearId = effectiveAmmoGearId(entry)
+        val packSize = SwadeAmmoRules.ammoPackSize(targetGearId)
         return inventoryItems
             .filter { it.quantity > 0 && it.catalogGearId == targetGearId }
             .sumOf { item ->
                 if (item.isAmmoNormalized) item.quantity
-                else item.quantity * SwadeAmmoRules.ammoPackSize(item.catalogGearId)
+                else item.quantity * packSize
             }
     }
 
@@ -207,9 +208,6 @@ object SwadeShotgunRules {
                 val packSize = SwadeAmmoRules.ammoPackSize(oldType.gearId).coerceAtLeast(1)
                 val perRoundCost = ammoDef?.let { (it.cost + packSize - 1) / packSize } ?: 0
                 val perRoundWeight = ammoDef?.let { it.weightKg / packSize.toDouble() } ?: 0.0
-                val targetContainerId = InventoryContainers.effectiveContainers(character)
-                    .firstOrNull { it.id == InventoryContainers.WORN_ID }?.id
-                    ?: InventoryContainers.WORN_ID
                 normalized.add(
                     InventoryEntry(
                         uid = UUID.randomUUID().toString(),
@@ -219,7 +217,7 @@ object SwadeShotgunRules {
                         quantity = returned.coerceIn(1, 9999),
                         unitCost = perRoundCost,
                         unitWeightKg = perRoundWeight,
-                        containerId = targetContainerId,
+                        containerId = InventoryContainers.WORN_ID,
                         isAmmoNormalized = true
                     )
                 )

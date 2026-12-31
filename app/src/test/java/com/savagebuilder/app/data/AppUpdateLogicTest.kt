@@ -434,7 +434,7 @@ class AppUpdateLogicTest {
         assertEquals(nowMs + 5 * 60_000L, parsed)
 
         // Oversized streaming body must throw ApiResponseTooLargeException and map to INVALID_RESPONSE.
-        val oversized = okhttp3.ResponseBody.create(null, ByteArray(128))
+        val oversized = with(okhttp3.ResponseBody.Companion) { ByteArray(128).toResponseBody(null) }
         var threw = false
         try {
             readBoundedUtf8(oversized, maxBytes = 64L)

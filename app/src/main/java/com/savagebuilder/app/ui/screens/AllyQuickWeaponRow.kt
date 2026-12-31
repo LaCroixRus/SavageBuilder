@@ -65,9 +65,9 @@ internal fun AllyCardQuickWeaponRow(
     onReload: (() -> Unit)? = null,
     onSwitchShotgunAmmo: (() -> Unit)? = null
 ) {
-    val isShotgun = entry != null && SwadeShotgunRules.isShotgun(entry)
-    val isRanged = entry != null && entry.resolvedCategory() == GearCategory.RANGED
-    val isEmptyMag = entry != null && maxShots != null && currentMag != null && currentMag == 0
+    val shotgunEntry = entry?.takeIf { SwadeShotgunRules.isShotgun(it) }
+    val rangedEntry = entry?.takeIf { it.resolvedCategory() == GearCategory.RANGED }
+    val hasEmptyMag = entry != null && maxShots != null && currentMag == 0
 
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -86,8 +86,8 @@ internal fun AllyCardQuickWeaponRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            if (isShotgun && entry != null) {
-                ShotgunAmmoBadge(entry = entry)
+            if (shotgunEntry != null) {
+                ShotgunAmmoBadge(entry = shotgunEntry)
             }
             if (meta.isNotBlank()) {
                 Text(
@@ -99,9 +99,9 @@ internal fun AllyCardQuickWeaponRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
             }
-            if (entry != null && SwadeShotgunRules.canSwitchAmmoType(entry) && onSwitchShotgunAmmo != null) {
+            if (shotgunEntry != null && SwadeShotgunRules.canSwitchAmmoType(shotgunEntry) && onSwitchShotgunAmmo != null) {
                 ShotgunAmmoSwitchButton(
-                    entry = entry,
+                    entry = shotgunEntry,
                     onClick = onSwitchShotgunAmmo,
                     testTag = "${tagPrefix}_switch_ammo"
                 )
@@ -113,11 +113,11 @@ internal fun AllyCardQuickWeaponRow(
             modifier = Modifier.fillMaxWidth()
         ) {
             when {
-                isEmptyMag && entry != null && onReload != null -> {
+                hasEmptyMag && onReload != null -> {
                     EmptyMagazineReloadButton(
                         entry = entry,
-                        currentMag = currentMag ?: 0,
-                        maxShots = maxShots ?: 0,
+                        currentMag = currentMag,
+                        maxShots = maxShots,
                         canReload = canReload,
                         hasReserveAmmo = hasReserveAmmo,
                         onReload = onReload,
@@ -126,8 +126,8 @@ internal fun AllyCardQuickWeaponRow(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                isRanged && entry != null && profile != null -> {
-                    var rangeMenuExpanded by remember(entry.uid) { mutableStateOf(false) }
+                rangedEntry != null && profile != null -> {
+                    var rangeMenuExpanded by remember(rangedEntry.uid) { mutableStateOf(false) }
                     Box(modifier = Modifier.weight(1f)) {
                         Surface(
                             color = MaterialTheme.colorScheme.primary,
@@ -179,7 +179,7 @@ internal fun AllyCardQuickWeaponRow(
                             modifier = Modifier.testTag("${tagPrefix}_range_dropdown")
                         ) {
                             WeaponAttackRangeMenuItems(
-                                entry = entry,
+                                entry = rangedEntry,
                                 profile = profile,
                                 tagPrefix = tagPrefix,
                                 onDismiss = { rangeMenuExpanded = false },
@@ -216,10 +216,10 @@ internal fun AllyCardQuickWeaponRow(
                 showIcon = false,
                 compact = true,
                 modifier = Modifier.weight(1f),
-                menuContent = if (isShotgun && entry != null) {
+                menuContent = if (shotgunEntry != null) {
                     { dismiss ->
                         WeaponDamageMenuItems(
-                            entry = entry,
+                            entry = shotgunEntry,
                             tagPrefix = "${tagPrefix}_dmg",
                             onDismiss = dismiss,
                             onSelectDamage = onDamage
