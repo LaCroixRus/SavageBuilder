@@ -16,17 +16,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dangerous
-import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
@@ -70,7 +70,7 @@ fun folderIconVector(option: FolderIconOption): ImageVector = when (option) {
     FolderIconOption.SWORD -> Icons.Default.MilitaryTech
     FolderIconOption.CASTLE -> Icons.Default.Castle
     FolderIconOption.CROWN -> Icons.Default.WorkspacePremium
-    FolderIconOption.BOOK -> Icons.Default.MenuBook
+    FolderIconOption.BOOK -> Icons.AutoMirrored.Filled.MenuBook
     FolderIconOption.SKULL -> Icons.Default.Dangerous
     FolderIconOption.STAR -> Icons.Default.Star
     FolderIconOption.COMPASS -> Icons.Default.Explore
@@ -383,7 +383,7 @@ fun CharacterFolderBadgePill(
                 overflow = TextOverflow.Ellipsis
             )
             Icon(
-                imageVector = Icons.Default.DriveFileMove,
+                imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
                 contentDescription = stringResource(R.string.folder_move_character_cd),
                 tint = accent,
                 modifier = Modifier.size(14.dp)

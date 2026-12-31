@@ -14,9 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -221,7 +221,7 @@ fun DataFolderConflictDialog(
                         .testTag("data_folder_conflict_merge_btn")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.MergeType,
+                        imageVector = Icons.AutoMirrored.Filled.MergeType,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )

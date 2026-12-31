@@ -98,7 +98,7 @@ object CustomModuleParser {
             }
 
             is List<*> -> {
-                val objects = parsedRoot.mapNotNull { it as? Map<String, Any?> }
+                val objects = parsedRoot.mapNotNull { it.asStringKeyedMapOrNull() }
                 if (objects.isEmpty()) {
                     val msg = LocalizationCatalog.tr(
                         key = "model_mod_err_empty_array",
@@ -448,7 +448,7 @@ object CustomModuleParser {
         } else {
             list
         }
-        return capped.mapNotNull { it as? Map<String, Any?> }
+        return capped.mapNotNull { it.asStringKeyedMapOrNull() }
     }
 
     private fun <T> parseListSafe(
@@ -763,6 +763,17 @@ object CustomModuleParser {
                 lang = lang
             )
         }
+    }
+
+    private fun Any?.asStringKeyedMapOrNull(): Map<String, Any?>? {
+        val raw = this as? Map<*, *> ?: return null
+        val out = LinkedHashMap<String, Any?>(raw.size)
+        for ((key, value) in raw) {
+            if (key is String) {
+                out[key] = value
+            }
+        }
+        return out
     }
 
     private fun errorPreview(format: CustomModuleImportFormat, message: String): CustomModuleParsePreview =
