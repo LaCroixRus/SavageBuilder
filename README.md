@@ -22,6 +22,10 @@
   <a href="../../releases"><img src="https://img.shields.io/badge/Download-v1.1.0-D4AF37?style=for-the-badge&logo=android&logoColor=171411" alt="Download Open Beta APK" /></a>
 </p>
 
+> **First Launch & Data Folder:** On first launch, Savage Builder prompts you to choose a folder on your device (or create `SavageBuilder/` inside a selected folder) to store custom modules, characters, portraits, folders, and verified APK updates so your data stays safe across reinstalls. You can skip this step and connect or change the folder anytime in Settings.
+>
+> **Первый запуск и папка данных:** при первом запуске Savage Builder предложит выбрать папку на устройстве (или создать `SavageBuilder/` внутри выбранной папки), в которой будут храниться пользовательские модули, персонажи, портреты, папки и проверенные APK обновлений, чтобы данные не терялись при переустановке. Этот шаг можно пропустить и подключить или сменить папку позже в настройках.
+
 ---
 
 ## Fan Product Disclaimer / Уведомление о фанатском продукте
@@ -55,10 +59,6 @@
 - **Пользовательские модули правил и локализации**: импорт контент-пакетов JSON/JSONC, встроенные конструкторы рас и снаряжения, подключаемая локализация UI и каталога (английский по умолчанию + встроенный русский модуль + экспорт шаблонов).
 
 ---
-
-> **First Launch & Data Folder:** On first launch, Savage Builder prompts you to choose a folder on your device (or create `SavageBuilder/` inside a selected folder) to store custom modules, characters, portraits, folders, and verified APK updates so your data stays safe across reinstalls. You can skip this step and connect or change the folder anytime in Settings.
->
-> **Первый запуск и папка данных:** при первом запуске Savage Builder предложит выбрать папку на устройстве (или создать `SavageBuilder/` внутри выбранной папки), в которой будут храниться пользовательские модули, персонажи, портреты, папки и проверенные APK обновлений, чтобы данные не терялись при переустановке. Этот шаг можно пропустить и подключить или сменить папку позже в настройках.
 
 > **Open Beta Notice:** Versions `1.x.x` are in beta. Please export JSON backups of important characters before updating or testing experimental custom modules.
 
