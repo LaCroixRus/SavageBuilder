@@ -96,7 +96,11 @@ class CharacterSheetViewModel(
     }
 
     private val weaponCombat = SheetWeaponCombatCoordinator(host)
-    private val diceRolls = SheetDiceRollCoordinator(host) { uid -> weaponCombat.lastAttackRange("hero", uid) }
+    private val diceRolls = SheetDiceRollCoordinator(
+        host = host,
+        lastAttackRangeProvider = { uid -> weaponCombat.lastAttackRange("hero", uid) },
+        lastFiredAmmoSnapshotProvider = { uid -> weaponCombat.lastFiredAmmo("hero", uid) }
+    )
     private val inventory = SheetInventoryCoordinator(host)
     private val gearShopAndMod = SheetGearShopAndModCoordinator(host)
     private val magic = SheetMagicCoordinator(host)
@@ -332,6 +336,9 @@ class CharacterSheetViewModel(
     fun switchShotgunAmmo(entry: InventoryEntry) =
         weaponCombat.switchShotgunAmmo(entry)
 
+    fun switchWeaponAmmoVariant(entry: InventoryEntry, variant: com.savagebuilder.app.model.AmmoVariantOption) =
+        weaponCombat.switchWeaponAmmoVariant(entry, variant)
+
     fun rollNaturalWeaponAttack(naturalWeapon: NaturalWeaponDef) =
         diceRolls.rollNaturalWeaponAttack(naturalWeapon)
 
@@ -544,8 +551,27 @@ class CharacterSheetViewModel(
                 src.inventoryItems.map { item ->
                     val nextCatalogId = item.catalogGearId?.let { result.gearIdMap[it] ?: it }
                     val nextAmmoId = item.loadedAmmoTypeId?.let { result.gearIdMap[it] ?: it }
-                    if (nextCatalogId == item.catalogGearId && nextAmmoId == item.loadedAmmoTypeId) item
-                    else item.copy(catalogGearId = nextCatalogId, loadedAmmoTypeId = nextAmmoId)
+                    val nextSnap = item.loadedAmmoSnapshot?.let { snap ->
+                        val newId = result.gearIdMap[snap.catalogGearId] ?: snap.catalogGearId
+                        if (newId == snap.catalogGearId) snap
+                        else snap.copy(
+                            catalogGearId = newId,
+                            variantKey = if (snap.variantKey.startsWith("${snap.catalogGearId}|")) {
+                                "$newId|${snap.variantKey.removePrefix("${snap.catalogGearId}|")}"
+                            } else newId
+                        )
+                    }
+                    val nextOv = item.overrides?.ammoGearIdsOverride?.let { list ->
+                        val remapped = list.map { result.gearIdMap[it] ?: it }.distinct()
+                        if (remapped == list) item.overrides else item.overrides.copy(ammoGearIdsOverride = remapped)
+                    } ?: item.overrides
+                    if (nextCatalogId == item.catalogGearId && nextAmmoId == item.loadedAmmoTypeId && nextSnap == item.loadedAmmoSnapshot && nextOv == item.overrides) item
+                    else item.copy(
+                        catalogGearId = nextCatalogId,
+                        loadedAmmoTypeId = nextAmmoId,
+                        loadedAmmoSnapshot = nextSnap,
+                        overrides = nextOv
+                    )
                 }
             }
             val updatedSnaps = src.traitSnapshots?.let { snaps ->
@@ -747,6 +773,12 @@ class CharacterSheetViewModel(
 
     fun switchAllyShotgunAmmo(allyId: String, entry: InventoryEntry) =
         alliesCoordinator.switchAllyShotgunAmmo(allyId, entry)
+
+    fun switchAllyWeaponAmmoVariant(
+        allyId: String,
+        entry: InventoryEntry,
+        variant: com.savagebuilder.app.model.AmmoVariantOption
+    ) = alliesCoordinator.switchAllyWeaponAmmoVariant(allyId, entry, variant)
 
     fun rollAllyTrait(allyId: String, label: String, dieSides: Int, bonusModifier: Int = 0) =
         alliesCoordinator.rollAllyTrait(allyId, label, dieSides, bonusModifier)

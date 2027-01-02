@@ -106,7 +106,8 @@ fun CharacterNotesPage(
                     } else {
                         items(
                             items = allBlocks,
-                            key = { block -> block.lineIndex }
+                            key = { block -> block.lineIndex },
+                            contentType = { block -> if (block is NoteBlock.Checkbox) "note_checkbox" else "note_block" }
                         ) { block ->
                             val isInteractiveCheckbox = block is NoteBlock.Checkbox
                             val itemModifier = if (isInteractiveCheckbox) {

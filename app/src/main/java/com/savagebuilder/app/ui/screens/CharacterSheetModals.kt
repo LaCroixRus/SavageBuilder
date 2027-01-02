@@ -357,6 +357,8 @@ internal fun CharacterSheetModalsHost(
         ItemModifierDialog(
             entry = modTarget,
             trademarkWeaponBonus = SwadeCalculator.trademarkWeaponBonus(character),
+            characterInventory = character.inventoryItems,
+            character = character,
             onSave = { overrides, upgrades, splitSingle, newCost, newWeight ->
                 viewModel.modifyInventoryItem(
                     targetUid = modTarget.uid,

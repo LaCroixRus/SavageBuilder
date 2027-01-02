@@ -271,7 +271,7 @@ internal fun StatEffectsEditorSection(
                     .fillMaxWidth()
                     .heightIn(max = 180.dp)
             ) {
-                items(statOptions, key = { it.first }) { (key, label) ->
+                items(statOptions, key = { it.first }, contentType = { "stat_option_chip" }) { (key, label) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -136,7 +136,7 @@ fun UnifiedImportConflictDialog(
                     }
                 }
 
-                items(items = conflicts, key = { it.key }) { conflict ->
+                items(items = conflicts, key = { it.key }, contentType = { "snapshot_conflict_row" }) { conflict ->
                     val selected = choices[conflict.key] ?: AncestryConflictChoice.USE_SNAPSHOT
                     val isExpanded = expandedKeys[conflict.key] == true
                     val categoryLabel = when (conflict.category) {

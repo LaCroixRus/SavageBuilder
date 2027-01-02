@@ -1,7 +1,6 @@
 package com.savagebuilder.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -171,7 +171,7 @@ fun AdvancementRibbonBar(
                     .fillMaxWidth()
                     .testTag("advancement_ribbon_bar")
             ) {
-                items(slots, key = { it }) { stepIndex ->
+                items(slots, key = { it }, contentType = { "adv_ribbon_slot" }) { stepIndex ->
                     val record = recordsByStep[stepIndex]
                     val slotRank = SwadeAdvancementEngine.rankForStep(stepIndex)
                     val isMilestone = SwadeAdvancementEngine.isMilestoneStep(stepIndex)
@@ -228,36 +228,36 @@ fun AdvancementRibbonBar(
 
 @Composable
 private fun RankMilestoneDivider(color: Color) {
-    Canvas(
+    Spacer(
         modifier = Modifier
             .width(12.dp)
             .height(36.dp)
-    ) {
-        val cx = size.width * 0.5f
-        val cy = size.height * 0.42f
-        val stroke = 1.1.dp.toPx()
-        drawLine(
-            color = color.copy(alpha = 0.45f),
-            start = Offset(cx, 2.dp.toPx()),
-            end = Offset(cx, cy - 5.dp.toPx()),
-            strokeWidth = stroke
-        )
-        val r = 3.6.dp.toPx()
-        val diamond = Path().apply {
-            moveTo(cx, cy - r)
-            lineTo(cx + r, cy)
-            lineTo(cx, cy + r)
-            lineTo(cx - r, cy)
-            close()
-        }
-        drawPath(path = diamond, color = color)
-        drawLine(
-            color = color.copy(alpha = 0.45f),
-            start = Offset(cx, cy + 5.dp.toPx()),
-            end = Offset(cx, size.height - 2.dp.toPx()),
-            strokeWidth = stroke
-        )
-    }
+            .drawWithCache {
+                val cx = size.width * 0.5f
+                val cy = size.height * 0.42f
+                val stroke = 1.1.dp.toPx()
+                val lineColor = color.copy(alpha = 0.45f)
+                val r = 3.6.dp.toPx()
+                val gap = 5.dp.toPx()
+                val topPad = 2.dp.toPx()
+                val diamond = Path().apply {
+                    moveTo(cx, cy - r)
+                    lineTo(cx + r, cy)
+                    lineTo(cx, cy + r)
+                    lineTo(cx - r, cy)
+                    close()
+                }
+                val topStart = Offset(cx, topPad)
+                val topEnd = Offset(cx, cy - gap)
+                val botStart = Offset(cx, cy + gap)
+                val botEnd = Offset(cx, size.height - topPad)
+                onDrawBehind {
+                    drawLine(lineColor, topStart, topEnd, stroke)
+                    drawPath(path = diamond, color = color)
+                    drawLine(lineColor, botStart, botEnd, stroke)
+                }
+            }
+    )
 }
 
 @Composable
@@ -318,54 +318,66 @@ private fun AdvancementSlotCircle(
                     .size(circleSize)
                     .clip(CircleShape)
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokePx = if (isMilestone || visualState == RibbonCircleVisualState.EMPTY_NEXT) {
-                        1.8.dp.toPx()
-                    } else {
-                        1.3.dp.toPx()
-                    }
-                    when (visualState) {
-                        RibbonCircleVisualState.COMPLETED -> {
-                            drawCircle(color = primary)
-                        }
-                        RibbonCircleVisualState.DEFERRED -> {
-                            drawCircle(color = primary.copy(alpha = 0.14f))
-                            val step = 5.5.dp.toPx()
-                            val lineWidth = 1.6.dp.toPx()
-                            var startX = -size.height
-                            while (startX < size.width + size.height) {
-                                drawLine(
-                                    color = primary.copy(alpha = 0.68f),
-                                    start = Offset(startX, size.height),
-                                    end = Offset(startX + size.height, 0f),
-                                    strokeWidth = lineWidth
-                                )
-                                startX += step
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val strokePx = if (isMilestone || visualState == RibbonCircleVisualState.EMPTY_NEXT) {
+                                1.8.dp.toPx()
+                            } else {
+                                1.3.dp.toPx()
                             }
-                            drawCircle(
-                                color = primary,
-                                radius = (size.minDimension - strokePx) / 2f,
-                                style = Stroke(width = strokePx)
-                            )
+                            val radius = (size.minDimension - strokePx) / 2f
+                            val ringStroke = Stroke(width = strokePx)
+                            val deferredFill = primary.copy(alpha = 0.14f)
+                            val nextFill = primary.copy(alpha = 0.12f)
+                            val stripeColor = primary.copy(alpha = 0.68f)
+                            val lockedStrokeColor = outline.copy(alpha = if (isMilestone) 0.5f else 0.34f)
+                            val stripeWidth = 1.6.dp.toPx()
+                            val stripeSegments = if (visualState == RibbonCircleVisualState.DEFERRED) {
+                                val step = 5.5.dp.toPx()
+                                val boxW = size.width
+                                val boxH = size.height
+                                buildList {
+                                    var startX = -boxH
+                                    while (startX < boxW + boxH) {
+                                        add(Offset(startX, boxH) to Offset(startX + boxH, 0f))
+                                        startX += step
+                                    }
+                                }
+                            } else {
+                                emptyList()
+                            }
+
+                            onDrawBehind {
+                                when (visualState) {
+                                    RibbonCircleVisualState.COMPLETED -> {
+                                        drawCircle(color = primary)
+                                    }
+                                    RibbonCircleVisualState.DEFERRED -> {
+                                        drawCircle(color = deferredFill)
+                                        for (segment in stripeSegments) {
+                                            drawLine(
+                                                color = stripeColor,
+                                                start = segment.first,
+                                                end = segment.second,
+                                                strokeWidth = stripeWidth
+                                            )
+                                        }
+                                        drawCircle(color = primary, radius = radius, style = ringStroke)
+                                    }
+                                    RibbonCircleVisualState.EMPTY_NEXT -> {
+                                        drawCircle(color = nextFill)
+                                        drawCircle(color = primary, radius = radius, style = ringStroke)
+                                    }
+                                    RibbonCircleVisualState.EMPTY_LOCKED -> {
+                                        drawCircle(color = surface)
+                                        drawCircle(color = lockedStrokeColor, radius = radius, style = ringStroke)
+                                    }
+                                }
+                            }
                         }
-                        RibbonCircleVisualState.EMPTY_NEXT -> {
-                            drawCircle(color = primary.copy(alpha = 0.12f))
-                            drawCircle(
-                                color = primary,
-                                radius = (size.minDimension - strokePx) / 2f,
-                                style = Stroke(width = strokePx)
-                            )
-                        }
-                        RibbonCircleVisualState.EMPTY_LOCKED -> {
-                            drawCircle(color = surface)
-                            drawCircle(
-                                color = outline.copy(alpha = if (isMilestone) 0.5f else 0.34f),
-                                radius = (size.minDimension - strokePx) / 2f,
-                                style = Stroke(width = strokePx)
-                            )
-                        }
-                    }
-                }
+                )
 
                 if (visualState == RibbonCircleVisualState.DEFERRED) {
                     Box(

@@ -363,7 +363,12 @@ internal class SheetInventoryCoordinator(
         val lang = AppLanguageHolder.current
         val char = host.currentCharacter
         val target = char.inventoryItems.firstOrNull { it.uid == entryUid } ?: return
-        val updatedItems = normalizeBackpackFallback(char.inventoryItems.filterNot { it.uid == entryUid })
+        val filteredItems = normalizeBackpackFallback(char.inventoryItems.filterNot { it.uid == entryUid })
+        val updatedItems = com.savagebuilder.app.model.SwadeAmmoVariantEngine.reconcileAllWeaponsAfterInventoryChange(
+            items = filteredItems,
+            lang = lang,
+            character = char
+        )
         val updated = SwadeHandRules.sanitizeHandLoadout(
             char.copy(
                 inventoryItems = updatedItems,

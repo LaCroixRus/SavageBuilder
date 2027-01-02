@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.OutputStream
 
 data class DataFolderEntry(
@@ -26,7 +27,21 @@ interface DataFolderTreeAdapter {
     fun readBytes(name: String): ByteArray?
     fun writeBytes(name: String, mimeType: String, bytes: ByteArray): Boolean
     fun writeFromFile(name: String, mimeType: String, sourceFile: File): Boolean =
-        runCatching { writeBytes(name, mimeType, sourceFile.readBytes()) }.getOrDefault(false)
+        runCatching {
+            sourceFile.inputStream().use { input -> writeBytes(name, mimeType, input.readBytes()) }
+        }.getOrDefault(false)
+    fun copyToFile(name: String, targetFile: File): Boolean = runCatching {
+        val bytes = readBytes(name) ?: return false
+        val parent = targetFile.parentFile
+        if (parent != null && !parent.exists()) parent.mkdirs()
+        val tmp = File(parent, "${targetFile.name}.tmp")
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(targetFile)) {
+            targetFile.writeBytes(bytes)
+            tmp.delete()
+        }
+        true
+    }.getOrDefault(false)
     fun deleteEntry(name: String): Boolean
 }
 
@@ -217,6 +232,42 @@ class SafDataFolderTreeAdapter(
                 }
             }
         }
+    }
+
+    override fun copyToFile(name: String, targetFile: File): Boolean {
+        val target = queryChildrenOrNull()?.firstOrNull {
+            it.mimeType != DocumentsContract.Document.MIME_TYPE_DIR && it.name == name
+        } ?: return false
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, target.documentId)
+        val parent = targetFile.parentFile
+        if (parent != null && !parent.exists()) parent.mkdirs()
+        val tmp = File(parent, "${targetFile.name}.tmp")
+        return runCatching {
+            val stream = contentResolver.openInputStream(docUri) ?: return false
+            stream.use { input ->
+                FileOutputStream(tmp).use { out ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        out.write(buffer, 0, read)
+                    }
+                    out.flush()
+                }
+            }
+            if (!tmp.renameTo(targetFile)) {
+                FileInputStream(tmp).use { src ->
+                    FileOutputStream(targetFile).use { dst ->
+                        src.copyTo(dst, 32 * 1024)
+                        dst.flush()
+                    }
+                }
+                tmp.delete()
+            }
+            true
+        }.onFailure {
+            tmp.delete()
+        }.getOrDefault(false)
     }
 
     override fun deleteEntry(name: String): Boolean {

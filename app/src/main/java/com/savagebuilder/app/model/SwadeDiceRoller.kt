@@ -137,6 +137,7 @@ data class RollHistoryEntry(
 
 object SwadeDiceRoller {
     private val diceTokenRegex = Regex("""(\d*)d(\d+)""", RegexOption.IGNORE_CASE)
+    private val damageTokenRegex = Regex("""[+-]?[^+-]+""")
 
     private fun rollExploding(sides: Int, random: Random): List<Int> {
         val rolls = mutableListOf<Int>()
@@ -355,7 +356,7 @@ object SwadeDiceRoller {
         if (damageSpec.isNullOrBlank()) return false
         val normalized = damageSpec.trim()
         return diceTokenRegex.containsMatchIn(normalized) ||
-            Regex("""[+-]?[^+-]+""").findAll(normalized.replace(" ", ""))
+            damageTokenRegex.findAll(normalized.replace(" ", ""))
                 .any { parseAttributeToken(it.value.trimStart('+', '-', '−', '–')) != null }
     }
 
@@ -500,8 +501,7 @@ object SwadeDiceRoller {
         val parts = mutableListOf<Pair<Int, String>>()
         var flatMod = 0
 
-        val tokenRegex = Regex("""[+-]?[^+-]+""")
-        for (match in tokenRegex.findAll(normalized)) {
+        for (match in damageTokenRegex.findAll(normalized)) {
             val rawToken = match.value
             val sign = if (rawToken.startsWith("-")) -1 else 1
             val term = rawToken.trimStart('+', '-')

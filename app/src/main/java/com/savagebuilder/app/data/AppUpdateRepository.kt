@@ -532,12 +532,10 @@ class AppUpdateRepository(
                 .followRedirects(true)
                 .followSslRedirects(false)
                 .build()
-            val dlClient = OkHttpClient.Builder()
+            val dlClient = apiClient.newBuilder()
                 .connectTimeout(20, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .callTimeout(10, TimeUnit.MINUTES)
-                .followRedirects(true)
-                .followSslRedirects(false)
                 .build()
             return AppUpdateRepository(
                 storage = SharedPrefsAppUpdateCacheStorage.create(appCtx),

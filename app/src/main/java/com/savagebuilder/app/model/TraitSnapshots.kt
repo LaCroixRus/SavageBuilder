@@ -186,6 +186,10 @@ object TraitSnapshotsHelper {
             character.inventoryItems.forEach { entry ->
                 entry.catalogGearId?.takeIf(String::isNotBlank)?.let(::add)
                 entry.loadedAmmoTypeId?.takeIf(String::isNotBlank)?.let(::add)
+                entry.loadedAmmoSnapshot?.catalogGearId?.takeIf(String::isNotBlank)?.let(::add)
+                entry.overrides?.ammoGearIdsOverride?.forEach { aid ->
+                    if (aid.isNotBlank()) add(aid)
+                }
             }
         }
         val transitiveAmmoIds = buildSet {

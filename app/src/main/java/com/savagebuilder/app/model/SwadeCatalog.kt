@@ -75,11 +75,12 @@ object SwadeCatalog {
     val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
 
     private val _catalogState = MutableStateFlow(emptyCatalogState(revision = 0L))
+    private val _catalogStateReadOnly: StateFlow<SwadeCatalogState> = _catalogState.asStateFlow()
 
     val catalogState: StateFlow<SwadeCatalogState>
         get() {
             ensureLazyLoadedIfNeeded()
-            return _catalogState.asStateFlow()
+            return _catalogStateReadOnly
         }
 
     fun prepareAsyncInitialization(context: Context) {

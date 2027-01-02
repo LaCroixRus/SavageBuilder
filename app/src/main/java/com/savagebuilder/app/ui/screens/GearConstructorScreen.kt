@@ -295,6 +295,15 @@ fun GearConstructorScreen(
                                     )
                                 }
                             }
+                            GearCategory.AMMO -> {
+                                item(key = "ammo_stats") {
+                                    AmmoStatsSection(
+                                        state = state,
+                                        lang = lang,
+                                        viewModel = viewModel
+                                    )
+                                }
+                            }
                             else -> Unit
                         }
                     }

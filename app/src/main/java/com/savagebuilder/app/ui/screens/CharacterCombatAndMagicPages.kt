@@ -51,6 +51,7 @@ fun CharacterCombatPage(
     onModifyWeapon: (InventoryEntry) -> Unit = {},
     listState: LazyListState = rememberLazyListState()
 ) {
+    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val hubCallbacks = remember(viewModel, character.wounds, character.fatigue) {
         CombatHubCallbacks(
             onToggleShaken = { viewModel.updateTracker(shaken = it) },
@@ -77,7 +78,8 @@ fun CharacterCombatPage(
             ArmorBodyDiagramCard(
                 character = character,
                 derived = derived,
-                hubCallbacks = hubCallbacks
+                hubCallbacks = hubCallbacks,
+                catalogState = catalogState
             )
         }
 
@@ -100,7 +102,9 @@ fun CharacterCombatPage(
                 onRollNaturalDamage = { nat, withRaise -> viewModel.rollNaturalWeaponDamage(nat, withRaise) },
                 onReloadWeapon = viewModel::reloadWeapon,
                 onSwitchShotgunAmmo = viewModel::switchShotgunAmmo,
-                onModifyWeapon = onModifyWeapon
+                onSelectAmmoVariant = viewModel::switchWeaponAmmoVariant,
+                onModifyWeapon = onModifyWeapon,
+                catalogState = catalogState
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -204,7 +208,7 @@ fun CharacterMagicPage(
                     }
                 }
             } else {
-                items(learnedPowers, key = { it.id }) { power ->
+                items(learnedPowers, key = { it.id }, contentType = { "magic_power_card" }) { power ->
                     val skillId = activeTradition.skillId
                     val skillDie = character.skillDie(skillId)
                     val skillMod = derived.skillModifiers[skillId] ?: 0

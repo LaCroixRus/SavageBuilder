@@ -8,11 +8,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.savagebuilder.app.data.AppLanguage
+import com.savagebuilder.app.model.AmmoPresetDef
 import com.savagebuilder.app.model.ArmorBodyZone
 import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.GearUpgradeModifier
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.ItemCustomOverrides
+import com.savagebuilder.app.model.SwadeAmmoPresets
 import com.savagebuilder.app.model.SwadeArmorZones
 import com.savagebuilder.app.model.SwadeGearConstructorEngine
 import com.savagebuilder.app.model.SwadeGearDef
@@ -27,7 +29,7 @@ internal class ItemModifierFormState(
     lang: AppLanguage
 ) {
     var selectedTab by mutableIntStateOf(0)
-    var splitSingleFromStack by mutableStateOf(entry.quantity > 1)
+    var splitSingleFromStack by mutableStateOf(entry.quantity > 1 && entry.category != GearCategory.AMMO)
     var nameInput by mutableStateOf(entry.overrides?.displayNameOverride ?: origDisplayName)
     var notesInput by mutableStateOf(entry.overrides?.customNotes.orEmpty())
     var damageInput by mutableStateOf(entry.overrides?.damageOverride ?: catalogGear?.damage(lang).orEmpty())
@@ -48,9 +50,11 @@ internal class ItemModifierFormState(
                 ?: catalogGear?.coverage(lang)
         )
     )
+    var ammoGearIdsOverride by mutableStateOf(entry.overrides?.ammoGearIdsOverride)
     var costInput by mutableStateOf(entry.resolvedUnitCost().toString())
     var weightInput by mutableStateOf(formatInventoryWeight(entry.resolvedUnitWeightKg()))
     var upgrades by mutableStateOf(entry.upgrades)
+    var selectedAmmoPresetId by mutableStateOf(SwadeAmmoPresets.detectPresetId(entry.upgrades))
     var editingUpgrade by mutableStateOf<Pair<Boolean, GearUpgradeModifier>?>(null)
     var showResetConfirm by mutableStateOf(false)
 
@@ -62,6 +66,50 @@ internal class ItemModifierFormState(
 
     fun toggleCoverageZone(zone: ArmorBodyZone) {
         coverageZones = if (zone in coverageZones) coverageZones - zone else coverageZones + zone
+    }
+
+    fun toggleAmmoGearId(ammoId: String, catalogDefaultIds: List<String>) {
+        val current = ammoGearIdsOverride ?: catalogDefaultIds
+        val next = if (ammoId in current) current - ammoId else (current + ammoId).distinct()
+        ammoGearIdsOverride = if (next == catalogDefaultIds) null else next
+    }
+
+    fun resetAmmoGearIdsOverride() {
+        ammoGearIdsOverride = null
+    }
+
+    fun applyAmmoPreset(
+        preset: AmmoPresetDef?,
+        baseName: String,
+        basePackOrUnitCost: Int,
+        packSize: Int,
+        isShotgun12G: Boolean,
+        lang: AppLanguage
+    ) {
+        selectedAmmoPresetId = preset?.id
+        upgrades = SwadeAmmoPresets.replacePresetUpgrades(
+            existingUpgrades = upgrades,
+            preset = preset,
+            isShotgun12G = isShotgun12G,
+            lang = lang
+        )
+        nameInput = SwadeAmmoPresets.applyNameSuffix(
+            currentName = nameInput,
+            baseName = baseName,
+            preset = preset,
+            lang = lang
+        )
+        notesInput = SwadeAmmoPresets.applyNotesPreset(
+            currentNotes = notesInput,
+            preset = preset,
+            lang = lang
+        )
+        val mult = preset?.costMultiplier ?: 1
+        costInput = SwadeAmmoPresets.computePackAwareCost(
+            packOrUnitCost = basePackOrUnitCost,
+            packSize = packSize,
+            multiplier = mult
+        ).toString()
     }
 
     fun saveUpgrade(isNew: Boolean, savedUpgrade: GearUpgradeModifier) {
@@ -101,7 +149,7 @@ internal class ItemModifierFormState(
         val damageOverride = cleanDamage.takeIf { it.isNotEmpty() && it != origDamage }
 
         val origRange = catalogGear?.range(lang).orEmpty()
-        val cleanRange = rangeInput.trim().replace(Regex("\\s*/\\s*"), "/").take(24)
+        val cleanRange = rangeInput.trim().replace(RANGE_SEPARATOR_REGEX, "/").take(24)
         val rangeOverride = cleanRange.takeIf { it.isNotEmpty() && it != origRange }
 
         val parsedAp = apInput.trim().toIntOrNull()?.coerceAtLeast(0)
@@ -153,7 +201,10 @@ internal class ItemModifierFormState(
             parryOverride = parryOverride,
             costOverride = costOverride,
             weightOverrideKg = weightOverride,
-            isTrademarkWeapon = isTrademarkWeaponSelected
+            isTrademarkWeapon = isTrademarkWeaponSelected,
+            ammoGearIdsOverride = if (baseCategory == GearCategory.RANGED) {
+                ammoGearIdsOverride?.takeIf { it != catalogGear?.ammoGearIds.orEmpty() }
+            } else null
         ).takeIf { !it.isEmpty }
     }
 }
@@ -167,3 +218,5 @@ internal fun rememberItemModifierFormState(
 ): ItemModifierFormState = remember(entry.uid) {
     ItemModifierFormState(entry, catalogGear, origDisplayName, lang)
 }
+
+private val RANGE_SEPARATOR_REGEX = Regex("\\s*/\\s*")

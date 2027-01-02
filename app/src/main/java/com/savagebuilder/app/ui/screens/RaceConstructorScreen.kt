@@ -308,7 +308,8 @@ fun RaceConstructorScreen(
 
                             items(
                                 items = state.selections,
-                                key = { "sel_${it.uid}" }
+                                key = { "sel_${it.uid}" },
+                                    contentType = { "race_ctor_selection" }
                             ) { sel ->
                                 SelectedRaceAbilityCard(
                                     selection = sel,
@@ -459,7 +460,8 @@ fun RaceConstructorScreen(
                         } else {
                             items(
                                 items = filteredTemplates,
-                                key = { "tpl_${it.id}" }
+                                key = { "tpl_${it.id}" },
+                                    contentType = { "race_ctor_template" }
                             ) { tpl ->
                                 val (count, eligibility) = templateStatuses[tpl.id]
                                     ?: (0 to (true to null))

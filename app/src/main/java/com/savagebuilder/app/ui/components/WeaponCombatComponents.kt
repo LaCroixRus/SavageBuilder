@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.R
+import com.savagebuilder.app.model.AmmoVariantOption
 import com.savagebuilder.app.model.CombatRangeBand
 import com.savagebuilder.app.model.DerivedStats
 import com.savagebuilder.app.model.EquippedHandState
@@ -27,7 +28,9 @@ import com.savagebuilder.app.model.InventoryContainers
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.NaturalWeaponDef
 import com.savagebuilder.app.model.SwadeAmmoRules
+import com.savagebuilder.app.model.SwadeAmmoVariantEngine
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeHandRules
 import com.savagebuilder.app.model.SwadeNaturalWeapons
@@ -50,12 +53,13 @@ fun WeaponsCombatCard(
     onRollNaturalDamage: (NaturalWeaponDef, Boolean) -> Unit = { _, _ -> },
     onReloadWeapon: (InventoryEntry) -> Unit = {},
     onSwitchShotgunAmmo: (InventoryEntry) -> Unit = {},
-    onModifyWeapon: ((InventoryEntry) -> Unit)? = null
+    onSelectAmmoVariant: (InventoryEntry, AmmoVariantOption) -> Unit = { _, _ -> },
+    onModifyWeapon: ((InventoryEntry) -> Unit)? = null,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
     val langCode = LocalAppLanguageCode.current
     val locRev = LocalLocalizationRevision.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val combatEntries = remember(character.inventoryItems) {
         character.inventoryItems.filter { it.quantity > 0 && it.isCombatGear() }
     }
@@ -140,7 +144,8 @@ fun WeaponsCombatCard(
                     if (hasDualEdge && !oneArm) {
                         DualAttackActionCard(
                             character = character,
-                            onRollDualAttack = onRollDualAttack
+                            onRollDualAttack = onRollDualAttack,
+                            catalogState = catalogState
                         )
                     }
 
@@ -177,7 +182,9 @@ fun WeaponsCombatCard(
                             onRollDamage = onRollDamage,
                             onReloadWeapon = onReloadWeapon,
                             onSwitchShotgunAmmo = onSwitchShotgunAmmo,
-                            onModifyWeapon = onModifyWeapon
+                            onSelectAmmoVariant = onSelectAmmoVariant,
+                            onModifyWeapon = onModifyWeapon,
+                            catalogState = catalogState
                         )
                     }
                 }
@@ -188,7 +195,8 @@ fun WeaponsCombatCard(
                         character = character,
                         derived = derived,
                         onRollNaturalAttack = onRollNaturalAttack,
-                        onRollNaturalDamage = onRollNaturalDamage
+                        onRollNaturalDamage = onRollNaturalDamage,
+                        catalogState = catalogState
                     )
                 }
 
@@ -219,7 +227,8 @@ fun WeaponsCombatCard(
                                     containerName = beltContainerName,
                                     character = character,
                                     oneArmActive = oneArm,
-                                    onEquipToHand = onEquipToHand
+                                    onEquipToHand = onEquipToHand,
+                                    catalogState = catalogState
                                 )
                             }
                         }
@@ -243,9 +252,9 @@ fun WeaponsCombatCard(
             val missingCalibers = remember(weaponEntries, character.inventoryItems, lang, langCode, locRev, catalogState.revision) {
                 weaponEntries
                     .mapNotNull { w ->
-                        val req = SwadeAmmoRules.requirementForWeapon(w.catalogGearId, lang) ?: return@mapNotNull null
-                        val available = SwadeAmmoRules.availableCountForWeapon(character.inventoryItems, w.catalogGearId)
-                        if (available <= 0) req.caliberLabel else null
+                        val req = SwadeAmmoRules.requirementForWeaponEntry(w, lang, character) ?: return@mapNotNull null
+                        val variants = SwadeAmmoVariantEngine.availableVariantsForWeapon(character.inventoryItems, w, lang, character)
+                        if (variants.isEmpty()) req.caliberLabel else null
                     }
                     .distinct()
             }

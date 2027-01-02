@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.savagebuilder.app.data.AppLanguageHolder
 import com.savagebuilder.app.data.CustomModuleRepository
 import com.savagebuilder.app.data.LocalizationCatalog
+import com.savagebuilder.app.model.AmmoModifiers
+import com.savagebuilder.app.model.AmmoPresetDef
 import com.savagebuilder.app.model.ArmorBodyZone
 import com.savagebuilder.app.model.CustomGearDraft
 import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.GearHandedness
+import com.savagebuilder.app.model.SwadeAmmoPresets
 import com.savagebuilder.app.model.SwadeGearConstructorEngine
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +33,14 @@ data class GearConstructorUiState(
     val rofText: String = "1",
     val shotsText: String = "",
     val armorBonusText: String = "2",
-    val parryBonusText: String = "0"
+    val parryBonusText: String = "0",
+    val ammoPackSizeText: String = "20",
+    val ammoApBonusText: String = "0",
+    val ammoFlatDmgText: String = "0",
+    val ammoDieStepText: String = "0",
+    val ammoAttackBonusText: String = "0",
+    val selectedAmmoPresetId: String? = null,
+    val ammoBaseCost: Int? = null
 )
 
 class GearConstructorViewModel(
@@ -80,7 +90,12 @@ class GearConstructorViewModel(
                         rofText = (draft.rof ?: 1).toString(),
                         shotsText = draft.shots?.takeIf { s -> s > 0 }?.toString().orEmpty(),
                         armorBonusText = draft.armorBonus.coerceAtLeast(0).toString(),
-                        parryBonusText = draft.parryBonus.toString()
+                        parryBonusText = draft.parryBonus.toString(),
+                        ammoPackSizeText = draft.ammoPackSize.coerceIn(1, 999).toString(),
+                        ammoApBonusText = draft.ammoModifiers.apBonus.toString(),
+                        ammoFlatDmgText = draft.ammoModifiers.flatDamage.toString(),
+                        ammoDieStepText = draft.ammoModifiers.damageDieStep.toString(),
+                        ammoAttackBonusText = draft.ammoModifiers.attackBonus.toString()
                     )
                 }
             } else {
@@ -138,7 +153,7 @@ class GearConstructorViewModel(
                 current.parryBonus
             }
             val nextHandedness = when (category) {
-                GearCategory.ARMOR -> null
+                GearCategory.ARMOR, GearCategory.AMMO -> null
                 GearCategory.SHIELD -> GearHandedness.ONE_HANDED
                 else -> current.handedness ?: GearHandedness.ONE_HANDED
             }
@@ -176,11 +191,12 @@ class GearConstructorViewModel(
 
     fun updateCostText(raw: String) {
         val digits = raw.filter { it.isDigit() }.take(7)
-        val parsed = digits.toIntOrNull() ?: 0
+        val parsed = (digits.toIntOrNull() ?: 0).coerceAtLeast(0)
         _uiState.update {
             it.copy(
                 costText = digits,
-                draft = it.draft.copy(cost = parsed.coerceAtLeast(0))
+                ammoBaseCost = if (it.selectedAmmoPresetId == null) parsed else it.ammoBaseCost,
+                draft = it.draft.copy(cost = parsed)
             )
         }
     }
@@ -295,6 +311,145 @@ class GearConstructorViewModel(
             val current = state.draft.coverageZones
             val next = if (zone in current) current - zone else current + zone
             state.copy(draft = state.draft.copy(coverageZones = next))
+        }
+    }
+
+    fun updateAmmoPackSizeText(raw: String) {
+        val digits = raw.filter { it.isDigit() }.take(3)
+        val parsed = (digits.toIntOrNull() ?: 1).coerceIn(1, 999)
+        _uiState.update {
+            it.copy(
+                ammoPackSizeText = digits,
+                draft = it.draft.copy(ammoPackSize = parsed)
+            )
+        }
+    }
+
+    fun updateAmmoApBonusText(raw: String) {
+        val cleaned = raw.filter { it.isDigit() || it == '-' }.take(3)
+        val parsed = (cleaned.toIntOrNull() ?: 0).coerceIn(-20, 20)
+        _uiState.update {
+            it.copy(
+                ammoApBonusText = cleaned,
+                draft = it.draft.copy(ammoModifiers = it.draft.ammoModifiers.copy(apBonus = parsed))
+            )
+        }
+    }
+
+    fun updateAmmoFlatDmgText(raw: String) {
+        val cleaned = raw.filter { it.isDigit() || it == '-' }.take(3)
+        val parsed = (cleaned.toIntOrNull() ?: 0).coerceIn(-20, 20)
+        _uiState.update {
+            it.copy(
+                ammoFlatDmgText = cleaned,
+                draft = it.draft.copy(ammoModifiers = it.draft.ammoModifiers.copy(flatDamage = parsed))
+            )
+        }
+    }
+
+    fun updateAmmoDieStepText(raw: String) {
+        val cleaned = raw.filter { it.isDigit() || it == '-' }.take(2)
+        val parsed = (cleaned.toIntOrNull() ?: 0).coerceIn(-6, 6)
+        _uiState.update {
+            it.copy(
+                ammoDieStepText = cleaned,
+                draft = it.draft.copy(ammoModifiers = it.draft.ammoModifiers.copy(damageDieStep = parsed))
+            )
+        }
+    }
+
+    fun updateAmmoAttackBonusText(raw: String) {
+        val cleaned = raw.filter { it.isDigit() || it == '-' }.take(3)
+        val parsed = (cleaned.toIntOrNull() ?: 0).coerceIn(-12, 12)
+        _uiState.update {
+            it.copy(
+                ammoAttackBonusText = cleaned,
+                draft = it.draft.copy(ammoModifiers = it.draft.ammoModifiers.copy(attackBonus = parsed))
+            )
+        }
+    }
+
+    fun selectAmmoDamageType(elem: com.savagebuilder.app.model.DamageElementType) {
+        _uiState.update {
+            it.copy(
+                draft = it.draft.copy(
+                    ammoModifiers = it.draft.ammoModifiers.copy(
+                        damageType = elem,
+                        customDamageType = if (elem == com.savagebuilder.app.model.DamageElementType.CUSTOM) {
+                            it.draft.ammoModifiers.customDamageType
+                        } else ""
+                    )
+                )
+            )
+        }
+    }
+
+    fun updateAmmoCustomDamageType(raw: String) {
+        _uiState.update {
+            it.copy(
+                draft = it.draft.copy(
+                    ammoModifiers = it.draft.ammoModifiers.copy(customDamageType = raw.take(32))
+                )
+            )
+        }
+    }
+
+    fun selectAmmoShotgunProfileMode(mode: com.savagebuilder.app.model.ShotgunProfileMode) {
+        _uiState.update {
+            it.copy(
+                draft = it.draft.copy(
+                    ammoModifiers = it.draft.ammoModifiers.copy(shotgunProfileMode = mode)
+                )
+            )
+        }
+    }
+
+    fun selectAmmoPreset(preset: AmmoPresetDef?) {
+        val lang = AppLanguageHolder.current
+        _uiState.update { state ->
+            val baseCost = state.ammoBaseCost ?: state.draft.cost
+            val existingSgMode = state.draft.ammoModifiers.shotgunProfileMode
+            val isShotgun12G = existingSgMode != com.savagebuilder.app.model.ShotgunProfileMode.WEAPON_DEFAULT ||
+                preset?.group == com.savagebuilder.app.model.AmmoPresetGroup.SHOT_SHELL
+            val nextMods = if (preset == null) {
+                AmmoModifiers(shotgunProfileMode = existingSgMode)
+            } else {
+                preset.toAmmoModifiers(
+                    isShotgun12G = isShotgun12G,
+                    existingShotgunProfileMode = existingSgMode
+                )
+            }
+            val nextCost = if (preset == null) {
+                baseCost
+            } else {
+                SwadeAmmoPresets.computeMultipliedCost(baseCost, preset.costMultiplier)
+            }
+            val nextName = SwadeAmmoPresets.applyNameSuffix(
+                currentName = state.draft.name,
+                baseName = state.draft.name,
+                preset = preset,
+                lang = lang
+            ).take(60)
+            val nextDesc = SwadeAmmoPresets.applyNotesPreset(
+                currentNotes = state.draft.description,
+                preset = preset,
+                lang = lang
+            ).take(500)
+            state.copy(
+                selectedAmmoPresetId = preset?.id,
+                ammoBaseCost = baseCost,
+                costText = nextCost.toString(),
+                ammoApBonusText = nextMods.apBonus.toString(),
+                ammoFlatDmgText = nextMods.flatDamage.toString(),
+                ammoDieStepText = nextMods.damageDieStep.toString(),
+                ammoAttackBonusText = nextMods.attackBonus.toString(),
+                draft = state.draft.copy(
+                    name = nextName,
+                    description = nextDesc,
+                    cost = nextCost,
+                    ammoModifiers = nextMods
+                )
+            )
         }
     }
 

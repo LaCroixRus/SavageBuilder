@@ -1,6 +1,7 @@
 package com.savagebuilder.app.model
 
 object SwadeIdUtils {
+    private val SAFE_SLUG_REGEX = Regex("[^a-z0-9_]+")
 
     fun transliterateCyrillicToAscii(raw: String): String = buildString(raw.length) {
         raw.forEach { ch ->
@@ -36,7 +37,10 @@ object SwadeIdUtils {
                     'э' -> "e"
                     'ю' -> "yu"
                     'я' -> "ya"
-                    else -> ch.toString()
+                    else -> {
+                        append(ch)
+                        ""
+                    }
                 }
             )
         }
@@ -50,7 +54,7 @@ object SwadeIdUtils {
         return transliterateCyrillicToAscii(raw)
             .trim()
             .lowercase()
-            .replace(Regex("[^a-z0-9_]+"), "_")
+            .replace(SAFE_SLUG_REGEX, "_")
             .trim('_')
             .take(maxLength)
             .ifBlank { "${fallbackPrefix}_${System.currentTimeMillis() % 100_000}" }

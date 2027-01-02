@@ -79,7 +79,7 @@ class LocalizationModuleTest {
     }
 
     @Test
-    fun `builtin Russian uses standard Android string resources without duplication and covers ModelStrings and SWADE core catalog`() {
+    fun `builtin Russian JSON module covers all R strings, plurals, ModelStrings, ammo presets, and SWADE core catalog`() {
         val ruPack = LocalizationCatalog.loadBuiltinRuPackage(context)
         assertNotNull("Expected assets/swade/localization_ru.json to load", ruPack)
         ruPack!!
@@ -94,19 +94,20 @@ class LocalizationModuleTest {
                     it.type == Int::class.javaPrimitiveType &&
                     it.name != "app_name"
             }
-            .map { it.name to it.getInt(null) }
+            .map { it.name }
 
-        val duplicatedRStrings = rStringNames.map { it.first }.filter { it in ruPack.uiStrings }
-        assertTrue(
-            "Expected zero duplicated R.string keys in localization_ru.json, found: ${duplicatedRStrings.take(10)}",
-            duplicatedRStrings.isEmpty()
-        )
+        val missingRStrings = rStringNames.filter { it !in ruPack.uiStrings }
+        assertTrue("Missing R.string keys in localization_ru.json: $missingRStrings", missingRStrings.isEmpty())
 
-        val ruRes = LocalizationCatalog.ensureLocalizedResources(context, "ru")
-        val blankRuResources = rStringNames.filter { (_, id) ->
-            runCatching { ruRes.getString(id) }.getOrNull().isNullOrBlank()
-        }.map { it.first }
-        assertTrue("Blank or missing strings in res/values-ru/strings.xml: $blankRuResources", blankRuResources.isEmpty())
+        val rPluralNames = R.plurals::class.java.fields
+            .filter {
+                java.lang.reflect.Modifier.isStatic(it.modifiers) &&
+                    it.type == Int::class.javaPrimitiveType
+            }
+            .map { it.name }
+
+        val missingRPlurals = rPluralNames.filter { it !in ruPack.uiPlurals }
+        assertTrue("Missing R.plurals keys in localization_ru.json: $missingRPlurals", missingRPlurals.isEmpty())
 
         val coreIds = SwadeCatalog.coreItemIds()
         val missingCatalog = coreIds.filter { it !in ruPack.catalog }
@@ -134,12 +135,18 @@ class LocalizationModuleTest {
         AppLanguageHolder.current = AppLanguage.EN
         AppLanguageHolder.currentCode = LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
 
-        // Verify live switching EN -> RU -> EN across R.string, R.plurals, ModelStrings, and SwadeCatalog
+        // Ensure Android base resources stay English even when RU is requested
+        val localizedRes = LocalizationCatalog.ensureLocalizedResources(context, "ru")
+        assertEquals("Create First Hero", localizedRes.getString(R.string.roster_empty_create_cta))
+
+        // Verify live switching EN -> RU -> EN across R.string, R.plurals, ModelStrings, SwadeAmmoPresets, and SwadeCatalog
         val settingsRepo = AppSettingsRepository.getInstance(context)
+        val sampleAmmo = SwadeAmmoPresets.all.first()
         assertEquals("Create First Hero", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
         assertEquals("1 level", LocalizationCatalog.getQuantityString(context, R.plurals.plural_levels, 1))
         assertEquals("5 levels", LocalizationCatalog.getQuantityString(context, R.plurals.plural_levels, 5))
         assertEquals("Veteran", SwadeRank.VETERAN.title())
+        assertEquals(sampleAmmo.nameEn, sampleAmmo.name())
         assertEquals("Human", SwadeCatalog.ancestryById("swade_core:race_human").name())
         assertEquals("Bolt", SwadeCatalog.powerById("swade_core:power_bolt")!!.name())
 
@@ -150,6 +157,7 @@ class LocalizationModuleTest {
         assertEquals("2 уровня", LocalizationCatalog.getQuantityString(context, R.plurals.plural_levels, 2))
         assertEquals("5 уровней", LocalizationCatalog.getQuantityString(context, R.plurals.plural_levels, 5))
         assertEquals("Ветеран", SwadeRank.VETERAN.title())
+        assertEquals(sampleAmmo.nameRu, sampleAmmo.name())
         assertEquals("Человек", SwadeCatalog.ancestryById("swade_core:race_human").name())
         assertEquals("Стрела", SwadeCatalog.powerById("swade_core:power_bolt")!!.name())
 
@@ -263,29 +271,47 @@ class LocalizationModuleTest {
         assertFalse(bolt.description().isBlank())
         assertEquals(bolt.descriptionEn, bolt.description())
 
-        // Disabling active 'de' module removes 'de' from switcher and auto-falls back to 'en'
+        // Disabling active 'de' module removes 'de' from switcher and falls back to 'en' WITHOUT overwriting saved preference
         repo.setModuleEnabled(imported.id, enabled = false).getOrThrow()
         assertFalse("de" in LocalizationCatalog.availableLanguages().map { it.code })
         assertEquals("en", LocalizationCatalog.activeLanguageCode)
-        assertEquals("en", settingsRepo.settings.value.languageCode)
+        assertEquals("de", settingsRepo.settings.value.languageCode)
         assertEquals("Create First Hero", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
 
-        // Re-enable 'de', activate, then delete -> auto-falls back to 'en'
+        // Re-enable 'de' -> saved preference 'de' is automatically restored
         repo.setModuleEnabled(imported.id, enabled = true).getOrThrow()
-        settingsRepo.setLanguageCode("de")
         assertEquals("de", LocalizationCatalog.activeLanguageCode)
+        assertEquals("Ersten Helden erstellen", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
+
+        // Delete 'de' -> runtime falls back to 'en'
         repo.deleteModule(imported.id).getOrThrow()
         assertFalse("de" in LocalizationCatalog.availableLanguages().map { it.code })
         assertEquals("en", LocalizationCatalog.activeLanguageCode)
-        assertEquals("en", settingsRepo.settings.value.languageCode)
 
-        // Disabling builtin Russian module removes 'ru' from switcher and falls back to 'en' if active
+        // Disabling builtin Russian module removes 'ru' everywhere, blocks silent re-loading, and keeps preference for auto-restore
         settingsRepo.setLanguageCode("ru")
         assertEquals("ru", LocalizationCatalog.activeLanguageCode)
         repo.setModuleEnabled(LocalizationCatalogState.BUILTIN_RU_MODULE_ID, enabled = false).getOrThrow()
         assertEquals(listOf("en"), LocalizationCatalog.availableLanguages().map { it.code })
         assertEquals("en", LocalizationCatalog.activeLanguageCode)
-        assertEquals("en", settingsRepo.settings.value.languageCode)
+        assertEquals("ru", settingsRepo.settings.value.languageCode)
+        assertEquals(null, LocalizationCatalog.packForCode("ru"))
+        assertEquals("en", LocalizationCatalog.setActiveLanguageCode("ru"))
+        assertEquals("Create First Hero", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
+        assertEquals("1 level", LocalizationCatalog.getQuantityString(context, R.plurals.plural_levels, 1))
+        assertEquals("Veteran", SwadeRank.VETERAN.title())
+        assertEquals(SwadeAmmoPresets.all.first().nameEn, SwadeAmmoPresets.all.first().name())
+        assertEquals("Human", SwadeCatalog.ancestryById("swade_core:race_human").name())
+
+        // Verify builtin RU pack cache was released on disable
+        val cacheField = LocalizationCatalog::class.java.getDeclaredField("builtinRuPackCache").apply { isAccessible = true }
+        assertEquals(null, cacheField.get(LocalizationCatalog))
+
+        // Re-enabling builtin Russian module restores 'ru' automatically
+        repo.setModuleEnabled(LocalizationCatalogState.BUILTIN_RU_MODULE_ID, enabled = true).getOrThrow()
+        assertEquals(listOf("en", "ru"), LocalizationCatalog.availableLanguages().map { it.code })
+        assertEquals("ru", LocalizationCatalog.activeLanguageCode)
+        assertEquals("Создать первого героя", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
     }
 
     @Test
@@ -324,32 +350,88 @@ class LocalizationModuleTest {
     }
 
     @Test
-    fun `manual language choice always takes priority over Android 13 per-app system locale`() {
+    fun `first launch language detection maps only ru uk be kk to Russian and never overwrites LocaleManager`() {
         val settingsRepo = AppSettingsRepository.getInstance(context)
         val localeManager = context.getSystemService(android.app.LocaleManager::class.java)
-        assertNotNull(localeManager)
+        val sysConfig = android.content.res.Resources.getSystem().configuration
+        val originalLocales = sysConfig.locales
+        try {
+            for (tag in listOf("ru", "ru-RU", "uk", "uk-UA", "be", "kk", "kk-KZ")) {
+                sysConfig.setLocales(android.os.LocaleList.forLanguageTags(tag))
+                assertEquals("Expected $tag to auto-select ru on first launch", "ru", settingsRepo.resolveFirstLaunchLanguageCode())
+            }
+            for (tag in listOf("en", "en-US", "de", "fr", "et", "lv", "lt", "de,ru")) {
+                sysConfig.setLocales(android.os.LocaleList.forLanguageTags(tag))
+                assertEquals("Expected $tag to stay en on first launch", "en", settingsRepo.resolveFirstLaunchLanguageCode())
+            }
 
-        // Simulate OS setting app language to Russian
-        localeManager!!.applicationLocales = android.os.LocaleList.forLanguageTags("ru")
+            // Manual choice & non-destructive fallback must never mutate Android 13 LocaleManager
+            if (localeManager != null) {
+                localeManager.applicationLocales = android.os.LocaleList.getEmptyLocaleList()
+                settingsRepo.setLanguageCode("ru")
+                assertTrue(localeManager.applicationLocales.isEmpty)
+                settingsRepo.setLanguageCode("en")
+                assertTrue(localeManager.applicationLocales.isEmpty)
+            }
+        } finally {
+            sysConfig.setLocales(originalLocales)
+        }
+    }
 
-        // Manual choice of EN must override OS RU and sync LocaleManager to EN
-        settingsRepo.setLanguageCode("en")
-        assertTrue(settingsRepo.hasManualLanguageOverride())
-        assertEquals("en", settingsRepo.manualLanguageOverride())
-        assertEquals("en", settingsRepo.settings.value.languageCode)
-        assertEquals("en", localeManager.applicationLocales[0]?.language)
+    @Test
+    fun `partial custom localization always falls back to English even when Russian module is enabled`() = runBlocking {
+        val repo = CustomModuleRepository(tempDir, appContext = context, eagerLoadSync = true)
+        val settingsRepo = AppSettingsRepository.getInstance(context)
+        val enRef = LocalizationParser.collectEnglishReferenceStrings(context)
+        val esJson = """
+            {
+              "schemaVersion": 1,
+              "format": "localization",
+              "module": {
+                "id": "loc_es_partial",
+                "name": "Español Parcial",
+                "languageCode": "es",
+                "languageName": "Español",
+                "shortCode": "ES",
+                "badgeText": "ES",
+                "badgeColorHex": "#E65100",
+                "origin": "localization"
+              },
+              "uiStrings": {
+                "roster_empty_create_cta": "Crear primer héroe"
+              },
+              "uiPlurals": {},
+              "catalog": {
+                "swade_core:race_human": {
+                  "name": "Humano"
+                }
+              }
+            }
+        """.trimIndent()
+        val preview = CustomModuleParser.parsePreview(
+            rawSource = esJson,
+            fileNameHint = "es.json",
+            englishReferenceStrings = enRef
+        )
+        assertTrue(preview.isValid)
+        repo.importLocalizationModule(
+            parsedLocalization = preview.localizationPreview!!.localizationPackage,
+            name = preview.suggestedName,
+            badgeText = preview.suggestedBadgeText,
+            badgeColorHex = preview.suggestedBadgeColorHex
+        ).getOrThrow()
 
-        // Manual choice of custom imported JSON language must stay persisted and not be wiped by OS RU
-        localeManager.applicationLocales = android.os.LocaleList.forLanguageTags("ru")
-        settingsRepo.setLanguageCode("de")
-        assertTrue(settingsRepo.hasManualLanguageOverride())
-        assertEquals("de", settingsRepo.manualLanguageOverride())
-        assertEquals("de", settingsRepo.settings.value.languageCode)
+        // Both builtin RU and ES are enabled; activate ES
+        assertTrue("ru" in LocalizationCatalog.availableLanguages().map { it.code })
+        settingsRepo.setLanguageCode("es")
+        assertEquals("Crear primer héroe", LocalizationCatalog.getString(context, R.string.roster_empty_create_cta))
+        assertEquals("Humano", SwadeCatalog.ancestryById("swade_core:race_human").name())
 
-        // Clearing manual override reverts to following system locale
-        settingsRepo.followSystemLanguage()
-        assertFalse(settingsRepo.hasManualLanguageOverride())
-        assertEquals(null, settingsRepo.manualLanguageOverride())
-        assertTrue(localeManager.applicationLocales.isEmpty)
+        // Missing keys/plurals/model strings/ammo presets/catalog must fall back strictly to English, NOT Russian
+        assertEquals("Settings", LocalizationCatalog.getString(context, R.string.settings_title))
+        assertEquals("2 entries", LocalizationCatalog.getQuantityString(context, R.plurals.plural_entries, 2))
+        assertEquals("Veteran", SwadeRank.VETERAN.title())
+        assertEquals(SwadeAmmoPresets.all.first().nameEn, SwadeAmmoPresets.all.first().name())
+        assertEquals("Elf", SwadeCatalog.ancestryById("swade_core:race_elf").name())
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,11 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.savagebuilder.app.R
+import com.savagebuilder.app.model.AmmoVariantOption
 import com.savagebuilder.app.model.CombatRangeBand
 import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.GearHandedness
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.SwadeAmmoRules
+import com.savagebuilder.app.model.SwadeAmmoVariantEngine
+import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeHandRules
 import com.savagebuilder.app.model.SwadeShotgunRules
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
@@ -56,18 +60,30 @@ import com.savagebuilder.app.ui.theme.stringResource
 internal fun AllyWeaponCard(
     entry: InventoryEntry,
     inventoryItems: List<InventoryEntry> = emptyList(),
+    character: SwadeCharacter? = null,
     catalogRevision: Long,
+    ambidextrous: Boolean = false,
     onEquipToHand: () -> Unit,
     onStowToBelt: () -> Unit,
     onRollAttack: (CombatRangeBand, Boolean) -> Unit,
     onRollDamage: (Boolean, CombatRangeBand?, Boolean) -> Unit,
     onReload: () -> Unit,
     onSwitchShotgunAmmo: () -> Unit = {},
+    onSelectAmmoVariant: (AmmoVariantOption) -> Unit = {},
     onRemove: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val profile = remember(entry, catalogRevision, lang) { entry.resolvedProfile(lang) }
-    val isShotgun = remember(entry.catalogGearId, catalogRevision) { SwadeShotgunRules.isShotgun(entry) }
+    val usesShotgunBallistics = remember(
+        entry.catalogGearId,
+        entry.loadedAmmoTypeId,
+        entry.loadedAmmoSnapshot,
+        catalogRevision
+    ) { SwadeShotgunRules.usesShotgunBallistics(entry) }
+    val isDoubleBarrel = remember(entry.catalogGearId, catalogRevision) { SwadeShotgunRules.isDoubleBarrel(entry) }
+    var doubleBarrelMode by remember(entry.uid) { mutableStateOf(false) }
+    val useDoubleBarrel = doubleBarrelMode && isDoubleBarrel
+    val canFireDoubleNow = !useDoubleBarrel || SwadeShotgunRules.canFireDoubleBarrel(entry)
     val isRanged = entry.resolvedCategory() == GearCategory.RANGED
     val handedness = remember(entry, catalogRevision) { SwadeHandRules.effectiveHandedness(entry) }
     val inHand = entry.isHeldInHand()
@@ -75,23 +91,51 @@ internal fun AllyWeaponCard(
     val loaded = remember(entry, catalogRevision) { entry.effectiveLoadedAmmo() }
     val currentMag = if (magCap != null) (loaded ?: magCap) else null
     val isEmptyMag = magCap != null && currentMag == 0
-    val ammoCount = remember(inventoryItems, entry.catalogGearId, entry.loadedAmmoTypeId, isShotgun, catalogRevision) {
+    val activeAmmoSnap = remember(
+        entry.catalogGearId,
+        entry.loadedAmmoTypeId,
+        entry.loadedAmmoSnapshot,
+        entry.overrides?.ammoGearIdsOverride,
+        lang,
+        catalogRevision
+    ) {
+        SwadeAmmoVariantEngine.resolveActiveSnapshot(entry, lang, character)
+    }
+    val ammoCount = remember(
+        inventoryItems,
+        entry.catalogGearId,
+        entry.loadedAmmoTypeId,
+        entry.loadedAmmoSnapshot,
+        entry.overrides?.ammoGearIdsOverride,
+        activeAmmoSnap,
+        usesShotgunBallistics,
+        lang,
+        catalogRevision
+    ) {
         when {
-            isShotgun -> SwadeShotgunRules.availableAmmoForActiveType(inventoryItems, entry)
-            SwadeAmmoRules.requirementForWeapon(entry.catalogGearId, lang) != null ->
+            activeAmmoSnap != null -> SwadeAmmoVariantEngine.availableCountForVariant(
+                inventoryItems,
+                activeAmmoSnap.variantKey,
+                lang,
+                character
+            )
+            usesShotgunBallistics -> SwadeShotgunRules.availableAmmoForActiveType(inventoryItems, entry, lang, character)
+            SwadeAmmoRules.requirementForWeaponEntry(entry, lang, character) != null ->
                 SwadeAmmoRules.availableCountForWeapon(inventoryItems, entry.catalogGearId)
             else -> null
         }
     }
     val hasReserveAmmo = ammoCount == null || ammoCount > 0
     val canReload = magCap != null && currentMag != null && currentMag < magCap && hasReserveAmmo
-    val damageDisplay = if (isShotgun) {
+    val damageDisplay = if (usesShotgunBallistics) {
         SwadeShotgunRules.damageDisplaySummary(entry)
     } else {
         profile.fullDamageText?.takeIf { it.isNotBlank() } ?: profile.baseDamage
     }
     val beltBadge = stringResource(R.string.ally_weapon_belt_badge)
-    val meta = remember(inHand, beltBadge, damageDisplay, profile.range, profile.ap, magCap, currentMag, handedness, ammoCount, isShotgun, entry.loadedAmmoTypeId, lang) {
+    val ammoMetaLabel = activeAmmoSnap?.displayName
+        ?: if (usesShotgunBallistics) SwadeShotgunRules.ammoInventoryLabel(entry, lang) else null
+    val meta = remember(inHand, beltBadge, damageDisplay, profile.range, profile.ap, magCap, currentMag, handedness, ammoCount, usesShotgunBallistics, ammoMetaLabel, entry.loadedAmmoTypeId, entry.loadedAmmoSnapshot, lang) {
         buildList {
             if (!inHand) add(beltBadge)
             if (handedness == GearHandedness.TWO_HANDED) add(handedness.shortLabel(lang))
@@ -99,7 +143,9 @@ internal fun AllyWeaponCard(
             profile.range?.takeIf { it.isNotBlank() }?.let { add(it) }
             profile.ap?.takeIf { it > 0 }?.let { add("AP $it") }
             if (magCap != null && currentMag != null) add("$currentMag/$magCap")
-            if (ammoCount != null && isShotgun) add("${SwadeShotgunRules.ammoInventoryLabel(entry, lang)}: $ammoCount")
+            if (ammoCount != null && ammoMetaLabel != null && (usesShotgunBallistics || SwadeAmmoVariantEngine.isModifiedVariant(activeAmmoSnap, lang, character))) {
+                add("$ammoMetaLabel: $ammoCount")
+            }
         }.joinToString(" • ")
     }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -123,9 +169,15 @@ internal fun AllyWeaponCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    if (inHand) {
+                        EquippedHandBadge(
+                            handState = entry.handState,
+                            ambidextrous = ambidextrous
+                        )
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -136,8 +188,23 @@ internal fun AllyWeaponCard(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
-                        if (isShotgun) {
-                            ShotgunAmmoBadge(entry = entry)
+                        if (usesShotgunBallistics || isRanged) {
+                            WeaponAmmoDropdownButton(
+                                entry = entry,
+                                inventoryItems = inventoryItems,
+                                character = character,
+                                onSelectAmmoVariant = onSelectAmmoVariant,
+                                testTag = "ally_weapon_switch_ammo_${entry.uid}",
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
+                        if (isDoubleBarrel) {
+                            DoubleBarrelModeToggle(
+                                doubleBarrelMode = doubleBarrelMode,
+                                onToggle = { doubleBarrelMode = !doubleBarrelMode },
+                                testTag = "ally_weapon_double_barrel_toggle_${entry.uid}",
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
                         }
                     }
                     if (meta.isNotBlank()) {
@@ -147,13 +214,6 @@ internal fun AllyWeaponCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-                if (SwadeShotgunRules.canSwitchAmmoType(entry)) {
-                    ShotgunAmmoSwitchButton(
-                        entry = entry,
-                        onClick = onSwitchShotgunAmmo,
-                        testTag = "ally_weapon_switch_ammo_${entry.uid}"
-                    )
                 }
                 Box {
                     IconButton(
@@ -204,38 +264,51 @@ internal fun AllyWeaponCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                when {
-                    !inHand -> {
-                        Button(
-                            onClick = onEquipToHand,
-                            shape = CutCornerShape(6.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("ally_weapon_equip_${entry.uid}")
-                        ) {
-                            Text(stringResource(R.string.ally_equip_main_hand), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                var rangeMenuExpanded by remember(entry.uid) { mutableStateOf(false) }
+                LaunchedEffect(inHand, isEmptyMag, isRanged) {
+                    if ((!inHand || isEmptyMag || !isRanged) && rangeMenuExpanded) {
+                        rangeMenuExpanded = false
+                    }
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    when {
+                        !inHand -> {
+                            Button(
+                                onClick = onEquipToHand,
+                                shape = CutCornerShape(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("ally_weapon_equip_${entry.uid}")
+                            ) {
+                                Text(stringResource(R.string.ally_equip_main_hand), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                    }
-                    isEmptyMag -> {
-                        EmptyMagazineReloadButton(
-                            entry = entry,
-                            currentMag = currentMag ?: 0,
-                            maxShots = magCap ?: 0,
-                            canReload = canReload,
-                            hasReserveAmmo = hasReserveAmmo,
-                            onReload = onReload,
-                            reloadTag = "ally_weapon_reload_${entry.uid}",
-                            compact = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    isRanged -> {
-                        var rangeMenuExpanded by remember(entry.uid) { mutableStateOf(false) }
-                        Box(modifier = Modifier.weight(1f)) {
+                        isEmptyMag -> {
+                            EmptyMagazineReloadButton(
+                                entry = entry,
+                                currentMag = currentMag ?: 0,
+                                maxShots = magCap ?: 0,
+                                canReload = canReload,
+                                hasReserveAmmo = hasReserveAmmo,
+                                onReload = onReload,
+                                reloadTag = "ally_weapon_reload_${entry.uid}",
+                                compact = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        isRanged -> {
                             Surface(
-                                color = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                color = if (canFireDoubleNow) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                contentColor = if (canFireDoubleNow) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 shape = CutCornerShape(6.dp),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
@@ -246,7 +319,7 @@ internal fun AllyWeaponCard(
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .clickable { onRollAttack(CombatRangeBand.SHORT, false) }
+                                            .clickable { onRollAttack(CombatRangeBand.SHORT, useDoubleBarrel) }
                                             .padding(start = 8.dp, end = 2.dp)
                                             .testTag("ally_weapon_atk_${entry.uid}")
                                     ) {
@@ -277,53 +350,57 @@ internal fun AllyWeaponCard(
                                     }
                                 }
                             }
-                            DropdownMenu(
-                                expanded = rangeMenuExpanded,
-                                onDismissRequest = { rangeMenuExpanded = false },
-                                modifier = Modifier.testTag("ally_weapon_range_dropdown_${entry.uid}")
+                        }
+                        else -> {
+                            Button(
+                                onClick = { onRollAttack(CombatRangeBand.SHORT, false) },
+                                shape = CutCornerShape(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("ally_weapon_atk_${entry.uid}")
                             ) {
-                                WeaponAttackRangeMenuItems(
-                                    entry = entry,
-                                    profile = profile,
-                                    tagPrefix = "ally_weapon",
-                                    onDismiss = { rangeMenuExpanded = false },
-                                    onSelectAttack = onRollAttack
-                                )
+                                Text(stringResource(R.string.ally_attack_btn), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    else -> {
-                        Button(
-                            onClick = { onRollAttack(CombatRangeBand.SHORT, false) },
-                            shape = CutCornerShape(6.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("ally_weapon_atk_${entry.uid}")
+                    if (isRanged) {
+                        DropdownMenu(
+                            expanded = rangeMenuExpanded && inHand && !isEmptyMag,
+                            onDismissRequest = { rangeMenuExpanded = false },
+                            modifier = Modifier.testTag("ally_weapon_range_dropdown_${entry.uid}")
                         ) {
-                            Text(stringResource(R.string.ally_attack_btn), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            WeaponAttackRangeMenuItems(
+                                entry = entry,
+                                profile = profile,
+                                tagPrefix = "ally_weapon",
+                                doubleBarrelMode = useDoubleBarrel,
+                                onDismiss = { rangeMenuExpanded = false },
+                                onSelectAttack = onRollAttack
+                            )
                         }
                     }
                 }
                 AllySplitDamageButton(
                     damageLabel = stringResource(R.string.ally_damage_btn),
-                    onRollDamage = { onRollDamage(false, null, false) },
-                    onRollDamageRaise = { onRollDamage(true, null, false) },
+                    onRollDamage = { onRollDamage(false, null, useDoubleBarrel) },
+                    onRollDamageRaise = { onRollDamage(true, null, useDoubleBarrel) },
                     tagPrefix = "ally_weapon_dmg_${entry.uid}",
                     enabled = !damageDisplay.isNullOrBlank(),
                     modifier = Modifier.weight(1f),
-                    menuContent = if (isShotgun) {
+                    menuContent = if (usesShotgunBallistics) {
                         { dismiss ->
                             WeaponDamageMenuItems(
                                 entry = entry,
                                 tagPrefix = "ally_weapon_dmg",
+                                doubleBarrelMode = useDoubleBarrel,
                                 onDismiss = dismiss,
                                 onSelectDamage = onRollDamage
                             )
                         }
                     } else null
                 )
-                if (magCap != null && !(inHand && isEmptyMag)) {
+                if (magCap != null && currentMag != null && currentMag < magCap && !(inHand && isEmptyMag)) {
                     IconButton(
                         onClick = onReload,
                         enabled = canReload,

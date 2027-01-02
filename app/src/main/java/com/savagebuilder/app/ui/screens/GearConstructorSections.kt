@@ -132,6 +132,13 @@ internal fun GearPreviewCard(
                 if (draft.parryBonus != 0) {
                     PreviewChip(text = stringResource(R.string.gear_badge_parry, draft.parryBonus))
                 }
+                if (draft.category == GearCategory.AMMO) {
+                    PreviewChip(text = "×${draft.ammoPackSize.coerceIn(1, 999)}")
+                    val summary = draft.ammoModifiers.summaryText(lang, includeShotgunMode = true)
+                    if (summary.isNotBlank()) {
+                        PreviewChip(text = summary, highlight = true)
+                    }
+                }
                 if (draft.category == GearCategory.ARMOR && draft.coverageZones.isNotEmpty()) {
                     val covLabel = SwadeGearConstructorEngine.formatCoverage(draft.coverageZones, lang)
                     if (covLabel.isNotBlank()) {
@@ -614,3 +621,145 @@ internal fun ShieldStatsSection(
         }
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AmmoStatsSection(
+    state: GearConstructorUiState,
+    lang: AppLanguage,
+    viewModel: GearConstructorViewModel
+) {
+    val mods = state.draft.ammoModifiers
+    val isShotgun12G = mods.shotgunProfileMode != com.savagebuilder.app.model.ShotgunProfileMode.WEAPON_DEFAULT
+    ArtDecoFramedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ArtDecoSectionHeader(title = stringResource(R.string.gear_ctor_ammo_title))
+
+            com.savagebuilder.app.ui.components.AmmoPresetDropdown(
+                selectedPresetId = state.selectedAmmoPresetId,
+                isShotgun12G = isShotgun12G,
+                onSelectPreset = viewModel::selectAmmoPreset,
+                testTagPrefix = "gear_ctor_ammo_preset"
+            )
+
+            OutlinedTextField(
+                value = state.ammoPackSizeText,
+                onValueChange = viewModel::updateAmmoPackSizeText,
+                label = { Text(stringResource(R.string.gear_ctor_ammo_pack_size_label)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("gear_ctor_ammo_pack_size_input")
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = state.ammoApBonusText,
+                    onValueChange = viewModel::updateAmmoApBonusText,
+                    label = { Text(stringResource(R.string.gear_ctor_ammo_ap_bonus_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("gear_ctor_ammo_ap_input")
+                )
+                OutlinedTextField(
+                    value = state.ammoFlatDmgText,
+                    onValueChange = viewModel::updateAmmoFlatDmgText,
+                    label = { Text(stringResource(R.string.gear_ctor_ammo_flat_dmg_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("gear_ctor_ammo_dmg_input")
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = state.ammoDieStepText,
+                    onValueChange = viewModel::updateAmmoDieStepText,
+                    label = { Text(stringResource(R.string.gear_ctor_ammo_die_step_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("gear_ctor_ammo_step_input")
+                )
+                OutlinedTextField(
+                    value = state.ammoAttackBonusText,
+                    onValueChange = viewModel::updateAmmoAttackBonusText,
+                    label = { Text(stringResource(R.string.gear_ctor_ammo_hit_bonus_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("gear_ctor_ammo_hit_input")
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.gear_ctor_ammo_sg_mode_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                com.savagebuilder.app.model.ShotgunProfileMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = mods.shotgunProfileMode == mode,
+                        onClick = { viewModel.selectAmmoShotgunProfileMode(mode) },
+                        label = { Text(mode.title(lang)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("gear_ctor_ammo_sg_${mode.id}")
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.gear_ctor_ammo_elem_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                com.savagebuilder.app.model.DamageElementType.entries.forEach { elem ->
+                    FilterChip(
+                        selected = mods.damageType == elem,
+                        onClick = { viewModel.selectAmmoDamageType(elem) },
+                        label = { Text(elem.title(lang)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("gear_ctor_ammo_elem_${elem.id}")
+                    )
+                }
+            }
+
+            if (mods.damageType == com.savagebuilder.app.model.DamageElementType.CUSTOM) {
+                OutlinedTextField(
+                    value = mods.customDamageType,
+                    onValueChange = viewModel::updateAmmoCustomDamageType,
+                    label = { Text(stringResource(R.string.item_mod_upgrade_custom_element_label)) },
+                    placeholder = { Text(stringResource(R.string.item_mod_upgrade_custom_element_hint)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("gear_ctor_ammo_custom_elem_input")
+                )
+            }
+        }
+    }
+}
+

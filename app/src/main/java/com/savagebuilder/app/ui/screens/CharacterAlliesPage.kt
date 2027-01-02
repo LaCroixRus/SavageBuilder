@@ -38,11 +38,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.savagebuilder.app.R
 import com.savagebuilder.app.model.AllyNaturalWeapon
+import com.savagebuilder.app.model.AmmoVariantOption
 import com.savagebuilder.app.model.CombatRangeBand
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.NaturalWeaponDef
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.model.SwadeAlly
 import com.savagebuilder.app.model.SwadeAllyTemplates
+import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.ui.components.AllyDeleteConfirmDialog
 import com.savagebuilder.app.ui.components.ArtDecoChevronDivider
 import com.savagebuilder.app.ui.components.ArtDecoFramedCard
@@ -63,12 +66,14 @@ fun CharacterAlliesPage(
     onRollWeaponDamage: (String, InventoryEntry, Boolean, CombatRangeBand?, Boolean) -> Unit = { _, _, _, _, _ -> },
     onReloadWeapon: (String, InventoryEntry) -> Unit = { _, _ -> },
     onSwitchShotgunAmmo: (String, InventoryEntry) -> Unit = { _, _ -> },
+    onSelectAmmoVariant: (String, InventoryEntry, AmmoVariantOption) -> Unit = { _, _, _ -> },
     onRollRacialNaturalAttack: (String, NaturalWeaponDef) -> Unit = { _, _ -> },
     onRollRacialNaturalDamage: (String, NaturalWeaponDef, Boolean) -> Unit = { _, _, _ -> },
     onRollCustomNaturalAttack: (String, AllyNaturalWeapon) -> Unit = { _, _ -> },
     onRollCustomNaturalDamage: (String, AllyNaturalWeapon, Boolean) -> Unit = { _, _, _ -> },
     listState: LazyListState = rememberLazyListState()
 ) {
+    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<SwadeAlly?>(null) }
 
     pendingDelete?.let { target ->
@@ -173,7 +178,7 @@ fun CharacterAlliesPage(
             }
         }
 
-        items(allies, key = { it.id }) { ally ->
+        items(allies, key = { it.id }, contentType = { "ally_summary_card" }) { ally ->
             AllySummaryCard(
                 ally = ally,
                 onOpen = { onOpenAlly(ally.id) },
@@ -191,10 +196,12 @@ fun CharacterAlliesPage(
                 },
                 onReloadWeapon = { entry -> onReloadWeapon(ally.id, entry) },
                 onSwitchShotgunAmmo = { entry -> onSwitchShotgunAmmo(ally.id, entry) },
+                onSelectAmmoVariant = { entry, opt -> onSelectAmmoVariant(ally.id, entry, opt) },
                 onRollRacialNaturalAttack = { nw -> onRollRacialNaturalAttack(ally.id, nw) },
                 onRollRacialNaturalDamage = { nw, raise -> onRollRacialNaturalDamage(ally.id, nw, raise) },
                 onRollCustomNaturalAttack = { nw -> onRollCustomNaturalAttack(ally.id, nw) },
-                onRollCustomNaturalDamage = { nw, raise -> onRollCustomNaturalDamage(ally.id, nw, raise) }
+                onRollCustomNaturalDamage = { nw, raise -> onRollCustomNaturalDamage(ally.id, nw, raise) },
+                catalogState = catalogState
             )
         }
     }

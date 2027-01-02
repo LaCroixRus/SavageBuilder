@@ -403,7 +403,8 @@ fun CharacterSheetStep(
         item {
             ArmorBodyDiagramCard(
                 character = character,
-                derived = derived
+                derived = derived,
+                catalogState = catalogState
             )
             Spacer(modifier = Modifier.height(12.dp))
         }

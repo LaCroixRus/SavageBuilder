@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.savagebuilder.app.R
 import com.savagebuilder.app.data.AvailableLanguageOption
 import com.savagebuilder.app.model.CharacterFolder
+import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.ui.components.ArtDecoChevronDivider
 import com.savagebuilder.app.ui.components.CharacterRosterCard
@@ -334,7 +336,8 @@ internal fun RosterHeroGridCard(
     onShareJson: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
-    onMoveToFolder: () -> Unit
+    onMoveToFolder: () -> Unit,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     CharacterRosterCard(
         character = character,
@@ -343,6 +346,7 @@ internal fun RosterHeroGridCard(
         onDuplicate = onDuplicate,
         onDelete = onDelete,
         folder = folder,
-        onMoveToFolder = onMoveToFolder
+        onMoveToFolder = onMoveToFolder,
+        catalogState = catalogState
     )
 }

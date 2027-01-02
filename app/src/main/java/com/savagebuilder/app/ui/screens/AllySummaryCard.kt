@@ -35,14 +35,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.R
 import com.savagebuilder.app.model.AllyNaturalAttackType
 import com.savagebuilder.app.model.AllyNaturalWeapon
+import com.savagebuilder.app.model.AmmoVariantOption
 import com.savagebuilder.app.model.CombatRangeBand
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.NaturalWeaponDef
 import com.savagebuilder.app.model.ResolvedGearProfile
 import com.savagebuilder.app.model.SwadeAlly
 import com.savagebuilder.app.model.SwadeAmmoRules
+import com.savagebuilder.app.model.SwadeAmmoVariantEngine
 import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeNaturalWeapons
 import com.savagebuilder.app.model.SwadeRank
 import com.savagebuilder.app.model.SwadeShotgunRules
@@ -75,13 +78,14 @@ internal fun AllySummaryCard(
     onRollWeaponDamage: (InventoryEntry, Boolean, CombatRangeBand?, Boolean) -> Unit,
     onReloadWeapon: (InventoryEntry) -> Unit = {},
     onSwitchShotgunAmmo: (InventoryEntry) -> Unit = {},
+    onSelectAmmoVariant: (InventoryEntry, AmmoVariantOption) -> Unit = { _, _ -> },
     onRollRacialNaturalAttack: (NaturalWeaponDef) -> Unit,
     onRollRacialNaturalDamage: (NaturalWeaponDef, Boolean) -> Unit,
     onRollCustomNaturalAttack: (AllyNaturalWeapon) -> Unit,
-    onRollCustomNaturalDamage: (AllyNaturalWeapon, Boolean) -> Unit
+    onRollCustomNaturalDamage: (AllyNaturalWeapon, Boolean) -> Unit,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val c = ally.character
     val derivedKey = remember(c, ally.isWildCard) {
         SwadeCalculator.derivedStatsCacheKey(c, ally.isWildCard)
@@ -106,20 +110,27 @@ internal fun AllySummaryCard(
             if (entry.quantity <= 0 || !entry.isWeapon()) return@forEach
             totalWeapons++
             if (entry.isHeldInHand() && held.size < 2) {
-                val profile = entry.resolvedProfile(lang)
-                val isShotgun = SwadeShotgunRules.isShotgun(entry)
+                val profile = entry.resolvedProfile(lang, c)
+                val usesShotgunBallistics = SwadeShotgunRules.usesShotgunBallistics(entry)
                 val magCap = entry.magazineCapacity()
                 val loaded = entry.effectiveLoadedAmmo()
                 val currentMag = if (magCap != null) (loaded ?: magCap) else null
+                val activeSnap = SwadeAmmoVariantEngine.resolveActiveSnapshot(entry, lang, c)
                 val ammoCount = when {
-                    isShotgun -> SwadeShotgunRules.availableAmmoForActiveType(c.inventoryItems, entry)
-                    SwadeAmmoRules.requirementForWeapon(entry.catalogGearId, lang) != null ->
+                    activeSnap != null -> SwadeAmmoVariantEngine.availableCountForVariant(
+                        c.inventoryItems,
+                        activeSnap.variantKey,
+                        lang,
+                        c
+                    )
+                    usesShotgunBallistics -> SwadeShotgunRules.availableAmmoForActiveType(c.inventoryItems, entry, lang, c)
+                    SwadeAmmoRules.requirementForWeaponEntry(entry, lang, c) != null ->
                         SwadeAmmoRules.availableCountForWeapon(c.inventoryItems, entry.catalogGearId)
                     else -> null
                 }
                 val hasReserve = ammoCount == null || ammoCount > 0
                 val canReload = magCap != null && currentMag != null && currentMag < magCap && hasReserve
-                val damageDisplay = if (isShotgun) {
+                val damageDisplay = if (usesShotgunBallistics) {
                     SwadeShotgunRules.damageDisplaySummary(entry)
                 } else {
                     profile.fullDamageText?.takeIf { it.isNotBlank() } ?: profile.baseDamage
@@ -128,8 +139,8 @@ internal fun AllySummaryCard(
                     damageDisplay?.takeIf { it.isNotBlank() }?.let { add(it) }
                     profile.ap?.takeIf { it > 0 }?.let { add("AP $it") }
                     if (magCap != null && currentMag != null) add("$currentMag/$magCap")
-                    if (isShotgun && ammoCount != null) {
-                        add("${SwadeShotgunRules.ammoInventoryLabel(entry, lang)}: $ammoCount")
+                    if (ammoCount != null && activeSnap != null && (usesShotgunBallistics || SwadeAmmoVariantEngine.isModifiedVariant(activeSnap, lang, c))) {
+                        add("${activeSnap.displayName}: $ammoCount")
                     }
                 }.joinToString(" • ")
                 held.add(
@@ -336,6 +347,7 @@ internal fun AllySummaryCard(
                             damageEnabled = info.damageEnabled,
                             entry = info.entry,
                             profile = info.profile,
+                            ambidextrous = com.savagebuilder.app.model.SwadeHandRules.hasAmbidextrous(c),
                             currentMag = info.currentMag,
                             maxShots = info.maxShots,
                             canReload = info.canReload,
@@ -347,7 +359,10 @@ internal fun AllySummaryCard(
                                 onRollWeaponDamage(info.entry, raise, rangeOverride, doubleBarrel)
                             },
                             onReload = { onReloadWeapon(info.entry) },
-                            onSwitchShotgunAmmo = { onSwitchShotgunAmmo(info.entry) }
+                            onSwitchShotgunAmmo = { onSwitchShotgunAmmo(info.entry) },
+                            inventoryItems = c.inventoryItems,
+                            character = c,
+                            onSelectAmmoVariant = { opt -> onSelectAmmoVariant(info.entry, opt) }
                         )
                     }
                     racialNaturals.forEach { nw ->

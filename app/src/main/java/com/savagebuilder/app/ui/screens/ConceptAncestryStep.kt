@@ -143,7 +143,7 @@ fun ConceptAndAncestryStep(
             )
         }
 
-        items(catalogState.ancestries, key = { it.id }) { ancestry ->
+        items(catalogState.ancestries, key = { it.id }, contentType = { "ancestry_card" }) { ancestry ->
             val selected = character.ancestryId == ancestry.id
             val ancestryBadge = catalogState.itemBadges[ancestry.id]
             Card(

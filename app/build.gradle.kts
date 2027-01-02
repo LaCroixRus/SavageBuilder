@@ -14,8 +14,8 @@ android {
     applicationId = "com.savagebuilder.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 12
-    versionName = "1.1.1"
+    versionCode = 13
+    versionName = "1.1.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -42,6 +42,7 @@ android {
     release {
       isCrunchPngs = false
       isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

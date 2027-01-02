@@ -34,6 +34,7 @@ import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.SwadeAmmoRules
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeGearDef
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
 import com.savagebuilder.app.ui.theme.stringResource
@@ -42,10 +43,10 @@ import com.savagebuilder.app.ui.theme.stringResource
 @Composable
 fun GearDetailsBlock(
     entry: InventoryEntry,
-    catalogGear: SwadeGearDef?
+    catalogGear: SwadeGearDef?,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val profile = entry.resolvedProfile(lang)
     val sourceBadge = entry.catalogGearId?.let { catalogState.itemBadges[it] }
     val isCatalogMissing = entry.catalogGearId != null && entry.catalogGearId !in catalogState.gearMap

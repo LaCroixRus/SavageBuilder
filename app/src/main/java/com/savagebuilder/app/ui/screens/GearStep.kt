@@ -228,7 +228,7 @@ fun GearStep(
                         label = { Text(stringResource(R.string.builder_gear_owned_count, ownedTotalCount)) }
                     )
                 }
-                items(GearCategory.entries, key = { "cat_${it.name}" }) { cat ->
+                items(GearCategory.entries, key = { "cat_${it.name}" }, contentType = { "gear_cat_chip" }) { cat ->
                     val countInCat = categoryCounts[cat] ?: 0
                     FilterChip(
                         selected = selectedCategory == cat,
@@ -252,7 +252,7 @@ fun GearStep(
                             label = { Text(stringResource(R.string.builder_gear_all_subgroups)) }
                         )
                     }
-                    items(availableGroups, key = { "grp_${it.first}" }) { (groupKey, groupLabel) ->
+                    items(availableGroups, key = { "grp_${it.first}" }, contentType = { "gear_group_chip" }) { (groupKey, groupLabel) ->
                         FilterChip(
                             selected = selectedGroup == groupKey,
                             onClick = {
@@ -267,7 +267,7 @@ fun GearStep(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(GearSortOption.entries, key = { "sort_${it.name}" }) { opt ->
+                items(GearSortOption.entries, key = { "sort_${it.name}" }, contentType = { "sort_chip" }) { opt ->
                     FilterChip(
                         selected = sortOption == opt,
                         onClick = { sortOption = opt },
@@ -298,7 +298,7 @@ fun GearStep(
             }
         }
 
-        items(gearList, key = { it.id }) { item ->
+        items(gearList, key = { it.id }, contentType = { "gear_catalog_card" }) { item ->
             val count = itemCounts[item.id] ?: 0
             val warning = remember(item, character.strengthDie, character.skills, lang, langCode, locRev, catalogState.revision) {
                 SwadeGearRequirements.evaluate(item, character, lang)
@@ -316,6 +316,7 @@ fun GearStep(
                     gearEditTick++
                 },
                 cardTestTag = "gear_card_${item.id}",
+                catalogState = catalogState,
                 modifier = Modifier.animateItem()
             )
         }

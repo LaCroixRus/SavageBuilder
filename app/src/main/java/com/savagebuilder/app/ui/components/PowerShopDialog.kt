@@ -228,7 +228,7 @@ fun PowerShopDialog(
                             label = { Text(stringResource(R.string.common_all)) }
                         )
                     }
-                    items(SwadeRank.entries.filter { it != SwadeRank.LEGENDARY }, key = { it.id }) { r ->
+                    items(SwadeRank.entries.filter { it != SwadeRank.LEGENDARY }, key = { it.id }, contentType = { "rank_chip" }) { r ->
                         FilterChip(
                             selected = rankFilter == r,
                             onClick = { rankFilter = if (rankFilter == r) null else r },
@@ -240,7 +240,7 @@ fun PowerShopDialog(
 
                 // Sort row
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(PowerShopSort.entries, key = { it.name }) { opt ->
+                    items(PowerShopSort.entries, key = { it.name }, contentType = { "sort_chip" }) { opt ->
                         FilterChip(
                             selected = sortOption == opt,
                             onClick = { sortOption = opt },
@@ -272,7 +272,7 @@ fun PowerShopDialog(
                             .heightIn(max = 380.dp)
                             .testTag("power_shop_list")
                     ) {
-                        items(filteredPowers, key = { it.id }) { power ->
+                        items(filteredPowers, key = { it.id }, contentType = { "power_card" }) { power ->
                             val isLearned = power.id in learnedIds
                             val isRankAllowed = charRank.ordinal >= power.rank.ordinal
                             PowerShopItemCard(

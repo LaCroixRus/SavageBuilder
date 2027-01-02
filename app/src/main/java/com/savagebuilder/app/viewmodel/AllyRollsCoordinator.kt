@@ -116,10 +116,10 @@ internal class AllyRollsCoordinator(
             )
             return
         }
-        when (val outcome = weaponCombat.executeWeaponAttackStep(ally.character, liveEntry, rangeBand, lang, ally.isWildCard, doubleBarrel)) {
+        when (val outcome = weaponCombat.executeWeaponAttackStep(ally.character, liveEntry, rangeBand, lang, ally.isWildCard, doubleBarrel, scopeKey = allyId)) {
             is SheetWeaponCombatCoordinator.WeaponAttackOutcome.Error -> host.emitError(outcome.message)
             is SheetWeaponCombatCoordinator.WeaponAttackOutcome.Success -> {
-                val appliedBand = if (SwadeShotgunRules.isShotgun(liveEntry)) {
+                val appliedBand = if (SwadeShotgunRules.usesShotgunBallistics(liveEntry)) {
                     SwadeShotgunRules.clampRangeBand(liveEntry, rangeBand)
                 } else {
                     rangeBand
@@ -157,9 +157,19 @@ internal class AllyRollsCoordinator(
         val lang = AppLanguageHolder.current
         val ally = findAlly(allyId) ?: return
         val char = ally.character
-        val liveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: entry
+        val rawLiveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: entry
+        val magNow = rawLiveEntry.effectiveLoadedAmmo()
+        val lastFired = if (magNow == 0 || (rawLiveEntry.magazineCapacity() == null && com.savagebuilder.app.model.SwadeAmmoVariantEngine.availableCountForVariant(char.inventoryItems, com.savagebuilder.app.model.SwadeAmmoVariantEngine.resolveActiveSnapshot(rawLiveEntry, lang, char)?.variantKey.orEmpty(), lang, char) == 0)) {
+            weaponCombat.lastFiredAmmo(allyId, rawLiveEntry.uid)
+        } else null
+        val liveEntry = if (lastFired != null) {
+            rawLiveEntry.copy(loadedAmmoTypeId = lastFired.catalogGearId, loadedAmmoSnapshot = lastFired)
+        } else {
+            rawLiveEntry
+        }
+        val activeSnap = com.savagebuilder.app.model.SwadeAmmoVariantEngine.resolveActiveSnapshot(liveEntry, lang, char)
         val profile = liveEntry.resolvedProfile(lang)
-        val isShotgun = SwadeShotgunRules.isShotgun(liveEntry)
+        val isShotgun = SwadeShotgunRules.usesShotgunBallistics(liveEntry)
         val effectiveBand = if (isShotgun) {
             SwadeShotgunRules.clampRangeBand(
                 liveEntry,
@@ -192,9 +202,17 @@ internal class AllyRollsCoordinator(
             profile.flatDamageBonuses
         }
         val rollName = if (isShotgun) {
-            val ammoType = SwadeShotgunRules.effectiveAmmoType(liveEntry)
-            val rangeLabel = if (ammoType == ShotgunAmmoType.BUCKSHOT) ", ${effectiveBand.title(lang)}" else ""
-            "${profile.displayName} (${ammoType.shortLabel(lang)}$rangeLabel)"
+            val ammoLabel = activeSnap?.displayName?.takeIf { it.isNotBlank() }
+                ?: SwadeShotgunRules.effectiveAmmoType(liveEntry).shortLabel(lang)
+            val rangeLabel = if (SwadeShotgunRules.effectiveProfileMode(liveEntry) == com.savagebuilder.app.model.ShotgunProfileMode.BUCKSHOT) {
+                ", ${effectiveBand.title(lang)}"
+            } else ""
+            val barrelSuffix = if (doubleBarrel && SwadeShotgunRules.isDoubleBarrel(liveEntry)) {
+                " • " + LocalizationCatalog.tr("model_shotgun_double_barrel_label", "Both barrels", "Дуплет", lang)
+            } else ""
+            "${profile.displayName} ($ammoLabel$rangeLabel)$barrelSuffix"
+        } else if (activeSnap != null && com.savagebuilder.app.model.SwadeAmmoVariantEngine.isModifiedVariant(activeSnap, lang, char)) {
+            "${profile.displayName} (${activeSnap.displayName})"
         } else {
             profile.displayName
         }

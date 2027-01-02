@@ -85,12 +85,12 @@ object ExternalDataFolderSyncEngine {
         val localFile = File(localRoot, localRelativePath)
         if (!localFile.isFile) return false
         val targetDir = if (mapping.extSubdir == null) external else external.ensureSubdir(mapping.extSubdir) ?: return false
-        val bytes = runCatching { localFile.readBytes() }.getOrNull() ?: return false
 
         if (!ExternalDataFolderNaming.isJsonEntityFile(mapping.fileName, mapping.kind)) {
-            return targetDir.writeBytes(mapping.fileName, mapping.mimeType, bytes)
+            return targetDir.writeFromFile(mapping.fileName, mapping.mimeType, localFile)
         }
 
+        val bytes = runCatching { localFile.readBytes() }.getOrNull() ?: return false
         val localMeta = ExternalDataFolderNaming.parseItemMeta(bytes, mapping.fileName, mapping.kind)
         val scan = scanExternalEntities(targetDir, mapping.kind)
         val namesById = linkedMapOf<String, String?>()
@@ -179,8 +179,7 @@ object ExternalDataFolderSyncEngine {
 
         val localFolders = File(localRoot, FOLDERS_FILE)
         if (localFolders.isFile) {
-            val bytes = runCatching { localFolders.readBytes() }.getOrNull()
-            if (bytes != null && external.writeBytes(FOLDERS_FILE, MIME_JSON, bytes)) {
+            if (external.writeFromFile(FOLDERS_FILE, MIME_JSON, localFolders)) {
                 uploaded++
             } else {
                 errors++
@@ -465,8 +464,7 @@ object ExternalDataFolderSyncEngine {
             val manifestFile = File(localDir, MANIFEST_FILE)
             if (manifestFile.isFile) {
                 activeExtNames.add(MANIFEST_FILE)
-                val bytes = runCatching { manifestFile.readBytes() }.getOrNull()
-                if (bytes != null && extDir.writeBytes(MANIFEST_FILE, MIME_JSON, bytes)) uploaded++ else errors++
+                if (extDir.writeFromFile(MANIFEST_FILE, MIME_JSON, manifestFile)) uploaded++ else errors++
             }
         }
 
@@ -648,12 +646,10 @@ object ExternalDataFolderSyncEngine {
         val hasExt = knownExtEntry != null
         return when {
             hasLocal && !hasExt -> {
-                val bytes = runCatching { localFile.readBytes() }.getOrNull()
-                if (bytes != null && extDir.writeBytes(fileName, mimeType, bytes)) DirStats(uploaded = 1) else DirStats(errors = 1)
+                if (extDir.writeFromFile(fileName, mimeType, localFile)) DirStats(uploaded = 1) else DirStats(errors = 1)
             }
             !hasLocal && hasExt -> {
-                val bytes = extDir.readBytes(fileName)
-                if (bytes != null && writeLocalAtomic(localFile, bytes)) DirStats(downloaded = 1) else DirStats(errors = 1)
+                if (extDir.copyToFile(fileName, localFile)) DirStats(downloaded = 1) else DirStats(errors = 1)
             }
             hasLocal && hasExt -> {
                 val localBytes = runCatching { localFile.readBytes() }.getOrNull() ?: return DirStats(errors = 1)
@@ -685,8 +681,7 @@ object ExternalDataFolderSyncEngine {
             .orEmpty()
         val localNames = localFiles.mapTo(HashSet()) { it.name }
         for (file in localFiles) {
-            val bytes = runCatching { file.readBytes() }.getOrNull()
-            if (bytes != null && extDir.writeBytes(file.name, mimeType, bytes)) uploaded++ else errors++
+            if (extDir.writeFromFile(file.name, mimeType, file)) uploaded++ else errors++
         }
         if (clearExternalExtras && errors == 0) {
             extDir.listEntries()
@@ -709,8 +704,7 @@ object ExternalDataFolderSyncEngine {
         val extEntries = extDir.listEntries().filter { !it.isDirectory && !it.name.endsWith(".tmp") }
         val extNames = extEntries.mapTo(HashSet()) { it.name }
         for (entry in extEntries) {
-            val bytes = extDir.readBytes(entry.name)
-            if (bytes != null && writeLocalAtomic(File(localDir, entry.name), bytes)) downloaded++ else errors++
+            if (extDir.copyToFile(entry.name, File(localDir, entry.name))) downloaded++ else errors++
         }
         if (replaceLocalExtras && errors == 0 && localDir.isDirectory) {
             localDir.listFiles { f -> f.isFile && f.name !in extNames }?.forEach { file ->

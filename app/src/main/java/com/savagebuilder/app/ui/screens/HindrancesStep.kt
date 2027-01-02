@@ -208,7 +208,7 @@ fun HindrancesStep(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(HindranceSortOption.entries, key = { it.name }) { opt ->
+                items(HindranceSortOption.entries, key = { it.name }, contentType = { "sort_chip" }) { opt ->
                     FilterChip(
                         selected = sortOption == opt,
                         onClick = { sortOption = opt },
@@ -250,7 +250,7 @@ fun HindrancesStep(
             }
         }
 
-        items(filteredGroups, key = { it.groupId }) { group ->
+        items(filteredGroups, key = { it.groupId }, contentType = { "hindrance_card" }) { group ->
             val isRacialMinor = group.minor?.id in racialHindranceIds
             val isRacialMajor = group.major?.id in racialHindranceIds
             val isRacialGroup = group.groupId in racialGroupIds

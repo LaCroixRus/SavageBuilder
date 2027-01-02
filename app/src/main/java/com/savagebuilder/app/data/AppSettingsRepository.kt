@@ -39,7 +39,7 @@ enum class AppThemeMode(
 
     companion object {
         fun fromId(id: String?): AppThemeMode =
-            entries.firstOrNull { it.id == id } ?: DARK
+            entries.firstOrNull { it.id == id } ?: SYSTEM
     }
 }
 
@@ -64,7 +64,7 @@ enum class RollPopupDuration(
 }
 
 data class AppSettings(
-    val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val fullscreenDiceEnabled: Boolean = true,
     val popupDuration: RollPopupDuration = RollPopupDuration.NORMAL,
     val hapticEnabled: Boolean = true,
@@ -90,19 +90,16 @@ class AppSettingsRepository private constructor(
     )
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
-    private fun readSystemPreferredBuiltInCode(): String {
-        val ctx = appContext
-        if (ctx != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            val sysLocales = runCatching {
-                ctx.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales
-            }.getOrNull()
-            if (sysLocales != null && !sysLocales.isEmpty) {
-                val primary = LocalizationCatalog.normalizeCode(sysLocales[0]?.language)
-                if (primary == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE ||
-                    primary == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
-                ) {
-                    return primary
-                }
+    internal fun resolveFirstLaunchLanguageCode(): String {
+        val locales = android.content.res.Resources.getSystem().configuration.locales
+        for (i in 0 until locales.size()) {
+            val lang = LocalizationCatalog.normalizeCode(locales[i]?.language)
+            if (lang in POST_SOVIET_RU_AUTO_CODES) {
+                return LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
+            }
+            if (lang.isNotBlank() && lang != LocalizationCatalogState.DEFAULT_LANGUAGE_CODE) {
+                // Only inspect the primary non-empty locale so secondary keyboard locales don't override EN
+                break
             }
         }
         return LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
@@ -113,14 +110,33 @@ class AppSettingsRepository private constructor(
             ?.takeIf { it.isNotBlank() }
         val legacySaved = prefs.getString(KEY_LANGUAGE, null)
             ?.takeIf { it.isNotBlank() }
-        // Manual in-app choice (EN, RU, or imported JSON language) ALWAYS takes priority over system language
+        val firstLaunchDone = prefs.getBoolean(KEY_FIRST_LAUNCH_LANG_RESOLVED, false)
+        // Check device language ONCE on first launch (API 24+); preserve any existing user choice thereafter
         val resolvedCode = when {
-            manualOverride != null -> LocalizationCatalog.normalizeCode(manualOverride)
-            legacySaved != null -> LocalizationCatalog.normalizeCode(legacySaved)
-            else -> readSystemPreferredBuiltInCode()
+            manualOverride != null -> {
+                if (!firstLaunchDone) {
+                    prefs.edit().putBoolean(KEY_FIRST_LAUNCH_LANG_RESOLVED, true).apply()
+                }
+                LocalizationCatalog.normalizeCode(manualOverride)
+            }
+            legacySaved != null -> {
+                if (!firstLaunchDone) {
+                    prefs.edit().putBoolean(KEY_FIRST_LAUNCH_LANG_RESOLVED, true).apply()
+                }
+                LocalizationCatalog.normalizeCode(legacySaved)
+            }
+            firstLaunchDone -> LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
+            else -> {
+                val detected = resolveFirstLaunchLanguageCode()
+                prefs.edit()
+                    .putString(KEY_MANUAL_LANGUAGE, detected)
+                    .putBoolean(KEY_FIRST_LAUNCH_LANG_RESOLVED, true)
+                    .apply()
+                detected
+            }
         }
         return AppSettings(
-            themeMode = AppThemeMode.fromId(prefs.getString(KEY_THEME_MODE, AppThemeMode.DARK.id)),
+            themeMode = AppThemeMode.fromId(prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.id)),
             fullscreenDiceEnabled = prefs.getBoolean(KEY_FULLSCREEN_DICE, true),
             popupDuration = RollPopupDuration.fromId(
                 prefs.getString(KEY_POPUP_DURATION, RollPopupDuration.NORMAL.id)
@@ -137,33 +153,11 @@ class AppSettingsRepository private constructor(
         )
     }
 
-    private fun syncAndroidPerAppLocaleIfBuiltIn(code: String) {
-        val ctx = appContext ?: return
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+    private fun applyLanguageState(code: String, @Suppress("UNUSED_PARAMETER") syncSystemLocale: Boolean) {
         val norm = LocalizationCatalog.normalizeCode(code)
-        // Android LocaleManager only accepts statically declared locales (en, ru);
-        // custom JSON languages stay stored as manual in-app overrides and are never wiped by the OS.
-        if (norm == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE ||
-            norm == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
-        ) {
-            runCatching {
-                val lm = ctx.getSystemService(android.app.LocaleManager::class.java)
-                lm?.applicationLocales = android.os.LocaleList.forLanguageTags(norm)
-            }
-        }
-    }
-
-    private fun applyLanguageState(code: String, syncSystemLocale: Boolean) {
-        val norm = LocalizationCatalog.normalizeCode(code)
-        AppLanguageHolder.currentCode = norm
-        AppLanguageHolder.current = AppLanguage.fromCode(norm)
-        if (norm == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE && appContext != null) {
-            LocalizationCatalog.ensureBuiltinRuAvailable(appContext)
-        }
-        LocalizationCatalog.setActiveLanguageCode(norm)
-        if (syncSystemLocale) {
-            syncAndroidPerAppLocaleIfBuiltIn(norm)
-        }
+        val effective = LocalizationCatalog.setActiveLanguageCode(norm)
+        AppLanguageHolder.currentCode = effective
+        AppLanguageHolder.current = AppLanguage.fromCode(effective)
     }
 
     private fun persist(
@@ -268,9 +262,6 @@ class AppSettingsRepository private constructor(
 
     fun setLanguageCode(code: String) {
         val normalized = LocalizationCatalog.normalizeCode(code)
-        if (normalized == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE && appContext != null) {
-            LocalizationCatalog.ensureBuiltinRuAvailable(appContext)
-        }
         var latest: AppSettings? = null
         _settings.update { current ->
             val next = current.copy(languageCode = normalized)
@@ -282,30 +273,23 @@ class AppSettingsRepository private constructor(
                 updated = it,
                 manualOverrideCode = normalized,
                 updateManualOverride = true,
-                syncSystemLocale = true
+                syncSystemLocale = false
             )
         }
     }
 
     fun followSystemLanguage() {
-        val ctx = appContext
-        if (ctx != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            runCatching {
-                ctx.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales =
-                    android.os.LocaleList.getEmptyLocaleList()
-            }
-        }
-        val resolvedSystemCode = readSystemPreferredBuiltInCode()
+        val detected = resolveFirstLaunchLanguageCode()
         var latest: AppSettings? = null
         _settings.update { current ->
-            val next = current.copy(languageCode = resolvedSystemCode)
+            val next = current.copy(languageCode = detected)
             latest = next
             next
         }
         latest?.let {
             persist(
                 updated = it,
-                manualOverrideCode = null,
+                manualOverrideCode = detected,
                 updateManualOverride = true,
                 clearLegacyLanguage = true,
                 syncSystemLocale = false
@@ -313,12 +297,20 @@ class AppSettingsRepository private constructor(
         }
     }
 
+    /**
+     * Non-destructive runtime fallback: when the preferred language module is disabled,
+     * switch ONLY the active runtime catalog to English while keeping the user's saved
+     * preference untouched so re-enabling the module automatically restores it.
+     */
     fun syncAvailableLanguageOrFallback(): String? {
-        val currentCode = _settings.value.languageCode
-        if (currentCode == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE) return null
-        if (!LocalizationCatalog.isLanguageCodeEnabled(currentCode)) {
-            setLanguageCode(LocalizationCatalogState.DEFAULT_LANGUAGE_CODE)
-            return currentCode
+        val preferredCode = _settings.value.languageCode
+        if (preferredCode == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE) return null
+        if (!LocalizationCatalog.isLanguageCodeEnabled(preferredCode)) {
+            LocalizationCatalog.setActiveLanguageCode(LocalizationCatalogState.DEFAULT_LANGUAGE_CODE)
+            return preferredCode
+        }
+        if (LocalizationCatalog.activeLanguageCode != preferredCode) {
+            LocalizationCatalog.setActiveLanguageCode(preferredCode)
         }
         return null
     }
@@ -355,10 +347,12 @@ class AppSettingsRepository private constructor(
         private const val KEY_INCLUDE_PRERELEASE_UPDATES = "include_prerelease_updates"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_MANUAL_LANGUAGE = "manual_language_override"
+        private const val KEY_FIRST_LAUNCH_LANG_RESOLVED = "first_launch_language_resolved"
         private const val KEY_DATA_FOLDER_URI = "external_data_folder_uri"
         private const val KEY_DATA_FOLDER_LABEL = "external_data_folder_label"
         private const val KEY_DATA_FOLDER_SETUP_COMPLETED = "external_data_folder_setup_completed"
         private const val KEY_DATA_FOLDER_LAST_SYNC_MS = "external_data_folder_last_sync_ms"
+        internal val POST_SOVIET_RU_AUTO_CODES = setOf("ru", "uk", "be", "kk")
 
         @Volatile
         private var instance: AppSettingsRepository? = null

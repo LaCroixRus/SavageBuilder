@@ -351,6 +351,7 @@ fun AllyMiniSheetOverlay(
                         },
                         onReloadWeapon = { entry -> viewModel.reloadAllyWeapon(ally.id, entry) },
                         onSwitchShotgunAmmo = { entry -> viewModel.switchAllyShotgunAmmo(ally.id, entry) },
+                        onSelectAmmoVariant = { entry, opt -> viewModel.switchAllyWeaponAmmoVariant(ally.id, entry, opt) },
                         onRemoveItem = { uid -> viewModel.removeAllyItem(ally.id, uid) },
                         listState = combatListState
                     )

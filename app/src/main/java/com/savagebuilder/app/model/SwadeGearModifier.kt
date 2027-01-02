@@ -71,6 +71,7 @@ enum class GearUpgradeKind(
     FLAT_DAMAGE("flat_damage", "+N к урону", "+N Damage"),
     ATTACK_BONUS("attack_bonus", "+N к попаданию", "+N Attack Roll"),
     AP_BONUS("ap_bonus", "+N к бронебойности (ББ)", "+N Armor Piercing"),
+    DAMAGE_DIE_STEP("damage_die_step", "Ступень кубика урона (±)", "Damage Die Step (±)"),
     MAGAZINE_BONUS("magazine_bonus", "+N к магазину", "+N Magazine"),
     ARMOR_BONUS("armor_bonus", "+N к броне", "+N Armor"),
     PARRY_BONUS("parry_bonus", "+N к парированию", "+N Parry");
@@ -122,6 +123,10 @@ data class GearUpgradeModifier(
                 val lbl = LocalizationCatalog.tr("model_upgrade_lbl_ap", "AP", "ББ", lang)
                 "${formatSigned(value)} $lbl"
             }
+            GearUpgradeKind.DAMAGE_DIE_STEP -> {
+                val lbl = LocalizationCatalog.tr("model_ammo_mod_step", "die step", "ступ.", lang)
+                "${formatSigned(value)} $lbl"
+            }
             GearUpgradeKind.MAGAZINE_BONUS -> {
                 val lbl = LocalizationCatalog.tr("model_upgrade_lbl_magazine", "Magazine", "Магазин", lang)
                 "${formatSigned(value)} $lbl"
@@ -159,7 +164,8 @@ data class ItemCustomOverrides(
     val parryOverride: Int? = null,
     val costOverride: Int? = null,
     val weightOverrideKg: Double? = null,
-    val isTrademarkWeapon: Boolean = false
+    val isTrademarkWeapon: Boolean = false,
+    val ammoGearIdsOverride: List<String>? = null
 ) {
     val isEmpty: Boolean
         get() = displayNameOverride.isNullOrBlank() &&
@@ -178,7 +184,8 @@ data class ItemCustomOverrides(
             parryOverride == null &&
             costOverride == null &&
             weightOverrideKg == null &&
-            !isTrademarkWeapon
+            !isTrademarkWeapon &&
+            ammoGearIdsOverride == null
 }
 
 data class ExtraDamageDieSpec(
@@ -257,8 +264,17 @@ object SwadeGearModifier {
         val notes = ov?.customNotes?.trim()?.takeIf { it.isNotBlank() }
             ?: gear?.description(lang)?.takeIf { it.isNotBlank() }
 
-        val baseDamage = ov?.damageOverride?.trim()?.takeIf { it.isNotBlank() }
+        val ammoSnap = if (category == GearCategory.RANGED) entry.loadedAmmoSnapshot else null
+        val ammoMods = ammoSnap?.modifiers
+        val weaponDieStep = activeUpgrades.filter { it.kind == GearUpgradeKind.DAMAGE_DIE_STEP }.sumOf { it.value }
+        val totalDieStep = weaponDieStep + (ammoMods?.damageDieStep ?: 0)
+        val rawBaseDamage = ov?.damageOverride?.trim()?.takeIf { it.isNotBlank() }
             ?: gear?.damage(lang)?.takeIf { it.isNotBlank() && it != "—" }
+        val baseDamage = if (totalDieStep != 0) {
+            SwadeAmmoStepMath.shiftDamageFormula(rawBaseDamage, totalDieStep)
+        } else {
+            rawBaseDamage
+        }
 
         val extraDice = activeUpgrades
             .filter { it.kind == GearUpgradeKind.EXTRA_DAMAGE_DIE && it.dieCount > 0 && it.dieSides >= 4 }
@@ -272,7 +288,7 @@ object SwadeGearModifier {
                 )
             }
 
-        val flatDamage = activeUpgrades
+        val weaponFlatDamage = activeUpgrades
             .filter { it.kind == GearUpgradeKind.FLAT_DAMAGE && it.value != 0 }
             .map { up ->
                 FlatDamageBonusSpec(
@@ -282,19 +298,38 @@ object SwadeGearModifier {
                     colorHex = if (up.damageType != DamageElementType.NONE) up.damageType.badgeColorHex else null
                 )
             }
+        val ammoFlatDamage = if (ammoMods != null && ammoMods.flatDamage != 0) {
+            listOf(
+                FlatDamageBonusSpec(
+                    value = ammoMods.flatDamage,
+                    typeLabel = ammoMods.elementLabel(lang),
+                    sourceLabel = ammoSnap.displayName.takeIf { it.isNotBlank() },
+                    colorHex = if (ammoMods.damageType != DamageElementType.NONE) ammoMods.damageType.badgeColorHex else null
+                )
+            )
+        } else emptyList()
+        val flatDamage = weaponFlatDamage + ammoFlatDamage
 
-        val fullDamageText = formatCombinedDamage(
+        val baseFullDamageText = formatCombinedDamage(
             baseDamage = baseDamage,
             extraDice = extraDice,
             flatBonuses = flatDamage
         )
+        val ammoElemTag = if (ammoMods != null && ammoMods.flatDamage == 0) {
+            ammoMods.elementLabel(lang)
+        } else null
+        val fullDamageText = when {
+            baseFullDamageText != null && ammoElemTag != null -> "$baseFullDamageText ($ammoElemTag)"
+            else -> baseFullDamageText
+        }
 
         val range = ov?.rangeOverride?.trim()?.takeIf { it.isNotBlank() }
             ?: gear?.range(lang)?.takeIf { it.isNotBlank() }
 
         val baseAp = ov?.apOverride ?: gear?.ap ?: 0
-        val apBonus = activeUpgrades.filter { it.kind == GearUpgradeKind.AP_BONUS }.sumOf { it.value }
-        val totalAp = (baseAp + apBonus).takeIf { it > 0 }
+        val apBonus = activeUpgrades.filter { it.kind == GearUpgradeKind.AP_BONUS }.sumOf { it.value } +
+            (ammoMods?.apBonus ?: 0)
+        val totalAp = (baseAp + apBonus).coerceAtLeast(0).takeIf { it > 0 }
 
         val rof = ov?.rofOverride?.coerceAtLeast(1) ?: gear?.rof
 
@@ -316,7 +351,7 @@ object SwadeGearModifier {
 
         val attackBonus = activeUpgrades
             .filter { it.kind == GearUpgradeKind.ATTACK_BONUS }
-            .sumOf { it.value }
+            .sumOf { it.value } + (ammoMods?.attackBonus ?: 0)
 
         val baseArmor = ov?.armorOverride ?: gear?.armorBonus ?: entry.armorBonus
         val armorUp = activeUpgrades.filter { it.kind == GearUpgradeKind.ARMOR_BONUS }.sumOf { it.value }
@@ -418,7 +453,8 @@ object SwadeGearModifier {
             return draft.copy(loadedAmmo = adjustedLoaded)
         }
 
-        return if (original.quantity > 1 && splitSingleFromStack) {
+        val shouldSplit = splitSingleFromStack && original.category != GearCategory.AMMO
+        return if (original.quantity > 1 && shouldSplit) {
             val remainder = original.copy(quantity = original.quantity - 1)
             val newUid = UUID.randomUUID().toString()
             val modified = buildModifiedCopy(original, newUid = newUid, qty = 1)

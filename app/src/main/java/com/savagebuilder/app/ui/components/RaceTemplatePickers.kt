@@ -242,7 +242,7 @@ internal fun ColumnScope.RaceTemplateSkillPicker(
             .weight(1f, fill = false)
             .heightIn(max = 320.dp)
     ) {
-        items(skills, key = { it.id }) { sk ->
+        items(skills, key = { it.id }, contentType = { "picker_skill_row" }) { sk ->
             val disabled = sk.id in takenSkillIds || sk.id in conflictingCoreIds
             val isSelected = selectedTargetId == sk.id
             val coreTag = if (sk.isCore) {
@@ -320,7 +320,7 @@ internal fun ColumnScope.RaceTemplateEdgePicker(
             .weight(1f, fill = false)
             .heightIn(max = 350.dp)
     ) {
-        items(edges, key = { it.id }) { edge ->
+        items(edges, key = { it.id }, contentType = { "picker_edge_row" }) { edge ->
             val cost = SwadeRaceConstructorEngine.edgePointCost(edge)
             val alreadyPicked = otherSelections.any {
                 it.templateId == template.id && it.targetId == edge.id
@@ -378,7 +378,7 @@ internal fun ColumnScope.RaceTemplateHindrancePicker(
             .weight(1f, fill = false)
             .heightIn(max = 350.dp)
     ) {
-        items(hindrances, key = { it.id }) { h ->
+        items(hindrances, key = { it.id }, contentType = { "picker_hindrance_row" }) { h ->
             val cost = if (h.level.points >= 2) -2 else -1
             val alreadyPicked = otherSelections.any {
                 it.templateId == template.id && it.targetId == h.id
@@ -452,7 +452,7 @@ internal fun ColumnScope.RaceTemplatePowerPicker(
             .weight(1f, fill = false)
             .heightIn(max = 320.dp)
     ) {
-        items(powers, key = { it.id }) { p ->
+        items(powers, key = { it.id }, contentType = { "picker_power_row" }) { p ->
             val alreadyPicked = otherSelections.any {
                 it.templateId == template.id && it.targetId == p.id
             }

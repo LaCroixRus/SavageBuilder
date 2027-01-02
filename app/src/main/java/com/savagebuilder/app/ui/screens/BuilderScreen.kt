@@ -256,7 +256,7 @@ fun BuilderScreen(
                     .fillMaxWidth()
                     .testTag("builder_step_row")
             ) {
-                items(BuilderStep.entries, key = { it.name }) { step ->
+                items(BuilderStep.entries, key = { it.name }, contentType = { "builder_step_chip" }) { step ->
                     val valueText: String?
                     val isWarning: Boolean
                     val isComplete: Boolean

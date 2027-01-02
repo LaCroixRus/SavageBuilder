@@ -98,13 +98,35 @@ object SwadeShotgunRules {
     fun canFireDoubleBarrel(entry: InventoryEntry): Boolean =
         isDoubleBarrel(entry) && (entry.effectiveLoadedAmmo() ?: 0) >= 2
 
+    fun usesShotgunBallistics(entry: InventoryEntry): Boolean =
+        isShotgun(entry) || effectiveProfileMode(entry) != ShotgunProfileMode.WEAPON_DEFAULT
+
+    fun effectiveProfileMode(entry: InventoryEntry): ShotgunProfileMode {
+        if (isFixedBuckshotShotgun(entry)) return ShotgunProfileMode.BUCKSHOT
+        val snapMode = entry.loadedAmmoSnapshot?.modifiers?.shotgunProfileMode
+        if (snapMode != null) return snapMode
+        val explicitId = entry.loadedAmmoTypeId?.takeIf { it.isNotBlank() }
+        if (explicitId != null) {
+            return when (explicitId) {
+                SLUG_GEAR_ID -> ShotgunProfileMode.SLUGS
+                BUCKSHOT_GEAR_ID, SHOT_POWDER_GEAR_ID -> ShotgunProfileMode.BUCKSHOT
+                else -> SwadeAmmoVariantEngine.defaultShotgunProfileMode(explicitId)
+            }
+        }
+        return if (isShotgun(entry)) ShotgunProfileMode.BUCKSHOT else ShotgunProfileMode.WEAPON_DEFAULT
+    }
+
     fun effectiveAmmoType(entry: InventoryEntry): ShotgunAmmoType =
-        if (isFixedBuckshotShotgun(entry)) ShotgunAmmoType.BUCKSHOT
-        else ShotgunAmmoType.fromGearId(entry.loadedAmmoTypeId)
+        when (effectiveProfileMode(entry)) {
+            ShotgunProfileMode.SLUGS -> ShotgunAmmoType.SLUGS
+            ShotgunProfileMode.BUCKSHOT, ShotgunProfileMode.WEAPON_DEFAULT -> ShotgunAmmoType.BUCKSHOT
+        }
 
     fun effectiveAmmoGearId(entry: InventoryEntry): String =
         if (isFixedBuckshotShotgun(entry)) SHOT_POWDER_GEAR_ID
-        else effectiveAmmoType(entry).gearId
+        else entry.loadedAmmoSnapshot?.catalogGearId
+            ?: entry.loadedAmmoTypeId?.takeIf { it.isNotBlank() }
+            ?: effectiveAmmoType(entry).gearId
 
     fun ammoInventoryLabel(entry: InventoryEntry, lang: AppLanguage = AppLanguageHolder.current): String =
         if (isFixedBuckshotShotgun(entry)) {
@@ -114,18 +136,18 @@ object SwadeShotgunRules {
         }
 
     fun attackBonus(entry: InventoryEntry): Int {
-        if (!isShotgun(entry)) return 0
-        return when (effectiveAmmoType(entry)) {
-            ShotgunAmmoType.BUCKSHOT -> 2
-            ShotgunAmmoType.SLUGS -> 0
+        if (!usesShotgunBallistics(entry)) return 0
+        return when (effectiveProfileMode(entry)) {
+            ShotgunProfileMode.BUCKSHOT -> 2
+            ShotgunProfileMode.SLUGS, ShotgunProfileMode.WEAPON_DEFAULT -> 0
         }
     }
 
     fun allowedRangeBands(entry: InventoryEntry): List<CombatRangeBand> {
-        if (!isShotgun(entry)) return CombatRangeBand.entries
-        return when (effectiveAmmoType(entry)) {
-            ShotgunAmmoType.BUCKSHOT -> BUCKSHOT_RANGES
-            ShotgunAmmoType.SLUGS -> SLUG_RANGES
+        if (!usesShotgunBallistics(entry)) return CombatRangeBand.entries
+        return when (effectiveProfileMode(entry)) {
+            ShotgunProfileMode.BUCKSHOT -> BUCKSHOT_RANGES
+            ShotgunProfileMode.SLUGS, ShotgunProfileMode.WEAPON_DEFAULT -> SLUG_RANGES
         }
     }
 
@@ -134,32 +156,64 @@ object SwadeShotgunRules {
         return if (band in allowed) band else CombatRangeBand.LONG
     }
 
+    private fun totalDieStepForShotgun(entry: InventoryEntry): Int {
+        val weaponStep = entry.upgrades
+            .filter { it.enabled && it.kind == GearUpgradeKind.DAMAGE_DIE_STEP }
+            .sumOf { it.value }
+        val ammoStep = entry.loadedAmmoSnapshot?.modifiers?.damageDieStep ?: 0
+        return weaponStep + ammoStep
+    }
+
     fun damageFormula(entry: InventoryEntry, rangeBand: CombatRangeBand): String {
-        if (!isShotgun(entry)) return entry.resolvedProfile().baseDamage.orEmpty()
-        return when (effectiveAmmoType(entry)) {
-            ShotgunAmmoType.SLUGS -> "2d10"
-            ShotgunAmmoType.BUCKSHOT -> when (rangeBand) {
+        if (!usesShotgunBallistics(entry)) return entry.resolvedProfile().baseDamage.orEmpty()
+        val raw = when (effectiveProfileMode(entry)) {
+            ShotgunProfileMode.SLUGS -> "2d10"
+            ShotgunProfileMode.BUCKSHOT -> when (rangeBand) {
                 CombatRangeBand.SHORT -> "3d6"
                 CombatRangeBand.MEDIUM -> "2d6"
                 CombatRangeBand.LONG, CombatRangeBand.EXTREME -> "1d6"
             }
+            ShotgunProfileMode.WEAPON_DEFAULT -> entry.overrides?.damageOverride?.takeIf { it.isNotBlank() }
+                ?: entry.resolvedCatalogGear()?.damageRu?.takeIf { it.isNotBlank() && it != "—" }
+                ?: "2d10"
         }
+        val step = totalDieStepForShotgun(entry)
+        return if (step != 0) SwadeAmmoStepMath.shiftDamageFormula(raw, step) ?: raw else raw
     }
 
     fun damageDisplaySummary(entry: InventoryEntry): String {
-        if (!isShotgun(entry)) return entry.resolvedProfile().fullDamageText.orEmpty()
-        return when (effectiveAmmoType(entry)) {
-            ShotgunAmmoType.BUCKSHOT -> "3d6/2d6/1d6"
-            ShotgunAmmoType.SLUGS -> "2d10"
+        if (!usesShotgunBallistics(entry)) return entry.resolvedProfile().fullDamageText.orEmpty()
+        val mode = effectiveProfileMode(entry)
+        val raw = when (mode) {
+            ShotgunProfileMode.BUCKSHOT -> "3d6/2d6/1d6"
+            ShotgunProfileMode.SLUGS -> "2d10"
+            ShotgunProfileMode.WEAPON_DEFAULT -> return entry.resolvedProfile().fullDamageText.orEmpty()
         }
+        val step = totalDieStepForShotgun(entry)
+        val shifted = if (step != 0) SwadeAmmoStepMath.shiftDamageFormula(raw, step) ?: raw else raw
+        val profile = entry.resolvedProfile()
+        val ammoMods = entry.loadedAmmoSnapshot?.modifiers
+        val baseFull = SwadeGearModifier.formatCombinedDamage(
+            baseDamage = shifted,
+            extraDice = profile.extraDamageDice,
+            flatBonuses = profile.flatDamageBonuses
+        ) ?: shifted
+        val elemTag = if (ammoMods != null && ammoMods.flatDamage == 0) ammoMods.elementLabel() else null
+        return if (elemTag != null) "$baseFull ($elemTag)" else baseFull
     }
 
     fun availableAmmoForActiveType(
         inventoryItems: List<InventoryEntry>,
-        entry: InventoryEntry
+        entry: InventoryEntry,
+        lang: AppLanguage = AppLanguageHolder.current,
+        character: SwadeCharacter? = null
     ): Int {
+        val snap = SwadeAmmoVariantEngine.resolveActiveSnapshot(entry, lang, character)
+        if (snap != null) {
+            return SwadeAmmoVariantEngine.availableCountForVariant(inventoryItems, snap.variantKey, lang, character)
+        }
         val targetGearId = effectiveAmmoGearId(entry)
-        val packSize = SwadeAmmoRules.ammoPackSize(targetGearId)
+        val packSize = SwadeAmmoRules.ammoPackSize(targetGearId, character)
         return inventoryItems
             .filter { it.quantity > 0 && it.catalogGearId == targetGearId }
             .sumOf { item ->

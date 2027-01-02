@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.R
 import com.savagebuilder.app.model.AllyNaturalWeapon
+import com.savagebuilder.app.model.AmmoVariantOption
 import com.savagebuilder.app.model.CombatRangeBand
 import com.savagebuilder.app.model.DerivedStats
 import com.savagebuilder.app.model.EquippedHandState
@@ -71,6 +72,7 @@ internal fun AllyMiniSheetCombatTab(
     onRollWeaponDamage: (InventoryEntry, Boolean, CombatRangeBand?, Boolean) -> Unit,
     onReloadWeapon: (InventoryEntry) -> Unit,
     onSwitchShotgunAmmo: (InventoryEntry) -> Unit = {},
+    onSelectAmmoVariant: (InventoryEntry, AmmoVariantOption) -> Unit = { _, _ -> },
     onRemoveItem: (String) -> Unit,
     listState: LazyListState = rememberLazyListState()
 ) {
@@ -179,7 +181,7 @@ internal fun AllyMiniSheetCombatTab(
                 )
             }
         } else {
-            items(racialNaturals, key = { "rnw_${it.id}" }) { nw ->
+            items(racialNaturals, key = { "rnw_${it.id}" }, contentType = { "ally_racial_natural" }) { nw ->
                 NaturalWeaponCard(
                     title = nw.name(lang),
                     subtitle = nw.damage(lang),
@@ -190,7 +192,7 @@ internal fun AllyMiniSheetCombatTab(
                     onDelete = null
                 )
             }
-            items(ally.customNaturalWeapons, key = { "cnw_${it.id}" }) { nw ->
+            items(ally.customNaturalWeapons, key = { "cnw_${it.id}" }, contentType = { "ally_custom_natural" }) { nw ->
                 val meta = remember(nw, lang) {
                     listOfNotNull(
                         nw.attackType.title(lang),
@@ -226,11 +228,13 @@ internal fun AllyMiniSheetCombatTab(
                 )
             }
         } else {
-            items(weapons, key = { "wpn_${it.uid}" }) { entry ->
+            items(weapons, key = { "wpn_${it.uid}" }, contentType = { "ally_weapon_card" }) { entry ->
                 AllyWeaponCard(
                     entry = entry,
                     inventoryItems = ally.character.inventoryItems,
+                    character = ally.character,
                     catalogRevision = catalogState.revision,
+                    ambidextrous = com.savagebuilder.app.model.SwadeHandRules.hasAmbidextrous(ally.character),
                     // Pass null so SwadeHandRules picks BOTH_HANDS for 2H weapons and obeys One Arm.
                     onEquipToHand = { onEquipToHand(entry.uid, null) },
                     onStowToBelt = { onStowToBelt(entry.uid) },
@@ -240,6 +244,7 @@ internal fun AllyMiniSheetCombatTab(
                     },
                     onReload = { onReloadWeapon(entry) },
                     onSwitchShotgunAmmo = { onSwitchShotgunAmmo(entry) },
+                    onSelectAmmoVariant = { opt -> onSelectAmmoVariant(entry, opt) },
                     onRemove = { onRemoveItem(entry.uid) }
                 )
             }
@@ -261,7 +266,7 @@ internal fun AllyMiniSheetCombatTab(
                 )
             }
         } else {
-            items(otherGear, key = { "gear_${it.uid}" }) { entry ->
+            items(otherGear, key = { "gear_${it.uid}" }, contentType = { "ally_gear_row" }) { entry ->
                 val cat = entry.resolvedCategory()
                 Surface(
                     color = MaterialTheme.colorScheme.surface,

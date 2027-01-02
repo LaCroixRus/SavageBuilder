@@ -219,8 +219,14 @@ internal class AllyGearCoordinator(
     }
 
     fun removeAllyItem(allyId: String, uid: String) {
+        val lang = AppLanguageHolder.current
         updateAlly(allyId, null) { ally ->
-            val nextItems = ally.character.inventoryItems.filterNot { it.uid == uid }
+            val filtered = ally.character.inventoryItems.filterNot { it.uid == uid }
+            val nextItems = com.savagebuilder.app.model.SwadeAmmoVariantEngine.reconcileAllWeaponsAfterInventoryChange(
+                items = filtered,
+                lang = lang,
+                character = ally.character
+            )
             val synced = SwadeHandRules.autoEquipFirstWeaponIfHandsEmpty(
                 SwadeHandRules.sanitizeHandLoadout(
                     ally.character.copy(
@@ -241,6 +247,7 @@ internal class AllyGearCoordinator(
             is SheetWeaponCombatCoordinator.ReloadOutcome.Info -> host.emitMessage(outcome.message)
             is SheetWeaponCombatCoordinator.ReloadOutcome.Error -> host.emitError(outcome.message)
             is SheetWeaponCombatCoordinator.ReloadOutcome.Success -> {
+                weaponCombat.clearLastFiredAmmo(allyId, entry.uid)
                 updateAlly(allyId, outcome.message) {
                     it.copy(character = outcome.updatedCharacter)
                 }
@@ -255,6 +262,27 @@ internal class AllyGearCoordinator(
             is SwadeShotgunRules.SwitchAmmoOutcome.NotShotgun -> return
             is SwadeShotgunRules.SwitchAmmoOutcome.Success -> {
                 weaponCombat.clearLastAttackRange(allyId, entry.uid)
+                weaponCombat.clearLastFiredAmmo(allyId, entry.uid)
+                updateAlly(allyId, outcome.message) {
+                    it.copy(character = outcome.updatedCharacter)
+                }
+            }
+        }
+    }
+
+    fun switchAllyWeaponAmmoVariant(
+        allyId: String,
+        entry: InventoryEntry,
+        targetVariant: com.savagebuilder.app.model.AmmoVariantOption
+    ) {
+        val lang = AppLanguageHolder.current
+        val ally = findAlly(allyId) ?: return
+        when (val outcome = com.savagebuilder.app.model.SwadeAmmoVariantEngine.switchWeaponAmmoVariant(ally.character, entry.uid, targetVariant, lang)) {
+            is com.savagebuilder.app.model.UniversalAmmoSwitchOutcome.NotEligible,
+            is com.savagebuilder.app.model.UniversalAmmoSwitchOutcome.AlreadySelected -> return
+            is com.savagebuilder.app.model.UniversalAmmoSwitchOutcome.Success -> {
+                weaponCombat.clearLastAttackRange(allyId, entry.uid)
+                weaponCombat.clearLastFiredAmmo(allyId, entry.uid)
                 updateAlly(allyId, outcome.message) {
                     it.copy(character = outcome.updatedCharacter)
                 }

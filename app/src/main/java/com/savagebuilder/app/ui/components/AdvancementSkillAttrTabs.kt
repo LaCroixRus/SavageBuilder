@@ -113,7 +113,7 @@ internal fun HighSkillRewardTab(
                 testTag = "adv_high_skill_search_input"
             )
         }
-        items(items, key = { it.skill.id }) { entry ->
+        items(items, key = { it.skill.id }, contentType = { "adv_skill_row" }) { entry ->
             SkillAdvanceCard(
                 evalChar = evalChar,
                 entry = entry,
@@ -228,7 +228,7 @@ internal fun TwoLowSkillsRewardTab(
                 testTag = "adv_low_skill_search_input"
             )
         }
-        items(items, key = { it.skill.id }) { entry ->
+        items(items, key = { it.skill.id }, contentType = { "adv_skill_row" }) { entry ->
             SkillAdvanceCard(
                 evalChar = evalChar,
                 entry = entry,
@@ -380,7 +380,7 @@ internal fun AttributeRewardTab(
                 }
             }
         }
-        items(SwadeAttribute.entries, key = { it.name }) { attr ->
+        items(SwadeAttribute.entries, key = { it.name }, contentType = { "adv_attr_row" }) { attr ->
             val cur = evalChar.attributeDie(attr)
             val maxDie = SwadeCalculator.maxAttributeDie(evalChar, attr)
             val next = SwadeCalculator.nextDieSides(cur, maxDie)

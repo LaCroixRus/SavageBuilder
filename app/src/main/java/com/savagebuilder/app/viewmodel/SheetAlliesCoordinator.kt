@@ -403,6 +403,11 @@ internal class SheetAlliesCoordinator(
     fun removeAllyItem(allyId: String, uid: String) = gear.removeAllyItem(allyId, uid)
     fun reloadAllyWeapon(allyId: String, entry: InventoryEntry) = gear.reloadAllyWeapon(allyId, entry)
     fun switchAllyShotgunAmmo(allyId: String, entry: InventoryEntry) = gear.switchAllyShotgunAmmo(allyId, entry)
+    fun switchAllyWeaponAmmoVariant(
+        allyId: String,
+        entry: InventoryEntry,
+        targetVariant: com.savagebuilder.app.model.AmmoVariantOption
+    ) = gear.switchAllyWeaponAmmoVariant(allyId, entry, targetVariant)
 
     // ---- Rolls Delegation ----
 

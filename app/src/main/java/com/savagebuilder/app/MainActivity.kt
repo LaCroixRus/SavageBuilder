@@ -45,6 +45,7 @@ import com.savagebuilder.app.data.CustomModuleRepository
 import com.savagebuilder.app.data.DataFolderUiState
 import com.savagebuilder.app.data.ExternalDataFolderManager
 import com.savagebuilder.app.data.LocalizationCatalog
+import com.savagebuilder.app.data.PortraitBitmapCache
 import com.savagebuilder.app.data.UpdateErrorKind
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.ui.components.AppUpdateDialog
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LocalizationCatalog.attachContext(applicationContext)
+        PortraitBitmapCache.configure(applicationContext)
         SwadeCatalog.prepareAsyncInitialization(applicationContext)
         enableEdgeToEdge()
         setContent {
@@ -103,7 +105,7 @@ class MainActivity : ComponentActivity() {
             }
             SavageBuilderTheme(darkTheme = darkTheme) {
                 ProvideAppLocale(
-                    languageCode = appSettings.languageCode,
+                    languageCode = locState.activeLanguageCode,
                     revision = locState.revision
                 ) {
                     val updateViewModel: AppUpdateViewModel = viewModel()
@@ -316,6 +318,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        PortraitBitmapCache.onTrimMemory(level)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        PortraitBitmapCache.onLowMemory()
     }
 }
 

@@ -235,6 +235,19 @@ internal object CustomModuleJsonWriter {
         g.ammoPackSize?.let { put("ammoPackSize", it) }
         if (g.ammoGearIds.isNotEmpty()) put("ammoGearIds", JsonArr(g.ammoGearIds))
         g.handedness?.let { put("handedness", it.id) }
+        g.ammoModifiers?.takeIf { !it.isEmpty }?.let { m ->
+            put("ammoModifiers", JsonObj().apply {
+                if (m.apBonus != 0) put("apBonus", m.apBonus)
+                if (m.flatDamage != 0) put("flatDamage", m.flatDamage)
+                if (m.damageDieStep != 0) put("damageDieStep", m.damageDieStep)
+                if (m.attackBonus != 0) put("attackBonus", m.attackBonus)
+                if (m.damageType != DamageElementType.NONE) put("damageType", m.damageType.id)
+                if (m.customDamageType.isNotBlank()) put("customDamageType", m.customDamageType.take(32))
+                if (m.shotgunProfileMode != ShotgunProfileMode.WEAPON_DEFAULT) {
+                    put("shotgunProfileMode", m.shotgunProfileMode.id)
+                }
+            })
+        }
     }
 
     fun powerToJson(p: SwadePowerDef): LinkedHashMap<String, Any?> = JsonObj().apply {

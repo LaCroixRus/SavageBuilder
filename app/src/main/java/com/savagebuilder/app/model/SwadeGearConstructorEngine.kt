@@ -23,7 +23,9 @@ data class CustomGearDraft(
     val ammoGearIds: List<String> = emptyList(),
     val armorBonus: Int = 0,
     val parryBonus: Int = 0,
-    val coverageZones: Set<ArmorBodyZone> = setOf(ArmorBodyZone.TORSO, ArmorBodyZone.ARMS)
+    val coverageZones: Set<ArmorBodyZone> = setOf(ArmorBodyZone.TORSO, ArmorBodyZone.ARMS),
+    val ammoPackSize: Int = 20,
+    val ammoModifiers: AmmoModifiers = AmmoModifiers()
 )
 
 data class GearDraftValidation(
@@ -37,7 +39,8 @@ object SwadeGearConstructorEngine {
         GearCategory.MELEE,
         GearCategory.RANGED,
         GearCategory.ARMOR,
-        GearCategory.SHIELD
+        GearCategory.SHIELD,
+        GearCategory.AMMO
     )
 
     val RANGE_PRESETS: List<String> = listOf(
@@ -227,7 +230,7 @@ object SwadeGearConstructorEngine {
             ap = if (isWeapon) draft.ap?.takeIf { it > 0 } else null,
             rof = if (isRanged) (draft.rof ?: 1).coerceIn(1, 10) else null,
             shots = if (isRanged) draft.shots?.takeIf { it > 0 } else null,
-            minStr = draft.minStr?.takeIf { it.isNotBlank() },
+            minStr = if (draft.category == GearCategory.AMMO) null else draft.minStr?.takeIf { it.isNotBlank() },
             coverageRu = covRu,
             nameEn = cleanName,
             descriptionEn = finalDescEn,
@@ -235,8 +238,10 @@ object SwadeGearConstructorEngine {
             damageEn = normalizedDamageEn,
             rangeEn = cleanRange,
             coverageEn = covEn,
+            ammoPackSize = if (draft.category == GearCategory.AMMO) draft.ammoPackSize.coerceIn(1, 999) else null,
             ammoGearIds = if (isRanged && !draft.isThrownWeapon) draft.ammoGearIds.distinct() else emptyList(),
-            handedness = if (draft.category == GearCategory.ARMOR) null else draft.handedness
+            handedness = if (draft.category == GearCategory.ARMOR || draft.category == GearCategory.AMMO) null else draft.handedness,
+            ammoModifiers = if (draft.category == GearCategory.AMMO) draft.ammoModifiers.takeIf { !it.isEmpty } else null
         )
 
         val summaryBits = buildList {
@@ -265,6 +270,10 @@ object SwadeGearConstructorEngine {
                 )
             }
             gear.handedness?.let { add(it.shortLabel(lang)) }
+            if (draft.category == GearCategory.AMMO) {
+                add("×${gear.ammoPackSize ?: 1}")
+                gear.ammoModifiers?.summaryText(lang, includeShotgunMode = true)?.takeIf { it.isNotBlank() }?.let(::add)
+            }
             add("$${gear.cost}")
         }
 
@@ -321,7 +330,9 @@ object SwadeGearConstructorEngine {
             ammoGearIds = gear.ammoGearIds,
             armorBonus = gear.armorBonus,
             parryBonus = gear.parryBonus,
-            coverageZones = zones
+            coverageZones = zones,
+            ammoPackSize = gear.ammoPackSize?.coerceIn(1, 999) ?: 20,
+            ammoModifiers = gear.ammoModifiers ?: AmmoModifiers()
         )
     }
 

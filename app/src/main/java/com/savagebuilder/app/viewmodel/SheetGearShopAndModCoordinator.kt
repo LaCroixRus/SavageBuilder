@@ -309,10 +309,15 @@ internal class SheetGearShopAndModCoordinator(
             newWeightKg = newWeightKg
         )
         val resultEntry = updatedItems.firstOrNull { it.uid == resultingUid } ?: return
+        val reconciledItems = com.savagebuilder.app.model.SwadeAmmoVariantEngine.reconcileAllWeaponsAfterInventoryChange(
+            items = updatedItems,
+            lang = lang,
+            character = char
+        )
         val updated = SwadeHandRules.sanitizeHandLoadout(
             char.copy(
-                inventoryItems = updatedItems,
-                gearIds = InventoryContainers.syncGearIdsFromInventory(updatedItems)
+                inventoryItems = reconciledItems,
+                gearIds = InventoryContainers.syncGearIdsFromInventory(reconciledItems)
             )
         )
         val itemName = resultEntry.displayName(lang)
@@ -333,10 +338,15 @@ internal class SheetGearShopAndModCoordinator(
         val char = host.currentCharacter
         val updatedItems = SwadeGearModifier.resetModificationInInventory(char.inventoryItems, targetUid)
         val target = updatedItems.firstOrNull { it.uid == targetUid } ?: return
+        val reconciledItems = com.savagebuilder.app.model.SwadeAmmoVariantEngine.reconcileAllWeaponsAfterInventoryChange(
+            items = updatedItems,
+            lang = lang,
+            character = char
+        )
         val updated = SwadeHandRules.sanitizeHandLoadout(
             char.copy(
-                inventoryItems = updatedItems,
-                gearIds = InventoryContainers.syncGearIdsFromInventory(updatedItems)
+                inventoryItems = reconciledItems,
+                gearIds = InventoryContainers.syncGearIdsFromInventory(reconciledItems)
             )
         )
         host.persistUpdatedCharacter(

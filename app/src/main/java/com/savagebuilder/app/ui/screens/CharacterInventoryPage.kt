@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -27,7 +28,9 @@ import com.savagebuilder.app.model.CharacterBudgetSummary
 import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.InventoryContainer
 import com.savagebuilder.app.model.InventoryEntry
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.savagebuilder.app.model.SwadeAmmoRules
+import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.ui.components.ArtDecoFramedCard
 import com.savagebuilder.app.ui.components.InventoryContainerCard
@@ -49,6 +52,7 @@ fun CharacterInventoryPage(
     onSelectItemActions: (InventoryEntry) -> Unit,
     listState: LazyListState = rememberLazyListState()
 ) {
+    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = Modifier.fillMaxSize()
@@ -91,7 +95,7 @@ fun CharacterInventoryPage(
                 }
             }
         } else {
-            items(containers, key = { it.id }) { container ->
+            items(containers, key = { it.id }, contentType = { "inventory_container_card" }) { container ->
                 InventoryContainerCard(
                     container = container,
                     items = itemsByContainer[container.id].orEmpty(),
@@ -110,7 +114,8 @@ fun CharacterInventoryPage(
                     onLongPressItem = onSelectItemActions,
                     onDeleteContainer = if (!container.isSystem) {
                         { viewModel.deleteCustomContainer(container.id) }
-                    } else null
+                    } else null,
+                    catalogState = catalogState
                 )
             }
         }

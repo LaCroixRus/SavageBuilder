@@ -289,7 +289,7 @@ fun AllyConstructorOverlay(
                     )
                 }
 
-                items(AllyTemplateType.entries, key = { it.id }) { tpl ->
+                items(AllyTemplateType.entries, key = { it.id }, contentType = { "ally_template_chip" }) { tpl ->
                     val selected = selectedTemplate == tpl
                     val previewPair = templatePreviews[tpl]
                     Surface(
@@ -379,7 +379,7 @@ fun AllyConstructorOverlay(
                         )
                     }
 
-                    items(combatEdgeOptions, key = { "vet_edge_${it.first.id}" }) { (edge, eligible, reason) ->
+                    items(combatEdgeOptions, key = { "vet_edge_${it.first.id}" }, contentType = { "ally_vet_edge" }) { (edge, eligible, reason) ->
                         val isPicked = edge.id in selectedCombatEdgeIds
                         val canPick = isPicked || selectedCombatEdgeIds.size < 2
                         AllyCombatEdgeOptionCard(

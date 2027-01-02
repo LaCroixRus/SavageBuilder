@@ -105,13 +105,17 @@ object LocalizationCatalog {
         packages: List<LocalizationPackage>,
         requestedLanguageCode: String = _state.value.activeLanguageCode
     ): String = synchronized(lock) {
-        packages.firstOrNull {
+        val enabledRu = packages.firstOrNull {
             it.moduleId == LocalizationCatalogState.BUILTIN_RU_MODULE_ID ||
                 it.languageCode.equals(LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE, ignoreCase = true)
-        }?.let { ruPkg ->
-            if (ruPkg.moduleId == LocalizationCatalogState.BUILTIN_RU_MODULE_ID) {
-                builtinRuPackCache = ruPkg
+        }
+        if (enabledRu != null) {
+            if (enabledRu.moduleId == LocalizationCatalogState.BUILTIN_RU_MODULE_ID) {
+                builtinRuPackCache = enabledRu
             }
+        } else {
+            // Release parsed Russian JSON from memory when the module is disabled
+            builtinRuPackCache = null
         }
         rebuildStateLocked(packages, requestedLanguageCode)
     }
@@ -123,23 +127,13 @@ object LocalizationCatalog {
             null
         } else {
             current.enabledPacksByCode[normalized]
-                ?: if (normalized == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE) {
-                    loadBuiltinRuPackage(appContextRef)
-                } else {
-                    null
-                }
         }
         val effectiveCode = if (normalized == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE || targetPack != null) {
             normalized
         } else {
             LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
         }
-        val effectiveMap = if (targetPack != null && effectiveCode !in current.enabledPacksByCode) {
-            current.enabledPacksByCode + (effectiveCode to targetPack)
-        } else {
-            current.enabledPacksByCode
-        }
-        rebuildStateLocked(effectiveMap.values.toList(), effectiveCode)
+        rebuildStateLocked(current.enabledPacksByCode.values.toList(), effectiveCode)
     }
 
     fun availableLanguages(): List<AvailableLanguageOption> = _state.value.availableLanguages
@@ -154,11 +148,6 @@ object LocalizationCatalog {
         val norm = normalizeCode(code)
         if (norm == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE) return null
         return _state.value.enabledPacksByCode[norm]
-            ?: if (norm == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE) {
-                loadBuiltinRuPackage(appContextRef)
-            } else {
-                null
-            }
     }
 
     fun registerModelString(key: String, defaultEn: String, legacyRu: String? = null) {
@@ -224,9 +213,6 @@ object LocalizationCatalog {
         val targetCode = effectiveTargetCode(lang)
         return when (targetCode) {
             LocalizationCatalogState.DEFAULT_LANGUAGE_CODE -> defaultEn.ifEmpty { legacyRu }
-            LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE ->
-                packForCode(targetCode)?.catalog?.get(itemId)?.let(selector)?.takeIf { it.isNotEmpty() }
-                    ?: legacyRu.ifEmpty { defaultEn }
             else ->
                 packForCode(targetCode)?.catalog?.get(itemId)?.let(selector)?.takeIf { it.isNotEmpty() }
                     ?: defaultEn.ifEmpty { legacyRu }
@@ -307,31 +293,20 @@ object LocalizationCatalog {
         targetCode: String,
         fromPack: (LocalizationPackage) -> String?,
         defaultEn: String,
-        legacyRu: String
+        @Suppress("UNUSED_PARAMETER") legacyRu: String
     ): String = when (targetCode) {
         LocalizationCatalogState.DEFAULT_LANGUAGE_CODE -> defaultEn
-        LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE ->
-            packForCode(targetCode)?.let(fromPack) ?: legacyRu
-        else ->
-            packForCode(targetCode)?.let(fromPack) ?: defaultEn
+        else -> packForCode(targetCode)?.let(fromPack) ?: defaultEn
     }
 
     private inline fun resolveByLanguageNullable(
         targetCode: String,
         fromPack: (LocalizationPackage) -> String?,
         defaultEn: String?,
-        legacyRu: String?
+        @Suppress("UNUSED_PARAMETER") legacyRu: String?
     ): String? = when (targetCode) {
-        LocalizationCatalogState.DEFAULT_LANGUAGE_CODE ->
-            defaultEn?.takeIf(String::isNotBlank) ?: legacyRu
-        LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE ->
-            packForCode(targetCode)?.let(fromPack)
-                ?: legacyRu?.takeIf(String::isNotBlank)
-                ?: defaultEn
-        else ->
-            packForCode(targetCode)?.let(fromPack)
-                ?: defaultEn?.takeIf(String::isNotBlank)
-                ?: legacyRu
+        LocalizationCatalogState.DEFAULT_LANGUAGE_CODE -> defaultEn?.takeIf(String::isNotBlank)
+        else -> packForCode(targetCode)?.let(fromPack) ?: defaultEn?.takeIf(String::isNotBlank)
     }
 
     fun resolveUiString(
@@ -345,12 +320,6 @@ object LocalizationCatalog {
         val baseEn = runCatching { baseResources.getString(resId) }.getOrDefault("")
         if (normCode == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE) {
             return safeFormat(baseEn, baseEn, Locale.ENGLISH, *formatArgs)
-        }
-        // Built-in Russian resolves directly from standard Android res/values-ru/strings.xml
-        if (normCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE && uiStringsOverride == null) {
-            val ruRes = appContextRef?.let { ensureLocalizedResources(it, normCode) } ?: baseResources
-            val ruTemplate = runCatching { ruRes.getString(resId) }.getOrDefault(baseEn)
-            return safeFormat(ruTemplate, baseEn, localeForCode(normCode), *formatArgs)
         }
         val entryName = resNameCache.getOrPut(resId) {
             runCatching { baseResources.getResourceEntryName(resId) }.getOrDefault("")
@@ -378,14 +347,6 @@ object LocalizationCatalog {
         if (normCode == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE) {
             return runCatching { baseResources.getQuantityString(resId, quantity, *args) }
                 .getOrDefault(quantity.toString())
-        }
-        if (normCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE && uiPluralsOverride == null) {
-            val ruRes = appContextRef?.let { ensureLocalizedResources(it, normCode) } ?: baseResources
-            return runCatching { ruRes.getQuantityString(resId, quantity, *args) }
-                .getOrElse {
-                    runCatching { baseResources.getQuantityString(resId, quantity, *args) }
-                        .getOrDefault(quantity.toString())
-                }
         }
         val entryName = pluralNameCache.getOrPut(resId) {
             runCatching { baseResources.getResourceEntryName(resId) }.getOrDefault("")
@@ -418,12 +379,6 @@ object LocalizationCatalog {
         attachContext(context)
         val normCode = normalizeCode(languageCode)
         val baseEnRes = ensureEnglishBaseResources(context)
-        if (normCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE) {
-            val ruRes = ensureLocalizedResources(context, normCode)
-            val baseEn = runCatching { baseEnRes.getString(resId) }.getOrDefault("")
-            val ruTemplate = runCatching { ruRes.getString(resId) }.getOrDefault(baseEn)
-            return safeFormat(ruTemplate, baseEn, localeForCode(normCode), *formatArgs)
-        }
         return resolveUiString(
             resId = resId,
             baseResources = baseEnRes,
@@ -450,15 +405,6 @@ object LocalizationCatalog {
         attachContext(context)
         val normCode = normalizeCode(languageCode)
         val baseEnRes = ensureEnglishBaseResources(context)
-        if (normCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE) {
-            val ruRes = ensureLocalizedResources(context, normCode)
-            val args = if (formatArgs.isEmpty()) arrayOf<Any>(quantity) else formatArgs
-            return runCatching { ruRes.getQuantityString(resId, quantity, *args) }
-                .getOrElse {
-                    runCatching { baseEnRes.getQuantityString(resId, quantity, *args) }
-                        .getOrDefault(quantity.toString())
-                }
-        }
         return resolveQuantityString(
             resId = resId,
             quantity = quantity,
@@ -487,13 +433,8 @@ object LocalizationCatalog {
             resourcesCache.clear()
             cachedBaseResourcesRef = baseRes
         }
-        val normCode = normalizeCode(languageCode)
-        // Custom imported JSON languages fall back to standard English Android resources for missing keys
-        val resourceLocaleCode = if (normCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE) {
-            LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
-        } else {
-            LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
-        }
+        // All non-English packs (including built-in Russian) now live in JSON; Android resources stay English.
+        val resourceLocaleCode = LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
         val currentTag = baseRes.configuration.locales.let {
             if (it.isEmpty) "" else it[0].language
         }
@@ -538,10 +479,18 @@ object LocalizationCatalog {
     private fun effectiveTargetCode(langParam: AppLanguage): String {
         val current = _state.value.activeLanguageCode
         if (langParam != AppLanguageHolder.current) {
-            return langParam.code
+            return if (langParam == AppLanguage.RU && !isLanguageCodeEnabled(LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE)) {
+                LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
+            } else {
+                langParam.code
+            }
         }
         if (langParam == AppLanguage.RU && current == LocalizationCatalogState.DEFAULT_LANGUAGE_CODE) {
-            return LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
+            return if (isLanguageCodeEnabled(LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE)) {
+                LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
+            } else {
+                LocalizationCatalogState.DEFAULT_LANGUAGE_CODE
+            }
         }
         return current
     }
@@ -604,8 +553,10 @@ object LocalizationCatalog {
         return effectiveCode
     }
 
+    private val LANGUAGE_CODE_SANITIZE_REGEX = Regex("[^a-z0-9_-]")
+
     fun normalizeCode(raw: String?): String {
-        val clean = raw?.trim()?.lowercase()?.replace(Regex("[^a-z0-9_-]"), "").orEmpty()
+        val clean = raw?.trim()?.lowercase()?.replace(LANGUAGE_CODE_SANITIZE_REGEX, "").orEmpty()
         return clean.ifBlank { LocalizationCatalogState.DEFAULT_LANGUAGE_CODE }
     }
 

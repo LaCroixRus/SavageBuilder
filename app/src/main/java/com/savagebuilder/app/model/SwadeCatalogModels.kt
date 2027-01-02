@@ -448,7 +448,8 @@ data class SwadeGearDef(
     val coverageEn: String? = null,
     val ammoPackSize: Int? = null,
     val ammoGearIds: List<String> = emptyList(),
-    val handedness: GearHandedness? = null
+    val handedness: GearHandedness? = null,
+    val ammoModifiers: AmmoModifiers? = null
 ) {
     fun name(lang: AppLanguage = AppLanguageHolder.current): String =
         LocalizationCatalog.resolveCatalogField(id, { it.name }, nameEn, nameRu, lang)

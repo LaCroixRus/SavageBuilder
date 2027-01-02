@@ -307,10 +307,17 @@ internal fun UpgradeModifierEditorDialog(
             GearCategory.RANGED -> listOf(
                 GearUpgradeKind.EXTRA_DAMAGE_DIE,
                 GearUpgradeKind.FLAT_DAMAGE,
+                GearUpgradeKind.DAMAGE_DIE_STEP,
                 GearUpgradeKind.ATTACK_BONUS,
                 GearUpgradeKind.AP_BONUS,
                 GearUpgradeKind.MAGAZINE_BONUS,
                 GearUpgradeKind.PARRY_BONUS
+            )
+            GearCategory.AMMO -> listOf(
+                GearUpgradeKind.AP_BONUS,
+                GearUpgradeKind.FLAT_DAMAGE,
+                GearUpgradeKind.DAMAGE_DIE_STEP,
+                GearUpgradeKind.ATTACK_BONUS
             )
             GearCategory.ARMOR -> listOf(
                 GearUpgradeKind.ARMOR_BONUS,
@@ -337,7 +344,9 @@ internal fun UpgradeModifierEditorDialog(
     var damageType by remember { mutableStateOf(initial.damageType) }
     var customDamageType by remember { mutableStateOf(initial.customDamageType) }
 
-    val supportsElement = kind == GearUpgradeKind.EXTRA_DAMAGE_DIE || kind == GearUpgradeKind.FLAT_DAMAGE
+    val supportsElement = category == GearCategory.AMMO ||
+        kind == GearUpgradeKind.EXTRA_DAMAGE_DIE ||
+        kind == GearUpgradeKind.FLAT_DAMAGE
     val parsedValue = valueText.trim().toIntOrNull() ?: 1
 
     AlertDialog(

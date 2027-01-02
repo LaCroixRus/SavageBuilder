@@ -395,6 +395,7 @@ object SwadeHandRules {
         if (existing.isModified || candidate.isModified) return false
         if (existing.effectiveLoadedAmmo() != candidate.effectiveLoadedAmmo()) return false
         if (existing.loadedAmmoTypeId != candidate.loadedAmmoTypeId) return false
+        if (existing.loadedAmmoSnapshot?.variantKey != candidate.loadedAmmoSnapshot?.variantKey) return false
         return if (candidate.catalogGearId != null) {
             existing.catalogGearId == candidate.catalogGearId &&
                 existing.isAmmoNormalized == candidate.isAmmoNormalized &&

@@ -54,6 +54,7 @@ import com.savagebuilder.app.model.GearHandedness
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.SwadeAmmoRules
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeHandRules
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
@@ -401,12 +402,12 @@ fun BothHandsMiniBanner(
 fun DualAttackActionCard(
     character: SwadeCharacter,
     onRollDualAttack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
     val langCode = LocalAppLanguageCode.current
     val locRev = LocalLocalizationRevision.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val ambidextrous = remember(
         character.edgeIds,
         character.ancestryId,
@@ -577,12 +578,12 @@ fun OnBeltGearCard(
     containerName: String,
     character: SwadeCharacter,
     oneArmActive: Boolean,
-    onEquipToHand: (InventoryEntry, EquippedHandState?) -> Unit
+    onEquipToHand: (InventoryEntry, EquippedHandState?) -> Unit,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
     val langCode = LocalAppLanguageCode.current
     val locRev = LocalLocalizationRevision.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val profile = remember(entry, lang, langCode, locRev, catalogState.revision) { entry.resolvedProfile(lang) }
     val handedness = remember(entry, catalogState.revision) {
         SwadeHandRules.effectiveHandedness(entry) ?: GearHandedness.ONE_HANDED

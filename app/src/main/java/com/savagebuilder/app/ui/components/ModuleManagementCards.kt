@@ -88,6 +88,21 @@ internal fun LocalizationModuleCard(
             .fillMaxWidth()
             .testTag("localization_module_card_${module.id}")
     ) {
+        val displayName = if (module.isBuiltinLocalization && module.languageCode == "ru") {
+            stringResource(R.string.modules_loc_builtin_ru_name)
+        } else {
+            module.name
+        }
+        val displayDescription = if (module.isBuiltinLocalization && module.languageCode == "ru") {
+            stringResource(R.string.modules_loc_builtin_ru_desc)
+        } else {
+            module.description
+        }
+        val displayLangName = if (module.isBuiltinLocalization && module.languageCode == "ru") {
+            stringResource(R.string.modules_loc_builtin_ru_lang_name)
+        } else {
+            module.languageName.ifBlank { displayName }
+        }
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(12.dp)
@@ -109,7 +124,7 @@ internal fun LocalizationModuleCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = module.name,
+                            text = displayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -157,9 +172,9 @@ internal fun LocalizationModuleCard(
                 )
             }
 
-            if (module.description.isNotBlank()) {
+            if (displayDescription.isNotBlank()) {
                 Text(
-                    text = module.description,
+                    text = displayDescription,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -170,7 +185,7 @@ internal fun LocalizationModuleCard(
             Text(
                 text = stringResource(
                     R.string.modules_loc_lang_code_label,
-                    module.languageName.ifBlank { module.name },
+                    displayLangName,
                     module.languageCode,
                     module.shortCode.ifBlank { module.badgeText }
                 ),
@@ -193,30 +208,30 @@ internal fun LocalizationModuleCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onShareJson,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("module_share_${module.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = stringResource(R.string.modules_share_cd, module.name)
-                        )
-                    }
-                    IconButton(
-                        onClick = onExportJson,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("module_export_${module.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Download,
-                            contentDescription = stringResource(R.string.modules_export_cd, module.name)
-                        )
-                    }
-                    if (!module.isBuiltinLocalization) {
+                if (!module.isBuiltinLocalization) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onShareJson,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("module_share_${module.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = stringResource(R.string.modules_share_cd, displayName)
+                            )
+                        }
+                        IconButton(
+                            onClick = onExportJson,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("module_export_${module.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = stringResource(R.string.modules_export_cd, displayName)
+                            )
+                        }
                         IconButton(
                             onClick = onEdit,
                             modifier = Modifier
@@ -225,7 +240,7 @@ internal fun LocalizationModuleCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.modules_edit_cd, module.name)
+                                contentDescription = stringResource(R.string.modules_edit_cd, displayName)
                             )
                         }
                         IconButton(
@@ -236,7 +251,7 @@ internal fun LocalizationModuleCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = stringResource(R.string.modules_delete_cd, module.name),
+                                contentDescription = stringResource(R.string.modules_delete_cd, displayName),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }

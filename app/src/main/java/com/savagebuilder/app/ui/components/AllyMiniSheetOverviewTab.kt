@@ -217,7 +217,7 @@ internal fun AllyOverviewTab(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        items(SwadeAttribute.entries, key = { "attr_${it.name}" }) { attr ->
+        items(SwadeAttribute.entries, key = { "attr_${it.name}" }, contentType = { "ally_attr_card" }) { attr ->
             val die = char.attributeDie(attr)
             val attrMod = derived.attributeModifiers[attr] ?: 0
             AllyTraitRow(
@@ -260,7 +260,7 @@ internal fun AllyOverviewTab(
                 }
             }
         }
-        items(sortedSkills, key = { "sk_${it.first.id}" }) { (skill, die, mod) ->
+        items(sortedSkills, key = { "sk_${it.first.id}" }, contentType = { "ally_skill_row" }) { (skill, die, mod) ->
             AllyTraitRow(
                 label = skill.name(lang),
                 dieSides = die,

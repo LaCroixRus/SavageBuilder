@@ -1,7 +1,6 @@
 package com.savagebuilder.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -20,8 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -43,6 +41,8 @@ val ArtDecoOctagonShape: Shape = CutCornerShape(22)
  * Draws radiating Chrysler-inspired sunburst rays and stepped concentric arches
  * at low opacity behind headers and hero cards.
  */
+private val SUNBURST_ARCH_FACTORS = floatArrayOf(0.28f, 0.44f, 0.62f)
+
 fun Modifier.artDecoSunburst(
     lineColor: Color,
     originXFraction: Float = 0.5f,
@@ -50,32 +50,49 @@ fun Modifier.artDecoSunburst(
     rayAlpha: Float = 0.11f,
     archAlpha: Float = 0.14f,
     rayCount: Int = 16
-): Modifier = this.drawBehind {
+): Modifier = this.drawWithCache {
     val origin = Offset(size.width * originXFraction, size.height * originYFraction)
     val maxRadius = hypot(size.width, size.height) * 1.05f
     val rayStroke = 1.dp.toPx()
+    val evenColor = lineColor.copy(alpha = rayAlpha)
+    val oddColor = lineColor.copy(alpha = rayAlpha * 0.55f)
+    val evenStroke = rayStroke * 1.25f
+    val oddStroke = rayStroke * 0.75f
+    val archStroke = Stroke(width = rayStroke)
 
-    for (i in 0..rayCount) {
-        val angle = (PI * i / rayCount.toDouble())
-        val endX = origin.x + cos(angle).toFloat() * maxRadius
-        val endY = origin.y + sin(angle).toFloat() * maxRadius
-        drawLine(
-            color = lineColor.copy(alpha = if (i % 2 == 0) rayAlpha else rayAlpha * 0.55f),
-            start = origin,
-            end = Offset(endX, endY),
-            strokeWidth = if (i % 2 == 0) rayStroke * 1.25f else rayStroke * 0.75f
+    val rayEnds = Array(rayCount + 1) { i ->
+        val angle = PI * i / rayCount.toDouble()
+        Offset(
+            x = origin.x + cos(angle).toFloat() * maxRadius,
+            y = origin.y + sin(angle).toFloat() * maxRadius
         )
     }
+    val baseArchWidth = size.width.coerceAtLeast(180f)
+    val archRadii = FloatArray(SUNBURST_ARCH_FACTORS.size) { idx ->
+        baseArchWidth * SUNBURST_ARCH_FACTORS[idx]
+    }
+    val archColors = Array(SUNBURST_ARCH_FACTORS.size) { idx ->
+        lineColor.copy(alpha = archAlpha * (1f - idx * 0.22f))
+    }
 
-    val archRadii = listOf(0.28f, 0.44f, 0.62f)
-    archRadii.forEachIndexed { idx, factor ->
-        val r = size.width.coerceAtLeast(180f) * factor
-        drawCircle(
-            color = lineColor.copy(alpha = archAlpha * (1f - idx * 0.22f)),
-            radius = r,
-            center = origin,
-            style = Stroke(width = rayStroke)
-        )
+    onDrawBehind {
+        for (i in rayEnds.indices) {
+            val isEven = i % 2 == 0
+            drawLine(
+                color = if (isEven) evenColor else oddColor,
+                start = origin,
+                end = rayEnds[i],
+                strokeWidth = if (isEven) evenStroke else oddStroke
+            )
+        }
+        for (idx in archRadii.indices) {
+            drawCircle(
+                color = archColors[idx],
+                radius = archRadii[idx],
+                center = origin,
+                style = archStroke
+            )
+        }
     }
 }
 
@@ -88,14 +105,15 @@ fun Modifier.artDecoInnerFrame(
     inset: Dp = 5.dp,
     cutSize: Dp = 10.dp,
     alpha: Float = 0.48f
-): Modifier = this.drawWithContent {
-    drawContent()
+): Modifier = this.drawWithCache {
     val insetPx = inset.toPx()
     val cutPx = cutSize.toPx()
     val strokePx = 0.9.dp.toPx()
     val w = size.width
     val h = size.height
-    if (w <= insetPx * 4f || h <= insetPx * 4f) return@drawWithContent
+    if (w <= insetPx * 4f || h <= insetPx * 4f) {
+        return@drawWithCache onDrawWithContent { drawContent() }
+    }
 
     val left = insetPx
     val top = insetPx
@@ -114,20 +132,34 @@ fun Modifier.artDecoInnerFrame(
         lineTo(left, top + c)
         close()
     }
-    drawPath(
-        path = path,
-        color = lineColor.copy(alpha = alpha),
-        style = Stroke(width = strokePx)
-    )
+    val frameColor = lineColor.copy(alpha = alpha)
+    val frameStroke = Stroke(width = strokePx)
 
     // Stepped corner jewel ticks
     val tick = (c * 0.55f).coerceAtLeast(4.dp.toPx())
     val accent = lineColor.copy(alpha = (alpha * 1.35f).coerceAtMost(0.9f))
-    // Top-left & Top-right small stepped brackets
-    drawLine(accent, Offset(left + c, top + tick * 0.6f), Offset(left + c + tick, top + tick * 0.6f), strokePx * 1.2f)
-    drawLine(accent, Offset(right - c, top + tick * 0.6f), Offset(right - c - tick, top + tick * 0.6f), strokePx * 1.2f)
-    drawLine(accent, Offset(left + c, bottom - tick * 0.6f), Offset(left + c + tick, bottom - tick * 0.6f), strokePx * 1.2f)
-    drawLine(accent, Offset(right - c, bottom - tick * 0.6f), Offset(right - c - tick, bottom - tick * 0.6f), strokePx * 1.2f)
+    val bracketStroke = strokePx * 1.2f
+    val tlStart = Offset(left + c, top + tick * 0.6f)
+    val tlEnd = Offset(left + c + tick, top + tick * 0.6f)
+    val trStart = Offset(right - c, top + tick * 0.6f)
+    val trEnd = Offset(right - c - tick, top + tick * 0.6f)
+    val blStart = Offset(left + c, bottom - tick * 0.6f)
+    val blEnd = Offset(left + c + tick, bottom - tick * 0.6f)
+    val brStart = Offset(right - c, bottom - tick * 0.6f)
+    val brEnd = Offset(right - c - tick, bottom - tick * 0.6f)
+
+    onDrawWithContent {
+        drawContent()
+        drawPath(
+            path = path,
+            color = frameColor,
+            style = frameStroke
+        )
+        drawLine(accent, tlStart, tlEnd, bracketStroke)
+        drawLine(accent, trStart, trEnd, bracketStroke)
+        drawLine(accent, blStart, blEnd, bracketStroke)
+        drawLine(accent, brStart, brEnd, bracketStroke)
+    }
 }
 
 /**
@@ -138,65 +170,55 @@ fun ArtDecoChevronDivider(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary
 ) {
-    Canvas(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(10.dp)
-    ) {
-        val midY = size.height / 2f
-        val midX = size.width / 2f
-        val stroke = 1.dp.toPx()
-        val diamondR = 5.dp.toPx()
-        val sideGap = 14.dp.toPx()
+            .drawWithCache {
+                val midY = size.height / 2f
+                val midX = size.width / 2f
+                val stroke = 1.dp.toPx()
+                val secondaryStroke = stroke * 0.8f
+                val diamondR = 5.dp.toPx()
+                val sideGap = 14.dp.toPx()
+                val showLines = midX > sideGap + diamondR
+                val inset12 = 12.dp.toPx()
+                val inset8 = 8.dp.toPx()
+                val ruleOffsetY = midY - 3.dp.toPx()
+                val mainRuleColor = color.copy(alpha = 0.65f)
+                val subRuleColor = color.copy(alpha = 0.3f)
+                val diamondColor = color.copy(alpha = 0.85f)
+                val chevColor = color.copy(alpha = 0.7f)
+                val diamondStroke = Stroke(width = stroke * 1.25f)
+                val dotRadius = 1.8.dp.toPx()
+                val chevOffset = sideGap * 0.62f
+                val chevSize = 3.5.dp.toPx()
 
-        if (midX > sideGap + diamondR) {
-            // Left stepped double lines
-            drawLine(
-                color = color.copy(alpha = 0.65f),
-                start = Offset(0f, midY),
-                end = Offset(midX - sideGap, midY),
-                strokeWidth = stroke
-            )
-            drawLine(
-                color = color.copy(alpha = 0.3f),
-                start = Offset(12.dp.toPx(), midY - 3.dp.toPx()),
-                end = Offset(midX - sideGap - 8.dp.toPx(), midY - 3.dp.toPx()),
-                strokeWidth = stroke * 0.8f
-            )
-            // Right stepped double lines
-            drawLine(
-                color = color.copy(alpha = 0.65f),
-                start = Offset(midX + sideGap, midY),
-                end = Offset(size.width, midY),
-                strokeWidth = stroke
-            )
-            drawLine(
-                color = color.copy(alpha = 0.3f),
-                start = Offset(midX + sideGap + 8.dp.toPx(), midY - 3.dp.toPx()),
-                end = Offset(size.width - 12.dp.toPx(), midY - 3.dp.toPx()),
-                strokeWidth = stroke * 0.8f
-            )
-        }
+                val diamond = Path().apply {
+                    moveTo(midX, midY - diamondR)
+                    lineTo(midX + diamondR, midY)
+                    lineTo(midX, midY + diamondR)
+                    lineTo(midX - diamondR, midY)
+                    close()
+                }
+                val center = Offset(midX, midY)
 
-        // Central diamond
-        val diamond = Path().apply {
-            moveTo(midX, midY - diamondR)
-            lineTo(midX + diamondR, midY)
-            lineTo(midX, midY + diamondR)
-            lineTo(midX - diamondR, midY)
-            close()
-        }
-        drawPath(diamond, color = color.copy(alpha = 0.85f), style = Stroke(width = stroke * 1.25f))
-        drawCircle(color = color, radius = 1.8.dp.toPx(), center = Offset(midX, midY))
-
-        // Flanking chevrons
-        val chevOffset = sideGap * 0.62f
-        val chevSize = 3.5.dp.toPx()
-        drawLine(color.copy(alpha = 0.7f), Offset(midX - chevOffset + chevSize, midY - chevSize), Offset(midX - chevOffset, midY), stroke)
-        drawLine(color.copy(alpha = 0.7f), Offset(midX - chevOffset, midY), Offset(midX - chevOffset + chevSize, midY + chevSize), stroke)
-        drawLine(color.copy(alpha = 0.7f), Offset(midX + chevOffset - chevSize, midY - chevSize), Offset(midX + chevOffset, midY), stroke)
-        drawLine(color.copy(alpha = 0.7f), Offset(midX + chevOffset, midY), Offset(midX + chevOffset - chevSize, midY + chevSize), stroke)
-    }
+                onDrawBehind {
+                    if (showLines) {
+                        drawLine(mainRuleColor, Offset(0f, midY), Offset(midX - sideGap, midY), stroke)
+                        drawLine(subRuleColor, Offset(inset12, ruleOffsetY), Offset(midX - sideGap - inset8, ruleOffsetY), secondaryStroke)
+                        drawLine(mainRuleColor, Offset(midX + sideGap, midY), Offset(size.width, midY), stroke)
+                        drawLine(subRuleColor, Offset(midX + sideGap + inset8, ruleOffsetY), Offset(size.width - inset12, ruleOffsetY), secondaryStroke)
+                    }
+                    drawPath(diamond, color = diamondColor, style = diamondStroke)
+                    drawCircle(color = color, radius = dotRadius, center = center)
+                    drawLine(chevColor, Offset(midX - chevOffset + chevSize, midY - chevSize), Offset(midX - chevOffset, midY), stroke)
+                    drawLine(chevColor, Offset(midX - chevOffset, midY), Offset(midX - chevOffset + chevSize, midY + chevSize), stroke)
+                    drawLine(chevColor, Offset(midX + chevOffset - chevSize, midY - chevSize), Offset(midX + chevOffset, midY), stroke)
+                    drawLine(chevColor, Offset(midX + chevOffset, midY), Offset(midX + chevOffset - chevSize, midY + chevSize), stroke)
+                }
+            }
+    )
 }
 
 /**
@@ -213,17 +235,23 @@ fun ArtDecoSectionHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.fillMaxWidth()
     ) {
-        Canvas(modifier = Modifier.size(10.dp)) {
-            val mid = size.width / 2f
-            val path = Path().apply {
-                moveTo(mid, 0f)
-                lineTo(size.width, mid)
-                lineTo(mid, size.height)
-                lineTo(0f, mid)
-                close()
-            }
-            drawPath(path, color = accentColor)
-        }
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .drawWithCache {
+                    val mid = size.width / 2f
+                    val path = Path().apply {
+                        moveTo(mid, 0f)
+                        lineTo(size.width, mid)
+                        lineTo(mid, size.height)
+                        lineTo(0f, mid)
+                        close()
+                    }
+                    onDrawBehind {
+                        drawPath(path, color = accentColor)
+                    }
+                }
+        )
         Text(
             text = title.uppercase(),
             style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 1.4.sp),
@@ -233,19 +261,24 @@ fun ArtDecoSectionHeader(
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.width(2.dp))
-        Canvas(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .height(6.dp)
-        ) {
-            val y = size.height / 2f
-            drawLine(
-                color = accentColor.copy(alpha = 0.45f),
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1.dp.toPx()
-            )
-        }
+                .drawWithCache {
+                    val y = size.height / 2f
+                    val lineColor = accentColor.copy(alpha = 0.45f)
+                    val strokePx = 1.dp.toPx()
+                    onDrawBehind {
+                        drawLine(
+                            color = lineColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = strokePx
+                        )
+                    }
+                }
+        )
     }
 }
 

@@ -3,6 +3,7 @@ package com.savagebuilder.app.viewmodel
 import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.AppLanguageHolder
 import com.savagebuilder.app.data.LocalizationCatalog
+import com.savagebuilder.app.model.AmmoVariantOption
 import com.savagebuilder.app.model.CombatRangeBand
 import com.savagebuilder.app.model.ContainerPlacement
 import com.savagebuilder.app.model.DiceRollResult
@@ -12,19 +13,24 @@ import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.InventoryContainer
 import com.savagebuilder.app.model.InventoryContainers
 import com.savagebuilder.app.model.InventoryEntry
+import com.savagebuilder.app.model.LoadedAmmoSnapshot
 import com.savagebuilder.app.model.RollKind
+import com.savagebuilder.app.model.ShotgunProfileMode
 import com.savagebuilder.app.model.SwadeAmmoRules
+import com.savagebuilder.app.model.SwadeAmmoVariantEngine
 import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeDiceRoller
 import com.savagebuilder.app.model.SwadeHandRules
 import com.savagebuilder.app.model.SwadeShotgunRules
+import com.savagebuilder.app.model.UniversalAmmoSwitchOutcome
 
 internal class SheetWeaponCombatCoordinator(
     private val host: SheetCoordinatorHost
 ) {
     private val lastAttackRangeByKey = mutableMapOf<String, CombatRangeBand>()
+    private val lastFiredAmmoByKey = mutableMapOf<String, LoadedAmmoSnapshot>()
 
     internal fun recordLastAttackRange(scopeKey: String, entryUid: String, band: CombatRangeBand) {
         lastAttackRangeByKey["$scopeKey:$entryUid"] = band
@@ -35,6 +41,19 @@ internal class SheetWeaponCombatCoordinator(
 
     internal fun clearLastAttackRange(scopeKey: String, entryUid: String) {
         lastAttackRangeByKey.remove("$scopeKey:$entryUid")
+    }
+
+    internal fun recordLastFiredAmmo(scopeKey: String, entryUid: String, snapshot: LoadedAmmoSnapshot?) {
+        val key = "$scopeKey:$entryUid"
+        if (snapshot == null) lastFiredAmmoByKey.remove(key)
+        else lastFiredAmmoByKey[key] = snapshot
+    }
+
+    internal fun lastFiredAmmo(scopeKey: String, entryUid: String): LoadedAmmoSnapshot? =
+        lastFiredAmmoByKey["$scopeKey:$entryUid"]
+
+    internal fun clearLastFiredAmmo(scopeKey: String, entryUid: String) {
+        lastFiredAmmoByKey.remove("$scopeKey:$entryUid")
     }
 
     internal sealed class WeaponAttackOutcome {
@@ -65,7 +84,7 @@ internal class SheetWeaponCombatCoordinator(
         when (val outcome = executeWeaponAttackStep(char, liveEntry, rangeBand, lang, doubleBarrel = doubleBarrel)) {
             is WeaponAttackOutcome.Error -> host.emitError(outcome.message)
             is WeaponAttackOutcome.Success -> {
-                val appliedBand = if (SwadeShotgunRules.isShotgun(liveEntry)) {
+                val appliedBand = if (SwadeShotgunRules.usesShotgunBallistics(liveEntry)) {
                     SwadeShotgunRules.clampRangeBand(liveEntry, rangeBand)
                 } else {
                     rangeBand
@@ -223,12 +242,14 @@ internal class SheetWeaponCombatCoordinator(
         rangeBand: CombatRangeBand,
         lang: AppLanguage,
         isWildCard: Boolean = true,
-        doubleBarrel: Boolean = false
+        doubleBarrel: Boolean = false,
+        scopeKey: String = "hero"
     ): WeaponAttackOutcome {
+        val firedSnap = SwadeAmmoVariantEngine.resolveActiveSnapshot(liveEntry, lang, char)
         val profile = liveEntry.resolvedProfile(lang)
         val derived = SwadeCalculator.calculateDerivedStats(char, isWildCard = isWildCard)
         val isRangedWeapon = profile.category == GearCategory.RANGED
-        val isShotgun = SwadeShotgunRules.isShotgun(liveEntry)
+        val isShotgun = SwadeShotgunRules.usesShotgunBallistics(liveEntry)
         if (isShotgun && rangeBand !in SwadeShotgunRules.allowedRangeBands(liveEntry)) {
             return WeaponAttackOutcome.Error(
                 LocalizationCatalog.tr(
@@ -250,7 +271,7 @@ internal class SheetWeaponCombatCoordinator(
             )
         }
         val appliedRange = if (isRangedWeapon) rangeBand else CombatRangeBand.SHORT
-        val ammoReq = SwadeAmmoRules.requirementForWeapon(liveEntry.catalogGearId, lang)
+        val ammoReq = SwadeAmmoRules.requirementForWeaponEntry(liveEntry, lang, char)
         val magazineCap = profile.shots
         val shotsToConsume = if (doubleBarrel) 2 else (profile.rof ?: 1).coerceAtLeast(1)
 
@@ -262,8 +283,20 @@ internal class SheetWeaponCombatCoordinator(
         if (magazineCap != null) {
             val magBefore = liveEntry.effectiveLoadedAmmo() ?: magazineCap
             val magAfter = (magBefore - shotsToConsume).coerceAtLeast(0)
-            val updatedItems = char.inventoryItems.map { item ->
-                if (item.uid == liveEntry.uid) item.copy(loadedAmmo = magAfter) else item
+            val updatedItemsRaw = char.inventoryItems.map { item ->
+                if (item.uid == liveEntry.uid) {
+                    val afterShot = item.copy(loadedAmmo = magAfter)
+                    if (magAfter == 0) {
+                        SwadeAmmoVariantEngine.reconcileEmptyMagAmmoSelection(afterShot, char.inventoryItems, lang, char)
+                    } else {
+                        afterShot
+                    }
+                } else item
+            }
+            if (magAfter == 0) {
+                recordLastFiredAmmo(scopeKey, liveEntry.uid, firedSnap)
+            } else {
+                clearLastFiredAmmo(scopeKey, liveEntry.uid)
             }
             ammoNote = LocalizationCatalog.tr(
                 "model_sheet_vm_ammo_magazine",
@@ -294,30 +327,45 @@ internal class SheetWeaponCombatCoordinator(
                 }
             }
             workingChar = char.copy(
-                inventoryItems = updatedItems,
-                gearIds = InventoryContainers.syncGearIdsFromInventory(updatedItems)
+                inventoryItems = updatedItemsRaw,
+                gearIds = InventoryContainers.syncGearIdsFromInventory(updatedItemsRaw)
             )
         } else if (ammoReq != null) {
-            val available = SwadeAmmoRules.availableCountForWeapon(char.inventoryItems, liveEntry.catalogGearId)
-            if (available <= 0) {
+            val activeSnap = firedSnap
+            val availableForActive = if (activeSnap != null) {
+                SwadeAmmoVariantEngine.availableCountForVariant(char.inventoryItems, activeSnap.variantKey, lang, char)
+            } else 0
+            if (availableForActive <= 0) {
                 return WeaponAttackOutcome.Error(
                     LocalizationCatalog.tr(
                         "model_sheet_vm_err_out_of_ammo",
                         "Shot failed: out of ammo (%s)",
                         "Выстрел не удался: отсутствуют боеприпасы (%s)",
                         lang,
-                        ammoReq.caliberLabel
+                        activeSnap?.displayName ?: ammoReq.caliberLabel
                     )
                 )
             }
-            val spent = minOf(available, shotsToConsume)
-            val updatedItems = deductAmmoRounds(
+            val spent = minOf(availableForActive, shotsToConsume)
+            val deducted = SwadeAmmoVariantEngine.deductAmmoVariantRounds(
                 items = char.inventoryItems,
-                allowedAmmoIds = ammoReq.ammoGearIds,
-                amountToDeduct = spent,
-                containers = char.inventoryContainers
+                containers = char.inventoryContainers,
+                targetVariantKey = activeSnap!!.variantKey,
+                needed = spent,
+                lang = lang,
+                character = char
             )
-            val remainingAfter = (available - spent).coerceAtLeast(0)
+            val updatedItems = SwadeAmmoVariantEngine.reconcileAllWeaponsAfterInventoryChange(
+                items = deducted.updatedItems,
+                lang = lang,
+                character = char
+            )
+            val remainingAfter = (availableForActive - spent).coerceAtLeast(0)
+            if (remainingAfter == 0) {
+                recordLastFiredAmmo(scopeKey, liveEntry.uid, activeSnap)
+            } else {
+                clearLastFiredAmmo(scopeKey, liveEntry.uid)
+            }
             ammoNote = LocalizationCatalog.tr(
                 "model_sheet_vm_ammo_spent",
                 "Ammo: −%d (%d left)",
@@ -348,12 +396,19 @@ internal class SheetWeaponCombatCoordinator(
         val distractedPenalty = if (workingChar.distracted) -2 else 0
 
         val shotgunNote = if (isShotgun) {
-            val ammoLabel = SwadeShotgunRules.effectiveAmmoType(liveEntry).shortLabel(lang)
+            val ammoLabel = firedSnap?.displayName?.takeIf { it.isNotBlank() }
+                ?: SwadeShotgunRules.effectiveAmmoType(liveEntry).shortLabel(lang)
             val bonusSuffix = if (shotgunAttackBonus > 0) " +$shotgunAttackBonus" else ""
             val barrelSuffix = if (doubleBarrel) {
                 " • " + LocalizationCatalog.tr("model_shotgun_double_barrel_label", "Both barrels", "Дуплет", lang)
             } else ""
             "$ammoLabel$bonusSuffix$barrelSuffix"
+        } else if (firedSnap != null && (
+                SwadeAmmoVariantEngine.isModifiedVariant(firedSnap, lang, char) ||
+                    SwadeAmmoVariantEngine.availableVariantsForWeapon(char.inventoryItems, liveEntry, lang, char).size > 1
+                )
+        ) {
+            firedSnap.displayName
         } else null
         val rangeNote = if (isRangedWeapon && appliedRange != CombatRangeBand.SHORT) {
             LocalizationCatalog.tr(
@@ -445,10 +500,13 @@ internal class SheetWeaponCombatCoordinator(
             is ReloadOutcome.NotFound -> return
             is ReloadOutcome.Info -> host.emitMessage(outcome.message)
             is ReloadOutcome.Error -> host.emitError(outcome.message)
-            is ReloadOutcome.Success -> host.persistUpdatedCharacter(
-                updated = outcome.updatedCharacter,
-                toastMessage = outcome.message
-            )
+            is ReloadOutcome.Success -> {
+                clearLastFiredAmmo("hero", entry.uid)
+                host.persistUpdatedCharacter(
+                    updated = outcome.updatedCharacter,
+                    toastMessage = outcome.message
+                )
+            }
         }
     }
 
@@ -465,6 +523,23 @@ internal class SheetWeaponCombatCoordinator(
             is SwadeShotgunRules.SwitchAmmoOutcome.NotShotgun -> return
             is SwadeShotgunRules.SwitchAmmoOutcome.Success -> {
                 clearLastAttackRange("hero", entry.uid)
+                clearLastFiredAmmo("hero", entry.uid)
+                host.persistUpdatedCharacter(
+                    updated = outcome.updatedCharacter,
+                    toastMessage = outcome.message
+                )
+            }
+        }
+    }
+
+    fun switchWeaponAmmoVariant(entry: InventoryEntry, targetVariant: AmmoVariantOption) {
+        val lang = AppLanguageHolder.current
+        when (val outcome = SwadeAmmoVariantEngine.switchWeaponAmmoVariant(host.currentCharacter, entry.uid, targetVariant, lang)) {
+            is UniversalAmmoSwitchOutcome.NotEligible,
+            is UniversalAmmoSwitchOutcome.AlreadySelected -> return
+            is UniversalAmmoSwitchOutcome.Success -> {
+                clearLastAttackRange("hero", entry.uid)
+                clearLastFiredAmmo("hero", entry.uid)
                 host.persistUpdatedCharacter(
                     updated = outcome.updatedCharacter,
                     toastMessage = outcome.message
@@ -478,7 +553,13 @@ internal class SheetWeaponCombatCoordinator(
         entry: InventoryEntry,
         lang: AppLanguage
     ): ReloadOutcome {
-        val liveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: return ReloadOutcome.NotFound
+        val rawLiveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: return ReloadOutcome.NotFound
+        val liveEntry = SwadeAmmoVariantEngine.reconcileEmptyMagAmmoSelection(
+            weapon = rawLiveEntry,
+            inventoryItems = char.inventoryItems,
+            lang = lang,
+            character = char
+        )
         val maxShots = liveEntry.magazineCapacity() ?: return ReloadOutcome.NotFound
         val currentLoaded = liveEntry.effectiveLoadedAmmo() ?: 0
         if (currentLoaded >= maxShots) {
@@ -494,11 +575,14 @@ internal class SheetWeaponCombatCoordinator(
             )
         }
 
-        val isShotgun = SwadeShotgunRules.isShotgun(liveEntry)
-        val ammoReq = SwadeAmmoRules.requirementForWeapon(liveEntry.catalogGearId, lang)
-        val (nextLoaded, itemsAfterDeduct) = if (isShotgun) {
-            val activeAmmoGearId = SwadeShotgunRules.effectiveAmmoGearId(liveEntry)
-            val available = SwadeShotgunRules.availableAmmoForActiveType(char.inventoryItems, liveEntry)
+        val activeSnap = SwadeAmmoVariantEngine.resolveActiveSnapshot(liveEntry, lang, char)
+        val (nextLoaded, itemsAfterDeduct, reloadedSnap) = if (activeSnap != null) {
+            val available = SwadeAmmoVariantEngine.availableCountForVariant(
+                inventoryItems = char.inventoryItems,
+                variantKey = activeSnap.variantKey,
+                lang = lang,
+                character = char
+            )
             if (available <= 0) {
                 return ReloadOutcome.Error(
                     LocalizationCatalog.tr(
@@ -506,48 +590,39 @@ internal class SheetWeaponCombatCoordinator(
                         "No ammo to reload (%s)",
                         "Нет боеприпасов для перезарядки (%s)",
                         lang,
-                        SwadeAmmoRules.ammoShortLabel(activeAmmoGearId, lang)
+                        activeSnap.displayName
                     )
                 )
             }
             val needed = (maxShots - currentLoaded).coerceAtLeast(0)
             val toLoad = minOf(needed, available)
-            val deducted = deductAmmoRounds(
+            val deducted = SwadeAmmoVariantEngine.deductAmmoVariantRounds(
                 items = char.inventoryItems,
-                allowedAmmoIds = listOf(activeAmmoGearId),
-                amountToDeduct = toLoad,
-                containers = char.inventoryContainers
+                containers = char.inventoryContainers,
+                targetVariantKey = activeSnap.variantKey,
+                needed = toLoad,
+                lang = lang,
+                character = char
             )
-            (currentLoaded + toLoad).coerceAtMost(maxShots) to deducted
-        } else if (ammoReq != null) {
-            val available = SwadeAmmoRules.availableCountForWeapon(char.inventoryItems, liveEntry.catalogGearId)
-            if (available <= 0) {
-                return ReloadOutcome.Error(
-                    LocalizationCatalog.tr(
-                        "model_sheet_vm_err_no_ammo_reload",
-                        "No ammo to reload (%s)",
-                        "Нет боеприпасов для перезарядки (%s)",
-                        lang,
-                        ammoReq.caliberLabel
-                    )
-                )
-            }
-            val needed = (maxShots - currentLoaded).coerceAtLeast(0)
-            val toLoad = minOf(needed, available)
-            val deducted = deductAmmoRounds(
-                items = char.inventoryItems,
-                allowedAmmoIds = ammoReq.ammoGearIds,
-                amountToDeduct = toLoad,
-                containers = char.inventoryContainers
-            )
-            (currentLoaded + toLoad).coerceAtMost(maxShots) to deducted
+            Triple((currentLoaded + toLoad).coerceAtMost(maxShots), deducted.updatedItems, activeSnap)
         } else {
-            maxShots to char.inventoryItems
+            Triple(maxShots, char.inventoryItems, null)
         }
 
-        val updatedItems = itemsAfterDeduct.map { item ->
-            if (item.uid == liveEntry.uid) item.copy(loadedAmmo = nextLoaded) else item
+        val updatedItemsRaw = itemsAfterDeduct.map { item ->
+            if (item.uid == liveEntry.uid) {
+                item.copy(
+                    loadedAmmo = nextLoaded,
+                    loadedAmmoTypeId = reloadedSnap?.catalogGearId ?: item.loadedAmmoTypeId,
+                    loadedAmmoSnapshot = reloadedSnap ?: item.loadedAmmoSnapshot
+                )
+            } else item
         }
+        val updatedItems = SwadeAmmoVariantEngine.reconcileAllWeaponsAfterInventoryChange(
+            items = updatedItemsRaw,
+            lang = lang,
+            character = char
+        )
         val updated = char.copy(
             inventoryItems = updatedItems,
             gearIds = InventoryContainers.syncGearIdsFromInventory(updatedItems)
@@ -562,42 +637,5 @@ internal class SheetWeaponCombatCoordinator(
             maxShots
         )
         return ReloadOutcome.Success(updated, msg)
-    }
-
-    private fun deductAmmoRounds(
-        items: List<InventoryEntry>,
-        allowedAmmoIds: List<String>,
-        amountToDeduct: Int,
-        containers: List<InventoryContainer> = emptyList()
-    ): List<InventoryEntry> {
-        var remaining = amountToDeduct.coerceAtLeast(0)
-        if (remaining == 0) return items
-
-        val containerPlacementMap = containers.associate { it.id to it.placement }
-        val normalized = InventoryContainers.normalizeAmmoEntries(items).toMutableList()
-        val priorityIndices = normalized.indices.sortedBy { idx ->
-            val entry = normalized[idx]
-            when (entry.containerId) {
-                InventoryContainers.WORN_ID -> 0
-                InventoryContainers.BACKPACK_ID -> 2
-                else -> {
-                    val placement = containerPlacementMap[entry.containerId]
-                        ?: InventoryContainer.inferDefaultPlacement(entry.containerId, "")
-                    if (placement == ContainerPlacement.WORN) 1 else 3
-                }
-            }
-        }
-
-        for (idx in priorityIndices) {
-            if (remaining <= 0) break
-            val entry = normalized[idx]
-            if (entry.quantity > 0 && entry.catalogGearId in allowedAmmoIds) {
-                val take = minOf(entry.quantity, remaining)
-                remaining -= take
-                normalized[idx] = entry.copy(quantity = (entry.quantity - take).coerceAtLeast(0))
-            }
-        }
-
-        return normalized.filter { it.quantity > 0 }
     }
 }

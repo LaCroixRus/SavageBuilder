@@ -17,10 +17,10 @@
     public static ** valueOf(java.lang.String);
 }
 
-# Keep domain models, persistence serializers, and localization catalogs intact
--keep class com.savagebuilder.app.model.** { *; }
--keep class com.savagebuilder.app.data.** { *; }
--keep class com.savagebuilder.app.viewmodel.** { *; }
+# Keep no-arg constructors for ViewModels instantiated via default ViewModelProvider factory
+-keepclassmembers class com.savagebuilder.app.viewmodel.** extends androidx.lifecycle.ViewModel {
+    public <init>();
+}
 
 # Keep Android ICU PluralRules lookup safe under R8
 -dontwarn android.icu.text.PluralRules

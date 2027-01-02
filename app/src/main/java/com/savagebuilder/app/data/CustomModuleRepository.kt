@@ -531,10 +531,13 @@ class CustomModuleRepository(
         val current = readManifestSafe()
         if (!seedBuiltinLocalization) return current
 
-        val builtinRu = LocalizationCatalog.loadBuiltinRuPackage(appContext) ?: return current
         val existingBuiltin = current.firstOrNull {
             it.id == LocalizationCatalogState.BUILTIN_RU_MODULE_ID
         }
+        // Avoid reading and parsing the Russian JSON at startup when the user explicitly disabled it
+        if (existingBuiltin != null && !existingBuiltin.enabled) return current
+
+        val builtinRu = LocalizationCatalog.loadBuiltinRuPackage(appContext) ?: return current
         val expectedMeta = if (existingBuiltin != null) {
             existingBuiltin.copy(
                 origin = CustomModuleMetadata.MODULE_ORIGIN_BUILTIN_LOCALIZATION,

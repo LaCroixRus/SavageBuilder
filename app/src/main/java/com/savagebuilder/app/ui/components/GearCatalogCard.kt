@@ -44,6 +44,7 @@ import com.savagebuilder.app.model.GearSortOption
 import com.savagebuilder.app.model.ModuleBadgeInfo
 import com.savagebuilder.app.model.SwadeAmmoRules
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeGearDef
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
 import com.savagebuilder.app.ui.theme.LocalAppLanguageCode
@@ -119,10 +120,10 @@ fun GearCatalogCard(
     cardTestTag: String? = null,
     addTestTag: String = "gear_add_${item.id}",
     removeTestTag: String = "gear_remove_${item.id}",
-    sourceBadge: ModuleBadgeInfo? = null
+    sourceBadge: ModuleBadgeInfo? = null,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val resolvedBadge = sourceBadge ?: catalogState.itemBadges[item.id]
     val statBadges = rememberGearStatBadges(item)
     val hasWarning = warning.hasAnyWarning

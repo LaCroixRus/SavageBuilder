@@ -94,7 +94,7 @@ HOW TO CREATE AND IMPORT CUSTOM MODULES
     Поддерживаемые ключи: `"derived:pace"`, `"derived:parry"`, `"derived:toughness"`, `"derived:armor"`, `"skill:<id_навыка>"`.
 11. Для естественного оружия расы можно указать в `ancestries[].abilities[]` поля `"naturalWeaponDamageRu": "Сил+d6"` и `"naturalWeaponDamageEn": "Str+d6"`.
 12. Для нового мистического дара (черты) укажи `"arcaneTradition": { "skillId": "...", "startingPowers": 3, "startingPp": 10, "nameRu": "...", "nameEn": "..." }`.
-13. Для кастомного стрелкового оружия и патронов можно указать `"ammoGearIds": ["myworld:gear_ammo_id"]` на оружии и `"ammoPackSize": 20` на боеприпасах.
+13. Для кастомного стрелкового оружия и патронов можно указать `"ammoGearIds": ["myworld:gear_ammo_id"]` на оружии и `"ammoPackSize": 20` на боеприпасах. На патронах также поддерживается необязательный объект `"ammoModifiers": { "apBonus": 1, "flatDamage": 0, "damageDieStep": 0, "attackBonus": 0, "damageType": "none|fire|cold|electric|acid|poison|sonic|magic|silver|cold_iron|energy|custom", "customDamageType": "", "shotgunProfileMode": "weapon_default|buckshot|slugs" }`.
 14. Для несовместимости черт и изъянов используй массив `"conflictsWithIds": ["..."]`.
 
 ЭТАЛОННАЯ JSONC-СХЕМА ПАКЕТА МОДУЛЯ:
@@ -226,7 +226,8 @@ HOW TO CREATE AND IMPORT CUSTOM MODULES
       "minStr": "d6",
       "coverageRu": null,
       "ammoPackSize": null,
-      "ammoGearIds": []
+      "ammoGearIds": [],
+      "ammoModifiers": null
     }
   ],
   "powers": [
@@ -279,7 +280,7 @@ STRICT RULES:
 11. Optional custom mechanics:
     - Racial natural weapons: set "naturalWeaponDamageRu" / "naturalWeaponDamageEn" (e.g. "Str+d6") on ancestry abilities[].
     - Custom Arcane Background Edge: set "arcaneTradition": { "skillId": "...", "startingPowers": 3, "startingPp": 10, "nameRu": "...", "nameEn": "..." }.
-    - Custom weapon ammo link: set "ammoGearIds": ["..."] on ranged weapons and "ammoPackSize": 20 on ammo items.
+    - Custom weapon ammo link: set "ammoGearIds": ["..."] on ranged weapons and "ammoPackSize": 20 on ammo items. Ammo items also support optional "ammoModifiers": { "apBonus": 1, "flatDamage": 0, "damageDieStep": 0, "attackBonus": 0, "damageType": "none|fire|...", "customDamageType": "", "shotgunProfileMode": "weapon_default|buckshot|slugs" }.
     - Mutual exclusions: set "conflictsWithIds": ["..."] on edges or hindrances.
 
 REFERENCE JSONC PACKAGE SCHEMA:

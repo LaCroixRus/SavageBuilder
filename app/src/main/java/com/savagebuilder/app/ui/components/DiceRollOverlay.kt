@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -414,24 +414,45 @@ fun FullscreenArtDecoDiceOverlay(
                             val isWild = die.isWildDie
                             val isCrit = result.isCriticalFailure
 
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                if (burstPulseAlpha > 0.02f) {
-                                    drawCircle(
-                                        color = primaryGold.copy(alpha = burstPulseAlpha * 0.45f),
-                                        radius = dieSizePx * 0.56f,
-                                        style = Stroke(width = 3.5.dp.toPx())
-                                    )
-                                }
-                                rotate(degrees = rotDeg) {
-                                    drawArtDecoPolyDie(
-                                        sides = die.sides,
-                                        isWildDie = isWild,
-                                        isExploded = isExploded,
-                                        isCriticalFailure = isCrit,
-                                        dieRadius = dieSizePx * 0.43f
-                                    )
-                                }
-                            }
+                            Spacer(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .drawWithCache {
+                                        val (fillStart, fillEnd, rimColor) = resolveArtDecoPolyDieColors(
+                                            isWildDie = isWild,
+                                            isExploded = isExploded,
+                                            isCriticalFailure = isCrit
+                                        )
+                                        val geometry = buildArtDecoPolyDieGeometry(
+                                            sides = die.sides,
+                                            width = size.width,
+                                            height = size.height,
+                                            dieRadius = dieSizePx * 0.43f,
+                                            fillStart = fillStart,
+                                            fillEnd = fillEnd,
+                                            rimColor = rimColor,
+                                            facetColor = rimColor.copy(alpha = if (isExploded) 0.45f else 0.34f),
+                                            outerStrokePx = 2.4.dp.toPx(),
+                                            facetStrokePx = 1.dp.toPx(),
+                                            drawShadow = true,
+                                            shadowStrokePx = 6.dp.toPx()
+                                        )
+                                        val pulseRadius = dieSizePx * 0.56f
+                                        val pulseStroke = Stroke(width = 3.5.dp.toPx())
+                                        onDrawBehind {
+                                            if (burstPulseAlpha > 0.02f) {
+                                                drawCircle(
+                                                    color = primaryGold.copy(alpha = burstPulseAlpha * 0.45f),
+                                                    radius = pulseRadius,
+                                                    style = pulseStroke
+                                                )
+                                            }
+                                            rotate(degrees = rotDeg) {
+                                                drawCachedArtDecoPolyDieShape(geometry)
+                                            }
+                                        }
+                                    }
+                            )
 
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
@@ -616,6 +637,100 @@ internal fun buildArtDecoPolyDieVertices(
     }
 }
 
+internal class CachedArtDecoPolyDieGeometry(
+    val outerPath: Path,
+    val innerPath: Path,
+    val spokes: Array<Pair<Offset, Offset>>,
+    val fillBrush: Brush,
+    val shadowStroke: Stroke?,
+    val outerStroke: Stroke,
+    val facetStroke: Stroke,
+    val facetSpokeWidth: Float,
+    val rimColor: Color,
+    val facetColor: Color
+)
+
+internal fun buildArtDecoPolyDieGeometry(
+    sides: Int,
+    width: Float,
+    height: Float,
+    dieRadius: Float,
+    fillStart: Color,
+    fillEnd: Color,
+    rimColor: Color,
+    facetColor: Color,
+    outerStrokePx: Float,
+    facetStrokePx: Float,
+    drawShadow: Boolean = true,
+    shadowStrokePx: Float = 0f
+): CachedArtDecoPolyDieGeometry {
+    val cx = width / 2f
+    val cy = height / 2f
+    val r = dieRadius
+    val vertices = buildArtDecoPolyDieVertices(sides = sides, cx = cx, cy = cy, dieRadius = r)
+
+    val outerPath = Path().apply {
+        vertices.forEachIndexed { idx, pt ->
+            if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+        }
+        close()
+    }
+    val innerRadiusScale = 0.62f
+    val innerPath = Path().apply {
+        vertices.forEachIndexed { idx, pt ->
+            val ix = cx + (pt.x - cx) * innerRadiusScale
+            val iy = cy + (pt.y - cy) * innerRadiusScale
+            if (idx == 0) moveTo(ix, iy) else lineTo(ix, iy)
+        }
+        close()
+    }
+    val spokes = Array(vertices.size) { idx ->
+        val pt = vertices[idx]
+        pt to Offset(
+            x = cx + (pt.x - cx) * innerRadiusScale,
+            y = cy + (pt.y - cy) * innerRadiusScale
+        )
+    }
+
+    return CachedArtDecoPolyDieGeometry(
+        outerPath = outerPath,
+        innerPath = innerPath,
+        spokes = spokes,
+        fillBrush = Brush.linearGradient(
+            colors = listOf(fillStart, fillEnd),
+            start = Offset(cx - r, cy - r),
+            end = Offset(cx + r, cy + r)
+        ),
+        shadowStroke = if (drawShadow) Stroke(width = shadowStrokePx, join = StrokeJoin.Miter) else null,
+        outerStroke = Stroke(width = outerStrokePx, join = StrokeJoin.Miter),
+        facetStroke = Stroke(width = facetStrokePx),
+        facetSpokeWidth = (facetStrokePx * 0.9f).coerceAtLeast(0.6f),
+        rimColor = rimColor,
+        facetColor = facetColor
+    )
+}
+
+internal fun DrawScope.drawCachedArtDecoPolyDieShape(geometry: CachedArtDecoPolyDieGeometry) {
+    geometry.shadowStroke?.let { shadow ->
+        drawPath(
+            path = geometry.outerPath,
+            color = Color.Black.copy(alpha = 0.42f),
+            style = shadow
+        )
+    }
+    drawPath(path = geometry.outerPath, brush = geometry.fillBrush)
+    drawPath(path = geometry.innerPath, color = geometry.facetColor, style = geometry.facetStroke)
+    for (spoke in geometry.spokes) {
+        drawLine(
+            color = geometry.facetColor,
+            start = spoke.first,
+            end = spoke.second,
+            strokeWidth = geometry.facetSpokeWidth
+        )
+    }
+    drawPath(path = geometry.outerPath, color = geometry.rimColor, style = geometry.outerStroke)
+}
+
 internal fun DrawScope.drawArtDecoPolyDieShape(
     sides: Int,
     dieRadius: Float,
@@ -628,106 +743,47 @@ internal fun DrawScope.drawArtDecoPolyDieShape(
     drawShadow: Boolean = true,
     shadowStrokePx: Float = 6.dp.toPx()
 ) {
-    val cx = size.width / 2f
-    val cy = size.height / 2f
-    val r = dieRadius
-    val vertices = buildArtDecoPolyDieVertices(sides = sides, cx = cx, cy = cy, dieRadius = r)
-
-    val outerPath = Path().apply {
-        vertices.forEachIndexed { idx, pt ->
-            if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
-        }
-        close()
-    }
-
-    if (drawShadow) {
-        drawPath(
-            path = outerPath,
-            color = Color.Black.copy(alpha = 0.42f),
-            style = Stroke(width = shadowStrokePx, join = StrokeJoin.Miter)
+    drawCachedArtDecoPolyDieShape(
+        buildArtDecoPolyDieGeometry(
+            sides = sides,
+            width = size.width,
+            height = size.height,
+            dieRadius = dieRadius,
+            fillStart = fillStart,
+            fillEnd = fillEnd,
+            rimColor = rimColor,
+            facetColor = facetColor,
+            outerStrokePx = outerStrokePx,
+            facetStrokePx = facetStrokePx,
+            drawShadow = drawShadow,
+            shadowStrokePx = shadowStrokePx
         )
-    }
-
-    // Faceted gradient fill
-    drawPath(
-        path = outerPath,
-        brush = Brush.linearGradient(
-            colors = listOf(fillStart, fillEnd),
-            start = Offset(cx - r, cy - r),
-            end = Offset(cx + r, cy + r)
-        )
-    )
-
-    // Inner Art-Deco geometric facet ribs
-    val innerRadiusScale = 0.62f
-    val innerPath = Path().apply {
-        vertices.forEachIndexed { idx, pt ->
-            val ix = cx + (pt.x - cx) * innerRadiusScale
-            val iy = cy + (pt.y - cy) * innerRadiusScale
-            if (idx == 0) moveTo(ix, iy) else lineTo(ix, iy)
-        }
-        close()
-    }
-    drawPath(innerPath, color = facetColor, style = Stroke(width = facetStrokePx))
-    vertices.forEach { pt ->
-        val ix = cx + (pt.x - cx) * innerRadiusScale
-        val iy = cy + (pt.y - cy) * innerRadiusScale
-        drawLine(
-            color = facetColor,
-            start = pt,
-            end = Offset(ix, iy),
-            strokeWidth = (facetStrokePx * 0.9f).coerceAtLeast(0.6f)
-        )
-    }
-
-    // Outer brass/accent rim
-    drawPath(
-        path = outerPath,
-        color = rimColor,
-        style = Stroke(width = outerStrokePx, join = StrokeJoin.Miter)
     )
 }
 
-private fun DrawScope.drawArtDecoPolyDie(
-    sides: Int,
+private fun resolveArtDecoPolyDieColors(
     isWildDie: Boolean,
     isExploded: Boolean,
-    isCriticalFailure: Boolean,
-    dieRadius: Float
-) {
-    val (fillStart, fillEnd, rimColor) = when {
-        isCriticalFailure -> Triple(
-            DiceOverlayColors.CritFillStart,
-            DiceOverlayColors.CritFillEnd,
-            DarkError
-        )
-        isExploded -> Triple(
-            DiceOverlayColors.ExplodedFillStart,
-            DiceOverlayColors.ExplodedFillEnd,
-            DiceOverlayColors.ExplodedRim
-        )
-        isWildDie -> Triple(
-            DiceOverlayColors.WildFillStart,
-            DiceOverlayColors.WildFillEnd,
-            DarkPrimary
-        )
-        else -> Triple(
-            DiceOverlayColors.DefaultFillStart,
-            DiceOverlayColors.DefaultFillEnd,
-            DarkPrimary
-        )
-    }
-
-    drawArtDecoPolyDieShape(
-        sides = sides,
-        dieRadius = dieRadius,
-        fillStart = fillStart,
-        fillEnd = fillEnd,
-        rimColor = rimColor,
-        facetColor = rimColor.copy(alpha = if (isExploded) 0.45f else 0.34f),
-        outerStrokePx = 2.4.dp.toPx(),
-        facetStrokePx = 1.dp.toPx(),
-        drawShadow = true,
-        shadowStrokePx = 6.dp.toPx()
+    isCriticalFailure: Boolean
+): Triple<Color, Color, Color> = when {
+    isCriticalFailure -> Triple(
+        DiceOverlayColors.CritFillStart,
+        DiceOverlayColors.CritFillEnd,
+        DarkError
+    )
+    isExploded -> Triple(
+        DiceOverlayColors.ExplodedFillStart,
+        DiceOverlayColors.ExplodedFillEnd,
+        DiceOverlayColors.ExplodedRim
+    )
+    isWildDie -> Triple(
+        DiceOverlayColors.WildFillStart,
+        DiceOverlayColors.WildFillEnd,
+        DarkPrimary
+    )
+    else -> Triple(
+        DiceOverlayColors.DefaultFillStart,
+        DiceOverlayColors.DefaultFillEnd,
+        DarkPrimary
     )
 }

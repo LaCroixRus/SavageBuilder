@@ -226,7 +226,7 @@ fun EdgesStep(
                         modifier = Modifier.testTag("edges_filter_eligible")
                     )
                 }
-                items(EdgeCategory.entries, key = { it.name }) { cat ->
+                items(EdgeCategory.entries, key = { it.name }, contentType = { "edge_cat_chip" }) { cat ->
                     FilterChip(
                         selected = selectedEdgeCategory == cat,
                         onClick = {
@@ -240,7 +240,7 @@ fun EdgesStep(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(EdgeSortOption.entries, key = { it.name }) { opt ->
+                items(EdgeSortOption.entries, key = { it.name }, contentType = { "sort_chip" }) { opt ->
                     FilterChip(
                         selected = sortOption == opt,
                         onClick = { sortOption = opt },
@@ -282,7 +282,7 @@ fun EdgesStep(
             }
         }
 
-        items(edges, key = { it.id }) { edge ->
+        items(edges, key = { it.id }, contentType = { "edge_card" }) { edge ->
             val isPurchased = edge.id in character.edgeIds
             val isAutoGranted = edge.id in autoGrantedEdges
             val isTaken = isPurchased || isAutoGranted

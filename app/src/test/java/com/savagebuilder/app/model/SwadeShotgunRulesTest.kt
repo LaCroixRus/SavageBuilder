@@ -405,4 +405,72 @@ class SwadeShotgunRulesTest {
             com.savagebuilder.app.data.AppLanguageHolder.current = prevLang
         }
     }
+
+    @Test
+    fun doubleBarrelAttackAndDamageSupportAllBuckshotRangesRaiseAndEmptyMag() {
+        val db = makeShotgun(
+            uid = "db_all",
+            gearId = "swade_core:gear_sawed_off_shotgun",
+            loaded = 2,
+            ammoTypeId = SwadeShotgunRules.BUCKSHOT_GEAR_ID
+        )
+        val shells = makeAmmo("a_db_bk", SwadeShotgunRules.BUCKSHOT_GEAR_ID, 20)
+        val heroId = runBlocking {
+            repository.createCharacter(
+                SwadeCharacter(
+                    id = "h_db_all",
+                    name = "Outlaw",
+                    isFinalized = true,
+                    skills = mapOf("swade_core:skill_shooting" to 6L),
+                    inventoryItems = listOf(db, shells)
+                )
+            ).getOrThrow()
+        }
+
+        val vm = CharacterSheetViewModel(repository, heroId)
+        val prevLang = com.savagebuilder.app.data.AppLanguageHolder.current
+        com.savagebuilder.app.data.AppLanguageHolder.current = AppLanguage.RU
+        try {
+            runBlocking { vm.uiState.first { !it.isLoading } }
+
+            // Firing double-barrel at MEDIUM range: +2 buckshot -2 medium = 0, consumes 2 shells -> 0/2
+            vm.rollWeaponAttack(db, CombatRangeBand.MEDIUM, doubleBarrel = true)
+            val atk = vm.uiState.value.lastDiceRoll!!
+            assertEquals(0, atk.modifier)
+            assertTrue("Expected Дуплет in attack detailText: ${atk.detailText}", atk.detailText.orEmpty().contains("Дуплет"))
+            assertEquals(0, vm.uiState.value.character.inventoryItems.first { it.uid == "db_all" }.loadedAmmo)
+
+            // Immediately rolling double-barrel damage at 0/2 still works for all 3 range bands & Raise!
+            val emptyDb = vm.uiState.value.character.inventoryItems.first { it.uid == "db_all" }
+            val cases = listOf(
+                Triple(CombatRangeBand.SHORT, false, 3),
+                Triple(CombatRangeBand.MEDIUM, false, 2),
+                Triple(CombatRangeBand.LONG, false, 1),
+                Triple(CombatRangeBand.SHORT, true, 4),
+                Triple(CombatRangeBand.MEDIUM, true, 3),
+                Triple(CombatRangeBand.LONG, true, 2)
+            )
+            cases.forEach { (band, raise, expectedBaseDiceCount) ->
+                vm.rollWeaponDamage(emptyDb, withRaise = raise, rangeBandOverride = band, doubleBarrel = true)
+                val dmg = vm.uiState.value.lastDiceRoll!!
+                assertTrue("Expected Дуплет in damage label: ${dmg.label}", dmg.label.contains("Дуплет"))
+                assertEquals(4, dmg.modifier)
+                assertEquals(expectedBaseDiceCount, dmg.visualDice.count { !it.isExplodedExtra })
+            }
+
+            // Double-barrel attack with only 1 shell loaded is rejected
+            val oneShellDb = emptyDb.copy(loadedAmmo = 1)
+            runBlocking {
+                repository.updateCharacter(
+                    vm.uiState.value.character.copy(inventoryItems = listOf(oneShellDb, shells))
+                )
+            }
+            val beforeRoll = vm.uiState.value.lastDiceRoll
+            vm.rollWeaponAttack(oneShellDb, CombatRangeBand.SHORT, doubleBarrel = true)
+            assertEquals(beforeRoll, vm.uiState.value.lastDiceRoll)
+        } finally {
+            com.savagebuilder.app.data.AppLanguageHolder.current = prevLang
+        }
+    }
 }
+

@@ -1137,7 +1137,7 @@ class SwadeInventoryTest {
         val settingsRepo = com.savagebuilder.app.data.AppSettingsRepository.getInstance(context)
         settingsRepo.resetToDefaults()
 
-        assertEquals(com.savagebuilder.app.data.AppThemeMode.DARK, settingsRepo.settings.value.themeMode)
+        assertEquals(com.savagebuilder.app.data.AppThemeMode.SYSTEM, settingsRepo.settings.value.themeMode)
         assertTrue(settingsRepo.settings.value.fullscreenDiceEnabled)
         assertEquals(com.savagebuilder.app.data.RollPopupDuration.NORMAL, settingsRepo.settings.value.popupDuration)
         assertTrue(settingsRepo.settings.value.hapticEnabled)

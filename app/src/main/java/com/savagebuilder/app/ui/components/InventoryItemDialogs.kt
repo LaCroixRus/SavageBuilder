@@ -300,7 +300,7 @@ fun CustomGearDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(containers, key = { it.id }) { c ->
+                    items(containers, key = { it.id }, contentType = { "container_row" }) { c ->
                         FilterChip(
                             selected = targetContainerId == c.id,
                             onClick = { targetContainerId = c.id },

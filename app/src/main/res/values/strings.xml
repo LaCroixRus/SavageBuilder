@@ -290,6 +290,7 @@
     <string name="combat_chip_range">Range: %1$s</string>
     <string name="combat_chip_ap">AP: %1$d</string>
     <string name="combat_inline_ammo_pcs">• %1$s: %2$d pcs</string>
+    <string name="combat_inline_mag_count">• %1$d/%2$d</string>
     <string name="combat_ammo_chip_pcs">%1$s: %2$d pcs</string>
     <string name="combat_ammo_available_title">Available Ammunition</string>
     <string name="combat_running_label">Run: d%1$d%2$s</string>
@@ -480,7 +481,7 @@
     <string name="combat_natural_weapon_badge">Natural</string>
     <string name="combat_weapon_mag_ratio">Magazine: %1$d / %2$d</string>
     <string name="combat_weapon_reload_btn">Reload</string>
-    <string name="combat_weapon_reload_btn_mag">Reload • Magazine: %1$d/%2$d</string>
+    <string name="combat_weapon_reload_btn_mag">Reload %1$d/%2$d</string>
     <string name="combat_weapon_reload_cd">Reload %1$s</string>
     <string name="combat_weapon_mag_full">Loaded: %1$d/%2$d</string>
     <string name="combat_mag_last_round">Last round in the magazine!</string>
@@ -855,6 +856,33 @@
     <string name="item_mod_reset_btn">Reset All Modifications</string>
     <string name="item_mod_reset_confirm_title">Reset modifications?</string>
     <string name="item_mod_reset_confirm_body">The item will revert to its original catalog statistics and all added upgrades will be removed.</string>
+    <string name="item_mod_ammo_stack_note">Changes apply to the entire ammo stack. Weapons loaded with these rounds keep their modifiers until emptied or switched.</string>
+    <string name="item_mod_compat_ammo_label">Compatible Ammunition</string>
+    <string name="item_mod_compat_ammo_catalog_default">Catalog default</string>
+    <string name="item_mod_compat_ammo_custom_hint">Selected %1$d ammo type(s). Only ammo in inventory appears in the weapon dropdown.</string>
+    <string name="item_mod_compat_ammo_dropdown_cd">Select compatible ammunition</string>
+    <string name="item_mod_compat_ammo_summary_default">Catalog default (%1$d)</string>
+    <string name="item_mod_compat_ammo_summary_none">None selected</string>
+    <string name="item_mod_compat_ammo_summary_selected">%1$s</string>
+    <string name="item_mod_compat_ammo_modules_section">Catalog and modules</string>
+    <string name="item_mod_compat_ammo_user_section">Created by user (inventory)</string>
+    <string name="weapon_ammo_dropdown_cd">Select ammunition for %1$s</string>
+    <string name="weapon_ammo_dropdown_empty">No compatible ammo in inventory</string>
+    <string name="weapon_ammo_dropdown_qty">%1$d pcs.</string>
+    <string name="ammo_preset_label">Ammo Preset (Tactical SWADE)</string>
+    <string name="ammo_preset_hint">Applies numeric bonuses, multiplies base cost, and adds special rules to notes. You can still edit any field manually.</string>
+    <string name="ammo_preset_dropdown_cd">Select Tactical SWADE ammunition preset</string>
+    <string name="ammo_preset_standard">Standard (no preset)</string>
+    <string name="ammo_preset_sabot_blocked_hint">Not available for small bullets (.22–.32)</string>
+    <string name="ammo_preset_shot_shell_extra_hint">Note: Rubber, Silent, and Silver from Firearms can also be used for shot shells.</string>
+    <string name="gear_ctor_ammo_title">Ammunition Stats</string>
+    <string name="gear_ctor_ammo_pack_size_label">Rounds per pack</string>
+    <string name="gear_ctor_ammo_ap_bonus_label">AP Bonus (±)</string>
+    <string name="gear_ctor_ammo_flat_dmg_label">Flat Damage (±)</string>
+    <string name="gear_ctor_ammo_die_step_label">Damage Die Step (±)</string>
+    <string name="gear_ctor_ammo_hit_bonus_label">Attack Bonus (±)</string>
+    <string name="gear_ctor_ammo_sg_mode_label">12G Shotgun Base Profile</string>
+    <string name="gear_ctor_ammo_elem_label">Damage Element / Type</string>
 
     <!-- Modular Localization & Constructor Extensions -->
     <string name="settings_lang_only_english_hint">English is the built-in default language. Enable or import localization packs in Module Manager to add more languages.</string>
@@ -862,6 +890,9 @@
     <string name="modules_kind_localization">Localization</string>
     <string name="modules_format_localization">Localization Package</string>
     <string name="modules_loc_builtin_badge">Built-in</string>
+    <string name="modules_loc_builtin_ru_name">Russian Language (SWADE)</string>
+    <string name="modules_loc_builtin_ru_desc">Official built-in Russian localization module for the interface and full SWADE catalog. Can be disabled at any time.</string>
+    <string name="modules_loc_builtin_ru_lang_name">Russian</string>
     <string name="modules_loc_lang_code_label">Language: %1$s (%2$s) • Switcher: %3$s</string>
     <string name="modules_loc_stats_summary">UI strings: %1$d • Catalog entries: %2$d</string>
     <string name="modules_loc_reset_to_en_msg">Active localization disabled — switched back to English.</string>
@@ -1243,6 +1274,11 @@
     <string name="ally_fatigue_short">F:%1$d</string>
     <string name="ally_bennies_short">Bennies: %1$d</string>
     <string name="shotgun_switch_ammo_cd">Switch shotgun ammo type (current: %1$s)</string>
+    <string name="shotgun_fire_mode_single">1 barrel</string>
+    <string name="shotgun_fire_mode_double">Both</string>
+    <string name="shotgun_fire_mode_toggle_cd">Switch firing mode (current: %1$s)</string>
+    <string name="shotgun_double_barrel_range_attack_suffix">2 shells</string>
+    <string name="shotgun_double_barrel_need_two_hint">Need 2 loaded shells</string>
     <string name="shotgun_double_barrel_attack">Fire both barrels (2 shells)</string>
     <string name="shotgun_double_barrel_damage">Both barrels (+4)</string>
     <string name="shotgun_double_barrel_damage_raise">Both barrels (+4) + Raise (+1d6)</string>
@@ -1252,6 +1288,13 @@
     <string name="shotgun_damage_short_raise_opt">Short (3d6) + Raise (+1d6)</string>
     <string name="shotgun_damage_medium_raise_opt">Medium (2d6) + Raise (+1d6)</string>
     <string name="shotgun_damage_long_raise_opt">Long (1d6) + Raise (+1d6)</string>
+    <string name="shotgun_double_barrel_damage_short_opt">Short (3d6 +4)</string>
+    <string name="shotgun_double_barrel_damage_medium_opt">Medium (2d6 +4)</string>
+    <string name="shotgun_double_barrel_damage_long_opt">Long (1d6 +4)</string>
+    <string name="shotgun_double_barrel_damage_short_raise_opt">Short (3d6 +4) + Raise (+1d6)</string>
+    <string name="shotgun_double_barrel_damage_medium_raise_opt">Medium (2d6 +4) + Raise (+1d6)</string>
+    <string name="shotgun_double_barrel_damage_long_raise_opt">Long (1d6 +4) + Raise (+1d6)</string>
+    <string name="combat_hand_off_penalty_full_badge">−2 to attack</string>
     <string name="weapon_reload_empty_btn">Reload (%1$d/%2$d)</string>
     <string name="weapon_reload_no_ammo">No ammo</string>
     <string name="ally_stat_pace">Pace</string>

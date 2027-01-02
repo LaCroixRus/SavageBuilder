@@ -173,7 +173,8 @@ internal fun buildRollModifierBreakdown(
 
 internal class SheetDiceRollCoordinator(
     private val host: SheetCoordinatorHost,
-    private val lastAttackRangeProvider: (String) -> CombatRangeBand = { CombatRangeBand.SHORT }
+    private val lastAttackRangeProvider: (String) -> CombatRangeBand = { CombatRangeBand.SHORT },
+    private val lastFiredAmmoSnapshotProvider: (String) -> com.savagebuilder.app.model.LoadedAmmoSnapshot? = { null }
 ) {
     fun rollDice(label: String, dieSides: Int, bonusModifier: Int = 0) {
         val lang = AppLanguageHolder.current
@@ -281,9 +282,19 @@ internal class SheetDiceRollCoordinator(
     ) {
         val lang = AppLanguageHolder.current
         val char = host.currentCharacter
-        val liveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: entry
+        val rawLiveEntry = char.inventoryItems.firstOrNull { it.uid == entry.uid } ?: entry
+        val magNow = rawLiveEntry.effectiveLoadedAmmo()
+        val lastFired = if (magNow == 0 || (rawLiveEntry.magazineCapacity() == null && com.savagebuilder.app.model.SwadeAmmoVariantEngine.availableCountForVariant(char.inventoryItems, com.savagebuilder.app.model.SwadeAmmoVariantEngine.resolveActiveSnapshot(rawLiveEntry, lang, char)?.variantKey.orEmpty(), lang, char) == 0)) {
+            lastFiredAmmoSnapshotProvider(rawLiveEntry.uid)
+        } else null
+        val liveEntry = if (lastFired != null) {
+            rawLiveEntry.copy(loadedAmmoTypeId = lastFired.catalogGearId, loadedAmmoSnapshot = lastFired)
+        } else {
+            rawLiveEntry
+        }
+        val activeSnap = com.savagebuilder.app.model.SwadeAmmoVariantEngine.resolveActiveSnapshot(liveEntry, lang, char)
         val profile = liveEntry.resolvedProfile(lang)
-        val isShotgun = SwadeShotgunRules.isShotgun(liveEntry)
+        val isShotgun = SwadeShotgunRules.usesShotgunBallistics(liveEntry)
         val effectiveBand = if (isShotgun) {
             SwadeShotgunRules.clampRangeBand(liveEntry, rangeBandOverride ?: lastAttackRangeProvider(liveEntry.uid))
         } else {
@@ -312,11 +323,17 @@ internal class SheetDiceRollCoordinator(
             profile.flatDamageBonuses
         }
         val rollName = if (isShotgun) {
-            val ammoLabel = SwadeShotgunRules.effectiveAmmoType(liveEntry).shortLabel(lang)
-            val rangeLabel = if (SwadeShotgunRules.effectiveAmmoType(liveEntry) == com.savagebuilder.app.model.ShotgunAmmoType.BUCKSHOT) {
+            val ammoLabel = activeSnap?.displayName?.takeIf { it.isNotBlank() }
+                ?: SwadeShotgunRules.effectiveAmmoType(liveEntry).shortLabel(lang)
+            val rangeLabel = if (SwadeShotgunRules.effectiveProfileMode(liveEntry) == com.savagebuilder.app.model.ShotgunProfileMode.BUCKSHOT) {
                 ", ${effectiveBand.title(lang)}"
             } else ""
-            "${profile.displayName} ($ammoLabel$rangeLabel)"
+            val barrelSuffix = if (doubleBarrel && SwadeShotgunRules.isDoubleBarrel(liveEntry)) {
+                " • " + LocalizationCatalog.tr("model_shotgun_double_barrel_label", "Both barrels", "Дуплет", lang)
+            } else ""
+            "${profile.displayName} ($ammoLabel$rangeLabel)$barrelSuffix"
+        } else if (activeSnap != null && com.savagebuilder.app.model.SwadeAmmoVariantEngine.isModifiedVariant(activeSnap, lang, char)) {
+            "${profile.displayName} (${activeSnap.displayName})"
         } else {
             profile.displayName
         }

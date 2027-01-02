@@ -522,6 +522,7 @@ fun CharacterSheetScreen(
                                 },
                                 onReloadWeapon = { id, entry -> viewModel.reloadAllyWeapon(id, entry) },
                                 onSwitchShotgunAmmo = { id, entry -> viewModel.switchAllyShotgunAmmo(id, entry) },
+                                onSelectAmmoVariant = { id, entry, opt -> viewModel.switchAllyWeaponAmmoVariant(id, entry, opt) },
                                 onRollRacialNaturalAttack = { id, nw -> viewModel.rollAllyRacialNaturalAttack(id, nw) },
                                 onRollRacialNaturalDamage = { id, nw, raise -> viewModel.rollAllyRacialNaturalDamage(id, nw, raise) },
                                 onRollCustomNaturalAttack = { id, nw -> viewModel.rollAllyNaturalWeaponAttack(id, nw.name, nw.attackType) },

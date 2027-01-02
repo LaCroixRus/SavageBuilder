@@ -279,7 +279,7 @@ fun ModuleManagementDialog(
                                 .weight(1f, fill = false)
                                 .heightIn(max = 420.dp)
                         ) {
-                            items(filteredModules, key = { it.id }) { module ->
+                            items(filteredModules, key = { it.id }, contentType = { when { it.isLocalizationModule -> "localization_module"; it.isStandaloneConstructedModule -> "constructed_module"; else -> "custom_module" } }) { module ->
                                 if (module.isLocalizationModule) {
                                     LocalizationModuleCard(
                                         module = module,
@@ -391,7 +391,7 @@ fun ModuleManagementDialog(
                                             modal.pendingExportModule = module
                                             val safeName = module.name.trim()
                                                 .lowercase()
-                                                .replace(Regex("[^a-zа-яё0-9_-]+"), "_")
+                                                .replace(SAFE_MODULE_EXPORT_REGEX, "_")
                                                 .trim('_')
                                                 .ifBlank { "custom_module" }
                                             exportModuleLauncher.launch("$safeName.json")
@@ -460,3 +460,5 @@ fun ModuleManagementDialog(
         onInlineError = { modal.inlineError = it }
     )
 }
+
+private val SAFE_MODULE_EXPORT_REGEX = Regex("[^a-zа-яё0-9_-]+")

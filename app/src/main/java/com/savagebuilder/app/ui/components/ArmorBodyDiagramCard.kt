@@ -57,6 +57,7 @@ import com.savagebuilder.app.model.GearHandedness
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.SwadeArmorZones
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeHandRules
 import com.savagebuilder.app.ui.theme.CombatStatusColors
@@ -79,10 +80,10 @@ data class CombatHubCallbacks(
 fun ArmorBodyDiagramCard(
     character: SwadeCharacter,
     derived: DerivedStats,
-    hubCallbacks: CombatHubCallbacks? = null
+    hubCallbacks: CombatHubCallbacks? = null,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val breakdown = remember(
         character.ancestryId,
         character.inventoryItems,

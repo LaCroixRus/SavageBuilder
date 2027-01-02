@@ -59,6 +59,7 @@ import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.ModuleBadgeInfo
 import com.savagebuilder.app.model.SwadeAmmoRules
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
 import com.savagebuilder.app.ui.theme.LocalAppLanguageCode
 import com.savagebuilder.app.ui.theme.LocalLocalizationRevision
@@ -205,10 +206,10 @@ fun InventoryContainerCard(
     onDecrementItem: (InventoryEntry) -> Unit,
     onIncrementItem: (InventoryEntry) -> Unit,
     onLongPressItem: (InventoryEntry) -> Unit,
-    onDeleteContainer: (() -> Unit)? = null
+    onDeleteContainer: (() -> Unit)? = null,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val containerWeight = remember(items, catalogState.revision) {
         items.sumOf { it.resolvedUnitWeightKg() * it.quantity.coerceAtLeast(0) }
     }

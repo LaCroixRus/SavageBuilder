@@ -40,6 +40,7 @@ import com.savagebuilder.app.model.ModuleBadgeInfo
 import com.savagebuilder.app.model.SwadeAncestry
 import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
 
@@ -59,10 +60,10 @@ data class TraitDetailInfo(
 fun TraitsInteractiveCard(
     character: SwadeCharacter,
     ancestry: SwadeAncestry?,
-    onSelectTrait: (TraitDetailInfo) -> Unit
+    onSelectTrait: (TraitDetailInfo) -> Unit,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val snapHash = character.traitSnapshots?.contentHash
     val useEmbeddedIds = character.traitSnapshots?.useEmbeddedIds
     val effectiveHindranceIds = remember(character.ancestryId, character.hindrances, catalogState.revision) {

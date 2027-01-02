@@ -70,6 +70,7 @@ import com.savagebuilder.app.R
 import com.savagebuilder.app.model.CharacterFolder
 import com.savagebuilder.app.model.SwadeCalculator
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeDie
 import com.savagebuilder.app.model.SwadeRank
@@ -272,10 +273,10 @@ fun CharacterRosterCard(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     folder: CharacterFolder? = null,
-    onMoveToFolder: (() -> Unit)? = null
+    onMoveToFolder: (() -> Unit)? = null,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
     val ancestry = remember(character.ancestryId, character.ancestrySnapshot?.contentHash, character.useEmbeddedAncestrySnapshot, catalogState.revision) {
         SwadeCatalog.effectiveAncestryOrNull(character)
     }

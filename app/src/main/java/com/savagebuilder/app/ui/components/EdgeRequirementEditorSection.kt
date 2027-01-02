@@ -318,7 +318,7 @@ internal fun EdgeRequirementsEditorSection(
                         .fillMaxWidth()
                         .heightIn(max = 190.dp)
                 ) {
-                    items(filteredOptions, key = { it.key }) { option ->
+                    items(filteredOptions, key = { it.key }, contentType = { "edge_req_option" }) { option ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier

@@ -700,7 +700,8 @@ fun CharacterOverviewPage(
             TraitsInteractiveCard(
                 character = character,
                 ancestry = ancestry,
-                onSelectTrait = onSelectTraitDetails
+                onSelectTrait = onSelectTraitDetails,
+                catalogState = catalogState
             )
             Spacer(modifier = Modifier.height(16.dp))
         }

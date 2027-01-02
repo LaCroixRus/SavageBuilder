@@ -108,7 +108,7 @@ fun AttributesStep(
             }
         }
 
-        items(SwadeAttribute.entries, key = { it.id }) { attr ->
+        items(SwadeAttribute.entries, key = { it.id }, contentType = { "builder_attr_card" }) { attr ->
             val currentDie = character.attributeDie(attr)
             val minDie = SwadeCalculator.minAttributeDie(character, attr)
             val maxDie = SwadeCalculator.maxAttributeDie(character, attr)
@@ -312,7 +312,7 @@ fun SkillsStep(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(SkillSortOption.entries, key = { it.name }) { opt ->
+                items(SkillSortOption.entries, key = { it.name }, contentType = { "sort_chip" }) { opt ->
                     FilterChip(
                         selected = sortOption == opt,
                         onClick = { sortOption = opt },
@@ -354,7 +354,7 @@ fun SkillsStep(
             }
         }
 
-        items(filtered, key = { it.id }) { skill ->
+        items(filtered, key = { it.id }, contentType = { "builder_skill_card" }) { skill ->
             val currentDie = character.skillDie(skill.id)
             val linkedAttrDie = character.attributeDie(skill.linkedAttribute)
             val minDie = SwadeCalculator.minSkillDie(character, skill.id, skill.isCore)

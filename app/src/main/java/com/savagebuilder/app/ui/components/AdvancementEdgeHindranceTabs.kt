@@ -127,7 +127,7 @@ internal fun EdgeRewardTab(
                         label = { Text(stringResource(R.string.common_all)) }
                     )
                 }
-                items(EdgeCategory.entries, key = { "edge_cat_${it.id}" }) { category ->
+                items(EdgeCategory.entries, key = { "edge_cat_${it.id}" }, contentType = { "edge_category_chip" }) { category ->
                     FilterChip(
                         selected = selectedCategory == category,
                         onClick = {
@@ -148,7 +148,7 @@ internal fun EdgeRewardTab(
                 )
             }
         } else {
-            items(items, key = { it.edge.id }) { entry ->
+            items(items, key = { it.edge.id }, contentType = { "adv_edge_card" }) { entry ->
                 val isSelected = selectedEdgeId == entry.edge.id
                 SelectableOptionCard(
                     selected = isSelected,
@@ -292,7 +292,7 @@ internal fun HindranceRewardTab(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                items(minorHindrances, key = { "minor_${it.id}" }) { def ->
+                items(minorHindrances, key = { "minor_${it.id}" }, contentType = { "adv_minor_hindrance" }) { def ->
                     val action = AdvanceRewardAction.RemoveMinorHindrance(def.id)
                     HindranceOptionCard(
                         def = def,
@@ -315,7 +315,7 @@ internal fun HindranceRewardTab(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                items(majorHindrances, key = { "reduce_${it.id}" }) { def ->
+                items(majorHindrances, key = { "reduce_${it.id}" }, contentType = { "adv_reduce_hindrance" }) { def ->
                     val minorVariant = SwadeAdvancementEngine.minorVersionForMajor(def)
                     val action = AdvanceRewardAction.ReduceMajorHindrance(def.id)
                     HindranceOptionCard(
@@ -384,7 +384,7 @@ internal fun HindranceRewardTab(
                     }
                 }
 
-                items(majorHindrances, key = { "pair_${it.id}" }) { def ->
+                items(majorHindrances, key = { "pair_${it.id}" }, contentType = { "adv_pair_hindrance" }) { def ->
                     val partner = chosenPartnerStep
                     val action = if (canSpendTwoDeferred && partner != null) {
                         AdvanceRewardAction.RemoveMajorHindrancePair(def.id, partner)

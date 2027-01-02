@@ -49,6 +49,7 @@ import com.savagebuilder.app.model.DerivedStats
 import com.savagebuilder.app.model.NaturalWeaponDef
 import com.savagebuilder.app.model.SwadeAmmoRules
 import com.savagebuilder.app.model.SwadeCatalog
+import com.savagebuilder.app.model.SwadeCatalogState
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.model.SwadeDie
 import com.savagebuilder.app.ui.theme.LocalAppLanguage
@@ -61,10 +62,10 @@ internal fun NaturalWeaponCombatCard(
     character: SwadeCharacter,
     derived: DerivedStats,
     onRollNaturalAttack: (NaturalWeaponDef) -> Unit,
-    onRollNaturalDamage: (NaturalWeaponDef, Boolean) -> Unit
+    onRollNaturalDamage: (NaturalWeaponDef, Boolean) -> Unit,
+    catalogState: SwadeCatalogState = SwadeCatalog.catalogState.value
 ) {
     val lang = LocalAppLanguage.current
-    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
 
     val fightingId = "swade_core:skill_fighting"
     val fightingDef = SwadeCatalog.skillById(fightingId)

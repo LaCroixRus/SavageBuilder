@@ -296,8 +296,22 @@ object SwadeCatalogLoader {
             coverageEn = obj.optStringOrNull("coverageEn"),
             ammoPackSize = obj.optIntOrNull("ammoPackSize"),
             ammoGearIds = obj.optStringList("ammoGearIds"),
-            handedness = GearHandedness.fromId(obj.optStringOrNull("handedness"))
+            handedness = GearHandedness.fromId(obj.optStringOrNull("handedness")),
+            ammoModifiers = obj.optObject("ammoModifiers")?.let(::parseAmmoModifiers)
         )
+    }
+
+    private fun parseAmmoModifiers(obj: Map<String, Any?>): AmmoModifiers? {
+        val mods = AmmoModifiers(
+            apBonus = obj.optInt("apBonus", 0).coerceIn(-20, 20),
+            flatDamage = obj.optInt("flatDamage", 0).coerceIn(-20, 20),
+            damageDieStep = obj.optInt("damageDieStep", 0).coerceIn(-6, 6),
+            attackBonus = obj.optInt("attackBonus", 0).coerceIn(-12, 12),
+            damageType = DamageElementType.fromId(obj.optStringOrNull("damageType")),
+            customDamageType = obj.optString("customDamageType", "").trim().take(32),
+            shotgunProfileMode = ShotgunProfileMode.fromId(obj.optStringOrNull("shotgunProfileMode"))
+        )
+        return mods.takeIf { !it.isEmpty }
     }
 
     internal fun parsePowers(json: String): List<SwadePowerDef> =

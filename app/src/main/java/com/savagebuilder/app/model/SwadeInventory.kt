@@ -110,6 +110,7 @@ data class InventoryEntry(
     val isAmmoNormalized: Boolean = false,
     val loadedAmmo: Int? = null,
     val loadedAmmoTypeId: String? = null,
+    val loadedAmmoSnapshot: LoadedAmmoSnapshot? = null,
     val handState: EquippedHandState = EquippedHandState.ON_BELT,
     val overrides: ItemCustomOverrides? = null,
     val upgrades: List<GearUpgradeModifier> = emptyList()
@@ -182,7 +183,8 @@ data class InventoryEntry(
         return cat == GearCategory.MELEE ||
             cat == GearCategory.RANGED ||
             cat == GearCategory.ARMOR ||
-            cat == GearCategory.SHIELD
+            cat == GearCategory.SHIELD ||
+            cat == GearCategory.AMMO
     }
 
     fun magazineCapacity(character: SwadeCharacter? = null): Int? =

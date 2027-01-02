@@ -571,9 +571,24 @@ class CharacterRepository(
                     else src.gearIds.map { gearIdRemap[it] ?: it }.distinct()
                     val remappedInventory = if (gearIdRemap.isEmpty()) src.inventoryItems
                     else src.inventoryItems.map { item ->
+                        val nextSnap = item.loadedAmmoSnapshot?.let { snap ->
+                            val newId = gearIdRemap[snap.catalogGearId] ?: snap.catalogGearId
+                            if (newId == snap.catalogGearId) snap
+                            else snap.copy(
+                                catalogGearId = newId,
+                                variantKey = if (snap.variantKey.startsWith("${snap.catalogGearId}|")) {
+                                    "$newId|${snap.variantKey.removePrefix("${snap.catalogGearId}|")}"
+                                } else newId
+                            )
+                        }
+                        val nextOv = item.overrides?.ammoGearIdsOverride?.let { list ->
+                            item.overrides.copy(ammoGearIdsOverride = list.map { gearIdRemap[it] ?: it }.distinct())
+                        } ?: item.overrides
                         item.copy(
                             catalogGearId = item.catalogGearId?.let { gearIdRemap[it] ?: it },
-                            loadedAmmoTypeId = item.loadedAmmoTypeId?.let { gearIdRemap[it] ?: it }
+                            loadedAmmoTypeId = item.loadedAmmoTypeId?.let { gearIdRemap[it] ?: it },
+                            loadedAmmoSnapshot = nextSnap,
+                            overrides = nextOv
                         )
                     }
                     val adjustedTraitSnaps = src.traitSnapshots?.let { snaps ->

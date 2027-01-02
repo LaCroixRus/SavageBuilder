@@ -77,6 +77,23 @@ object SwadeAmmoRules {
         else SwadeCatalog.gearById(catalogGearId)
         val ammoIds = def?.ammoGearIds.orEmpty()
             .filter { it.isNotBlank() }
+        return buildRequirement(ammoIds, lang, character)
+    }
+
+    fun requirementForWeaponEntry(
+        weapon: InventoryEntry,
+        lang: AppLanguage = AppLanguageHolder.current,
+        character: SwadeCharacter? = null
+    ): WeaponAmmoRequirement? {
+        val ammoIds = SwadeAmmoVariantEngine.compatibleAmmoIds(weapon, character)
+        return buildRequirement(ammoIds, lang, character)
+    }
+
+    private fun buildRequirement(
+        ammoIds: List<String>,
+        lang: AppLanguage,
+        character: SwadeCharacter?
+    ): WeaponAmmoRequirement? {
         if (ammoIds.isEmpty()) return null
         val label = if (ammoIds.size > 1 && ammoIds.all { it in SHOTGUN_12G_IDS }) {
             LocalizationCatalog.tr(

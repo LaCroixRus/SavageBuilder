@@ -94,7 +94,7 @@ fun AllySkillEditorDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.heightIn(max = 320.dp)
                 ) {
-                    items(skills, key = { it.id }) { skill ->
+                    items(skills, key = { it.id }, contentType = { "ally_edit_skill" }) { skill ->
                         val currentDie = ally.character.skills[skill.id]?.toInt() ?: 0
                         val hasSkill = currentDie >= 4
                         Surface(
@@ -247,7 +247,7 @@ fun AllyEdgesEditorDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.heightIn(max = 320.dp)
                 ) {
-                    items(edges, key = { it.first.id }) { (edge, ok, reason) ->
+                    items(edges, key = { it.first.id }, contentType = { "ally_edit_edge" }) { (edge, ok, reason) ->
                         val isRacial = edge.id in racialEdgeIds
                         val owned = isRacial || edge.id in ownedEdgeSet
                         Surface(
@@ -405,7 +405,7 @@ fun AllyHindrancesEditorDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.heightIn(max = 320.dp)
                 ) {
-                    items(hindrances, key = { it.id }) { hind ->
+                    items(hindrances, key = { it.id }, contentType = { "ally_edit_hindrance" }) { hind ->
                         val isRacial = hind.id in racialHindranceIds
                         val blockedByRacialGroup = !isRacial && hind.groupId in racialGroupIds
                         val owned = isRacial || hind.id in ownedSet

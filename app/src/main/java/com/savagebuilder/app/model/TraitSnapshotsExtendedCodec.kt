@@ -108,7 +108,18 @@ internal object TraitSnapshotsExtendedCodec {
             coverageRu = parsed.coverageRu?.take(120),
             coverageEn = parsed.coverageEn?.take(120),
             effects = parsed.effects.take(maxList),
-            ammoGearIds = parsed.ammoGearIds.take(16).map { it.take(120) }
+            ammoGearIds = parsed.ammoGearIds.take(16).map { it.take(120) },
+            ammoModifiers = parsed.ammoModifiers?.let { m ->
+                AmmoModifiers(
+                    apBonus = m.apBonus.coerceIn(-20, 20),
+                    flatDamage = m.flatDamage.coerceIn(-20, 20),
+                    damageDieStep = m.damageDieStep.coerceIn(-6, 6),
+                    attackBonus = m.attackBonus.coerceIn(-12, 12),
+                    damageType = m.damageType,
+                    customDamageType = m.customDamageType.trim().take(32),
+                    shotgunProfileMode = m.shotgunProfileMode
+                ).takeIf { !it.isEmpty }
+            }
         )
     }
 
@@ -153,6 +164,12 @@ internal object TraitSnapshotsExtendedCodec {
         add("Coverage", "Покрытие", local.coverage(lang).orEmpty().ifBlank { "—" }, imp.coverage(lang).orEmpty().ifBlank { "—" })
         add("Ammo pack", "Пачка патронов", local.ammoPackSize?.toString() ?: "—", imp.ammoPackSize?.toString() ?: "—")
         add("Ammo IDs", "Типы патронов", local.ammoGearIds.sorted().joinToString(", ").ifBlank { "—" }, imp.ammoGearIds.sorted().joinToString(", ").ifBlank { "—" })
+        add(
+            "Ammo mods",
+            "Модификаторы патронов",
+            local.ammoModifiers?.summaryText(lang, includeShotgunMode = true)?.ifBlank { "—" } ?: "—",
+            imp.ammoModifiers?.summaryText(lang, includeShotgunMode = true)?.ifBlank { "—" } ?: "—"
+        )
         add("Handedness", "Хват", local.handedness?.id ?: "—", imp.handedness?.id ?: "—")
         add("Effects", "Эффекты", local.effects.joinToString(", ") { "${it.key}:${it.operator}:${it.value}" }.ifBlank { "—" }, imp.effects.joinToString(", ") { "${it.key}:${it.operator}:${it.value}" }.ifBlank { "—" })
         add("Description (RU)", "Описание (RU)", local.descriptionRu.trim(), imp.descriptionRu.trim())

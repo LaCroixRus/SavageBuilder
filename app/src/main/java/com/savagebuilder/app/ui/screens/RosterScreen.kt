@@ -48,6 +48,7 @@ import com.savagebuilder.app.data.CharacterFileActions
 import com.savagebuilder.app.data.CustomModuleRepository
 import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.model.CharacterFolder
+import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.ui.components.EmptyRosterCard
 import com.savagebuilder.app.ui.components.FanProductBadgeCard
@@ -86,9 +87,10 @@ fun RosterScreen(
     remember(baseContext) { CustomModuleRepository.getInstance(baseContext) }
     val appSettings by settingsRepository.settings.collectAsStateWithLifecycle()
     val locState by LocalizationCatalog.state.collectAsStateWithLifecycle()
+    val catalogState by SwadeCatalog.catalogState.collectAsStateWithLifecycle()
 
     ProvideAppLocale(
-        languageCode = appSettings.languageCode,
+        languageCode = locState.activeLanguageCode,
         revision = locState.revision
     ) {
         val context = LocalContext.current
@@ -355,7 +357,8 @@ fun RosterScreen(
                                             }
                                             items(
                                                 items = content.matchingSearchFolders,
-                                                key = { "search_folder_${it.folder.id}" }
+                                                key = { "search_folder_${it.folder.id}" },
+                                                contentType = { "roster_search_folder" }
                                             ) { hit ->
                                                 SearchMatchingFolderCard(
                                                     hit = hit,
@@ -376,7 +379,7 @@ fun RosterScreen(
                                                         .testTag("folder_search_heroes_header")
                                                 )
                                             }
-                                            items(characters, key = { it.id }) { character ->
+                                            items(characters, key = { it.id }, contentType = { "roster_hero_card" }) { character ->
                                                 RosterHeroGridCard(
                                                     character = character,
                                                     folder = character.folderId?.let { content.foldersById[it] },
@@ -384,7 +387,8 @@ fun RosterScreen(
                                                     onShareJson = { shareCharacter(character) },
                                                     onDuplicate = { viewModel.duplicateCharacter(character) },
                                                     onDelete = { characterToDelete = character },
-                                                    onMoveToFolder = { characterToMove = character }
+                                                    onMoveToFolder = { characterToMove = character },
+                                                    catalogState = catalogState
                                                 )
                                             }
                                         }
@@ -413,7 +417,7 @@ fun RosterScreen(
                                         )
                                     }
                                 } else {
-                                    items(characters, key = { it.id }) { character ->
+                                    items(characters, key = { it.id }, contentType = { "roster_hero_card" }) { character ->
                                         RosterHeroGridCard(
                                             character = character,
                                             folder = character.folderId?.let { content.foldersById[it] },
@@ -421,7 +425,8 @@ fun RosterScreen(
                                             onShareJson = { shareCharacter(character) },
                                             onDuplicate = { viewModel.duplicateCharacter(character) },
                                             onDelete = { characterToDelete = character },
-                                            onMoveToFolder = { characterToMove = character }
+                                            onMoveToFolder = { characterToMove = character },
+                                            catalogState = catalogState
                                         )
                                     }
                                 }

@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import com.savagebuilder.app.model.CombatRangeBand
 import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.ResolvedGearProfile
+import com.savagebuilder.app.model.SwadeShotgunRules
 import com.savagebuilder.app.ui.theme.stringResource
 
 @Composable
@@ -57,34 +59,52 @@ internal fun WeaponAttackDamageControls(
     maxShots: Int? = null,
     canReload: Boolean = false,
     hasReserveAmmo: Boolean = true,
+    doubleBarrelMode: Boolean = false,
     onReloadWeapon: (InventoryEntry) -> Unit = {},
     onRollAttack: (InventoryEntry, CombatRangeBand, Boolean) -> Unit,
     onRollDamage: (InventoryEntry, Boolean, CombatRangeBand?, Boolean) -> Unit
 ) {
     val isRanged = entry.resolvedCategory() == GearCategory.RANGED
     val isEmptyMagazine = maxShots != null && currentMag != null && currentMag == 0
+    val useDoubleBarrel = doubleBarrelMode && SwadeShotgunRules.isDoubleBarrel(entry)
+    val canFireDoubleNow = !useDoubleBarrel || SwadeShotgunRules.canFireDoubleBarrel(entry)
 
     val attackControl: @Composable (Modifier) -> Unit = { ctrlMod ->
-        when {
-            isEmptyMagazine -> {
-                EmptyMagazineReloadButton(
-                    entry = entry,
-                    currentMag = currentMag,
-                    maxShots = maxShots,
-                    canReload = canReload,
-                    hasReserveAmmo = hasReserveAmmo,
-                    onReload = { onReloadWeapon(entry) },
-                    reloadTag = "weapon_reload_${entry.uid}",
-                    magTextTag = "weapon_mag_${entry.uid}",
-                    modifier = ctrlMod.fillMaxWidth()
-                )
+        var rangeMenuExpanded by remember(entry.uid) { mutableStateOf(false) }
+        LaunchedEffect(isEmptyMagazine, isRanged) {
+            if ((isEmptyMagazine || !isRanged) && rangeMenuExpanded) {
+                rangeMenuExpanded = false
             }
-            isRanged -> {
-                var rangeMenuExpanded by remember(entry.uid) { mutableStateOf(false) }
-                Box(modifier = ctrlMod) {
+        }
+        // Keep the Box and range DropdownMenu mounted across isEmptyMagazine flips so firing
+        // the final round from the range menu lets the Popup window close cleanly.
+        Box(modifier = ctrlMod) {
+            when {
+                isEmptyMagazine -> {
+                    EmptyMagazineReloadButton(
+                        entry = entry,
+                        currentMag = currentMag,
+                        maxShots = maxShots,
+                        canReload = canReload,
+                        hasReserveAmmo = hasReserveAmmo,
+                        onReload = { onReloadWeapon(entry) },
+                        reloadTag = "weapon_reload_${entry.uid}",
+                        magTextTag = "weapon_mag_${entry.uid}",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                isRanged -> {
                     Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        color = if (canFireDoubleNow) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        contentColor = if (canFireDoubleNow) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         shape = CutCornerShape(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -97,7 +117,7 @@ internal fun WeaponAttackDamageControls(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clickable { onRollAttack(entry, CombatRangeBand.SHORT, false) }
+                                    .clickable { onRollAttack(entry, CombatRangeBand.SHORT, useDoubleBarrel) }
                                     .padding(start = 8.dp, end = 2.dp)
                                     .testTag("weapon_attack_${entry.uid}")
                             ) {
@@ -136,38 +156,41 @@ internal fun WeaponAttackDamageControls(
                             }
                         }
                     }
-                    DropdownMenu(
-                        expanded = rangeMenuExpanded,
-                        onDismissRequest = { rangeMenuExpanded = false },
-                        modifier = Modifier.testTag("weapon_range_dropdown_${entry.uid}")
+                }
+                else -> {
+                    Button(
+                        onClick = { onRollAttack(entry, CombatRangeBand.SHORT, false) },
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("weapon_attack_${entry.uid}")
                     ) {
-                        WeaponAttackRangeMenuItems(
-                            entry = entry,
-                            profile = profile,
-                            tagPrefix = "weapon",
-                            onDismiss = { rangeMenuExpanded = false },
-                            onSelectAttack = { band, doubleBarrel ->
-                                onRollAttack(entry, band, doubleBarrel)
-                            }
+                        Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.combat_attack_button),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
-            else -> {
-                Button(
-                    onClick = { onRollAttack(entry, CombatRangeBand.SHORT, false) },
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    modifier = ctrlMod
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("weapon_attack_${entry.uid}")
+            if (isRanged) {
+                DropdownMenu(
+                    expanded = rangeMenuExpanded && !isEmptyMagazine,
+                    onDismissRequest = { rangeMenuExpanded = false },
+                    modifier = Modifier.testTag("weapon_range_dropdown_${entry.uid}")
                 ) {
-                    Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.combat_attack_button),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    WeaponAttackRangeMenuItems(
+                        entry = entry,
+                        profile = profile,
+                        tagPrefix = "weapon",
+                        doubleBarrelMode = useDoubleBarrel,
+                        onDismiss = { rangeMenuExpanded = false },
+                        onSelectAttack = { band, doubleBarrel ->
+                            onRollAttack(entry, band, doubleBarrel)
+                        }
                     )
                 }
             }
@@ -194,7 +217,7 @@ internal fun WeaponAttackDamageControls(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clickable { onRollDamage(entry, false, null, false) }
+                                .clickable { onRollDamage(entry, false, null, useDoubleBarrel) }
                                 .padding(start = 8.dp, end = 2.dp)
                                 .testTag("weapon_damage_${entry.uid}")
                         ) {
@@ -241,6 +264,7 @@ internal fun WeaponAttackDamageControls(
                     WeaponDamageMenuItems(
                         entry = entry,
                         tagPrefix = "weapon_damage",
+                        doubleBarrelMode = useDoubleBarrel,
                         onDismiss = { damageMenuExpanded = false },
                         onSelectDamage = { withRaise, rangeOverride, doubleBarrel ->
                             onRollDamage(entry, withRaise, rangeOverride, doubleBarrel)

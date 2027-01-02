@@ -491,7 +491,7 @@ fun FullscreenGearShopDialog(
                                         label = { Text(stringResource(R.string.inv_shop_auto_container)) }
                                     )
                                 }
-                                items(containers, key = { it.id }) { c ->
+                                items(containers, key = { it.id }, contentType = { "container_chip" }) { c ->
                                     FilterChip(
                                         selected = shop.selectedContainerOverride == c.id,
                                         onClick = { shop.selectedContainerOverride = c.id },
@@ -545,7 +545,7 @@ fun FullscreenGearShopDialog(
                                         }
                                     )
                                 }
-                                items(GearCategory.entries, key = { it.name }) { cat ->
+                                items(GearCategory.entries, key = { it.name }, contentType = { "gear_cat_chip" }) { cat ->
                                     val countInCat = categoryCounts[cat] ?: 0
                                     FilterChip(
                                         selected = shop.selectedCategory == cat,
@@ -566,7 +566,7 @@ fun FullscreenGearShopDialog(
                                             label = { Text(stringResource(R.string.builder_gear_all_subgroups)) }
                                         )
                                     }
-                                    items(availableGroups, key = { (groupKey, _) -> groupKey }) { (groupKey, groupLabel) ->
+                                    items(availableGroups, key = { (groupKey, _) -> groupKey }, contentType = { "gear_group_chip" }) { (groupKey, groupLabel) ->
                                         FilterChip(
                                             selected = shop.selectedGroup == groupKey,
                                             onClick = { shop.toggleGroup(groupKey) },
@@ -579,7 +579,7 @@ fun FullscreenGearShopDialog(
 
                         item {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(visibleSortOptions, key = { it.name }) { option ->
+                                items(visibleSortOptions, key = { it.name }, contentType = { "sort_chip" }) { option ->
                                     FilterChip(
                                         selected = shop.sortOption == option,
                                         onClick = { shop.sortOption = option },
@@ -607,7 +607,7 @@ fun FullscreenGearShopDialog(
                             }
                         }
 
-                        items(filteredGear, key = { it.id }) { item ->
+                        items(filteredGear, key = { it.id }, contentType = { "gear_catalog_card" }) { item ->
                             val rawOwned = ownedRawCounts[item.id] ?: 0
                             val baseCount = basePackCounts[item.id] ?: 0
                             val delta = activeDeltas[item.id] ?: 0
@@ -636,6 +636,7 @@ fun FullscreenGearShopDialog(
                                 removeTestTag = "shop_gear_remove_${item.id}",
                                 onAdd = { shop.incrementDelta(item.id, delta) },
                                 onRemove = { shop.decrementDelta(item.id, delta, displayCount) },
+                                catalogState = catalogState,
                                 modifier = Modifier.animateItem()
                             )
                         }

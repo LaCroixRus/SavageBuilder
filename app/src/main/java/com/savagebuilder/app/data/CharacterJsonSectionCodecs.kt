@@ -4,6 +4,7 @@ import com.savagebuilder.app.model.AdvanceRecord
 import com.savagebuilder.app.model.AdvanceRewardType
 import com.savagebuilder.app.model.AdvanceSkillChange
 import com.savagebuilder.app.model.AdvanceSlotStatus
+import com.savagebuilder.app.model.AmmoModifiers
 import com.savagebuilder.app.model.ContainerPlacement
 import com.savagebuilder.app.model.DamageElementType
 import com.savagebuilder.app.model.DualHandRollSummary
@@ -15,8 +16,10 @@ import com.savagebuilder.app.model.GearUpgradeModifier
 import com.savagebuilder.app.model.InventoryContainer
 import com.savagebuilder.app.model.InventoryEntry
 import com.savagebuilder.app.model.ItemCustomOverrides
+import com.savagebuilder.app.model.LoadedAmmoSnapshot
 import com.savagebuilder.app.model.RollHistoryEntry
 import com.savagebuilder.app.model.RollKind
+import com.savagebuilder.app.model.ShotgunProfileMode
 import com.savagebuilder.app.model.SwadeAttribute
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.WeaponAttackSkillOverride
@@ -93,6 +96,9 @@ internal object CharacterJsonSectionCodecs {
                     put("isAmmoNormalized", entry.isAmmoNormalized)
                     entry.loadedAmmo?.let { put("loadedAmmo", it.coerceAtLeast(0)) }
                     entry.loadedAmmoTypeId?.takeIf { it.isNotBlank() }?.let { put("loadedAmmoTypeId", it) }
+                    entry.loadedAmmoSnapshot?.let { snap ->
+                        put("loadedAmmoSnapshot", writeLoadedAmmoSnapshot(snap))
+                    }
                     if (entry.handState != EquippedHandState.ON_BELT) {
                         put("handState", entry.handState.id)
                     }
@@ -148,6 +154,7 @@ internal object CharacterJsonSectionCodecs {
                             obj.optInt("loadedAmmo", 0).coerceAtLeast(0)
                         } else null,
                         loadedAmmoTypeId = obj.safeOptString("loadedAmmoTypeId", "").takeIf { it.isNotBlank() },
+                        loadedAmmoSnapshot = readLoadedAmmoSnapshot(obj.optJSONObject("loadedAmmoSnapshot")),
                         handState = EquippedHandState.fromId(obj.safeOptString("handState", "")),
                         overrides = readItemOverrides(obj.optJSONObject("overrides")),
                         upgrades = readItemUpgrades(obj.optJSONArray("upgrades"))
@@ -179,6 +186,11 @@ internal object CharacterJsonSectionCodecs {
         if (ov.isTrademarkWeapon) {
             put("isTrademarkWeapon", true)
         }
+        ov.ammoGearIdsOverride?.let { ids ->
+            put("ammoGearIdsOverride", JSONArray().apply {
+                ids.take(24).forEach { id -> if (id.isNotBlank()) put(id.take(120)) }
+            })
+        }
     }
 
     private fun readItemOverrides(obj: JSONObject?): ItemCustomOverrides? {
@@ -209,9 +221,68 @@ internal object CharacterJsonSectionCodecs {
             parryOverride = optNullableInt("parryOverride"),
             costOverride = optNullableInt("costOverride"),
             weightOverrideKg = optNullableDouble("weightOverrideKg"),
-            isTrademarkWeapon = obj.optBoolean("isTrademarkWeapon", false)
+            isTrademarkWeapon = obj.optBoolean("isTrademarkWeapon", false),
+            ammoGearIdsOverride = if (obj.has("ammoGearIdsOverride") && !obj.isNull("ammoGearIdsOverride")) {
+                val arr = obj.optJSONArray("ammoGearIdsOverride")
+                if (arr != null) {
+                    buildList {
+                        for (j in 0 until minOf(arr.length(), 24)) {
+                            val s = arr.optString(j, "").trim().take(120)
+                            if (s.isNotBlank() && s !in this) add(s)
+                        }
+                    }
+                } else null
+            } else null
         )
         return ov.takeIf { !it.isEmpty }
+    }
+
+    private fun writeLoadedAmmoSnapshot(snap: LoadedAmmoSnapshot): JSONObject = JSONObject().apply {
+        put("catalogGearId", snap.catalogGearId.take(120))
+        put("variantKey", snap.variantKey.take(260))
+        put("displayName", snap.displayName.take(80))
+        if (!snap.modifiers.isEmpty) {
+            put("modifiers", JSONObject().apply {
+                val m = snap.modifiers
+                if (m.apBonus != 0) put("apBonus", m.apBonus)
+                if (m.flatDamage != 0) put("flatDamage", m.flatDamage)
+                if (m.damageDieStep != 0) put("damageDieStep", m.damageDieStep)
+                if (m.attackBonus != 0) put("attackBonus", m.attackBonus)
+                if (m.damageType != DamageElementType.NONE) put("damageType", m.damageType.id)
+                if (m.customDamageType.isNotBlank()) put("customDamageType", m.customDamageType.take(32))
+                if (m.shotgunProfileMode != ShotgunProfileMode.WEAPON_DEFAULT) {
+                    put("shotgunProfileMode", m.shotgunProfileMode.id)
+                }
+            })
+        }
+    }
+
+    private fun readLoadedAmmoSnapshot(obj: JSONObject?): LoadedAmmoSnapshot? {
+        if (obj == null) return null
+        val catalogGearId = obj.safeOptString("catalogGearId", "").trim().take(120)
+        if (catalogGearId.isBlank()) return null
+        val variantKey = obj.safeOptString("variantKey", "").trim().take(260).ifBlank { catalogGearId }
+        val displayName = obj.safeOptString("displayName", "").trim().take(80)
+        val modObj = obj.optJSONObject("modifiers")
+        val mods = if (modObj != null) {
+            AmmoModifiers(
+                apBonus = modObj.optInt("apBonus", 0).coerceIn(-20, 20),
+                flatDamage = modObj.optInt("flatDamage", 0).coerceIn(-20, 20),
+                damageDieStep = modObj.optInt("damageDieStep", 0).coerceIn(-6, 6),
+                attackBonus = modObj.optInt("attackBonus", 0).coerceIn(-12, 12),
+                damageType = DamageElementType.fromId(modObj.safeOptString("damageType", "")),
+                customDamageType = modObj.safeOptString("customDamageType", "").trim().take(32),
+                shotgunProfileMode = ShotgunProfileMode.fromId(modObj.safeOptString("shotgunProfileMode", ""))
+            )
+        } else {
+            AmmoModifiers()
+        }
+        return LoadedAmmoSnapshot(
+            catalogGearId = catalogGearId,
+            variantKey = variantKey,
+            displayName = displayName,
+            modifiers = mods
+        )
     }
 
     private fun writeItemUpgrades(upgrades: List<GearUpgradeModifier>): JSONArray = JSONArray().apply {

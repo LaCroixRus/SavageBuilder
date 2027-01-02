@@ -205,7 +205,7 @@ fun AllyAncestryPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.heightIn(max = 360.dp)
             ) {
-                items(catalogState.ancestries, key = { it.id }) { anc ->
+                items(catalogState.ancestries, key = { it.id }, contentType = { "ally_ancestry_card" }) { anc ->
                     val selected = anc.id == currentAncestryId
                     Surface(
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface,
