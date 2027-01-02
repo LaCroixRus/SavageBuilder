@@ -104,6 +104,13 @@ dependencies {
 tasks.withType<Test> {
   failFast = false
   timeout.set(Duration.ofMinutes(15))
+  listOf(
+    "robolectric.dependency.repo.url",
+    "robolectric.dependency.repo.id",
+    "robolectric.dependency.dir",
+  ).forEach { prop ->
+    System.getProperty(prop)?.takeIf { it.isNotBlank() }?.let { systemProperty(prop, it) }
+  }
   testLogging {
     events("passed", "failed", "skipped")
     exceptionFormat = TestExceptionFormat.FULL

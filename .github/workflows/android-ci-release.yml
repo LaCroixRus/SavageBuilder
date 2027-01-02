@@ -616,6 +616,80 @@ jobs:
         timeout-minutes: 5
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Cache Robolectric SDK jars
+        timeout-minutes: 5
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdk36-${{ hashFiles('gradle/libs.versions.toml') }}-16-robolectric-13921718-i7
+          restore-keys: |
+            robolectric-sdk36-
+
+      - name: Pre-fetch Robolectric SDK 36 artifact (mirror fallback & retries)
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          ROBO_VER="16-robolectric-13921718-i7"
+          ROBO_REL="org/robolectric/android-all-instrumented/${ROBO_VER}"
+          ROBO_BASE="android-all-instrumented-${ROBO_VER}"
+          ROBO_DIR="${HOME}/.m2/repository/${ROBO_REL}"
+          mkdir -p "$ROBO_DIR"
+
+          verify_cached() {
+            if [ -s "${ROBO_DIR}/${ROBO_BASE}.jar" ] && [ -s "${ROBO_DIR}/${ROBO_BASE}.jar.sha512" ] \
+              && [ -s "${ROBO_DIR}/${ROBO_BASE}.pom" ] && [ -s "${ROBO_DIR}/${ROBO_BASE}.pom.sha512" ]; then
+              local expected_jar actual_jar expected_pom actual_pom
+              expected_jar="$(tr -d '[:space:]' < "${ROBO_DIR}/${ROBO_BASE}.jar.sha512" | tr '[:upper:]' '[:lower:]')"
+              actual_jar="$(sha512sum "${ROBO_DIR}/${ROBO_BASE}.jar" | awk '{print tolower($1)}')"
+              expected_pom="$(tr -d '[:space:]' < "${ROBO_DIR}/${ROBO_BASE}.pom.sha512" | tr '[:upper:]' '[:lower:]')"
+              actual_pom="$(sha512sum "${ROBO_DIR}/${ROBO_BASE}.pom" | awk '{print tolower($1)}')"
+              if [ "$expected_jar" = "$actual_jar" ] && [ "$expected_pom" = "$actual_pom" ]; then
+                return 0
+              fi
+            fi
+            return 1
+          }
+
+          if verify_cached; then
+            echo "Robolectric ${ROBO_BASE} already cached and SHA-512 verified."
+            exit 0
+          fi
+
+          MIRRORS=(
+            "https://maven-central.storage-download.googleapis.com/maven2"
+            "https://maven-central-eu.storage-download.googleapis.com/maven2"
+            "https://repo.maven.apache.org/maven2"
+            "https://repo1.maven.org/maven2"
+          )
+          FILES=(
+            "${ROBO_BASE}.jar.sha512"
+            "${ROBO_BASE}.pom.sha512"
+            "${ROBO_BASE}.pom"
+            "${ROBO_BASE}.jar"
+          )
+
+          for mirror in "${MIRRORS[@]}"; do
+            echo "Trying Robolectric mirror: ${mirror}"
+            rm -f "${ROBO_DIR}/${ROBO_BASE}."*
+            ok=1
+            for fn in "${FILES[@]}"; do
+              if ! curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 300 \
+                "${mirror}/${ROBO_REL}/${fn}" -o "${ROBO_DIR}/${fn}"; then
+                echo "Failed to download ${fn} from ${mirror}"
+                ok=0
+                break
+              fi
+            done
+            if [ "$ok" -eq 1 ] && verify_cached; then
+              echo "Downloaded and SHA-512 verified ${ROBO_BASE} from ${mirror}."
+              exit 0
+            fi
+            echo "Mirror ${mirror} did not yield a verified artifact; trying next mirror..."
+          done
+
+          echo "::error::Failed to download and verify ${ROBO_BASE} from all Maven Central mirrors."
+          exit 1
+
       - name: Ensure debug keystore exists
         timeout-minutes: 2
         run: |
@@ -658,7 +732,10 @@ jobs:
           mkdir -p "$STAGE1_XML" "$STAGE1_HTML"
 
           set +e
-          ./gradlew :app:testDebugUnitTest "${TEST_ARGS[@]}" --stacktrace --continue 2>&1 | tee "${RUNNER_TEMP}/gradle-test.log"
+          ./gradlew :app:testDebugUnitTest \
+            -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 \
+            -Drobolectric.dependency.repo.id=google-maven-central-mirror \
+            "${TEST_ARGS[@]}" --stacktrace --continue 2>&1 | tee "${RUNNER_TEMP}/gradle-test.log"
           STATUS=${PIPESTATUS[0]}
           set -e
 
@@ -735,7 +812,10 @@ jobs:
           } >> "${RUNNER_TEMP}/gradle-test.log"
 
           set +e
-          ./gradlew :app:testDebugUnitTest "${TEST_ARGS[@]}" --stacktrace --continue 2>&1 | tee -a "${RUNNER_TEMP}/gradle-test.log"
+          ./gradlew :app:testDebugUnitTest \
+            -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 \
+            -Drobolectric.dependency.repo.id=google-maven-central-mirror \
+            "${TEST_ARGS[@]}" --stacktrace --continue 2>&1 | tee -a "${RUNNER_TEMP}/gradle-test.log"
           STATUS=${PIPESTATUS[0]}
           set -e
 
