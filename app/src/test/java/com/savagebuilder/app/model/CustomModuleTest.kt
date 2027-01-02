@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.CharacterJsonSerializer
 import com.savagebuilder.app.data.CustomModuleRepository
+import com.savagebuilder.app.data.LocalizationCatalog
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,6 +31,7 @@ class CustomModuleTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        LocalizationCatalog.ensureBuiltinRuAvailable(context)
         SwadeCatalog.init(context)
         SwadeCatalog.reloadWithCustomPackages(emptyList(), emptySet())
         tempDir = Files.createTempDirectory("custom_module_test").toFile()

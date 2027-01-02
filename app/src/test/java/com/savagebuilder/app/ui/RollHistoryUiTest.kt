@@ -15,6 +15,7 @@ import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.AppLanguageHolder
 import com.savagebuilder.app.data.AppSettingsRepository
 import com.savagebuilder.app.data.CharacterRepository
+import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.model.SwadeCatalog
 import com.savagebuilder.app.model.SwadeCharacter
 import com.savagebuilder.app.ui.screens.CharacterSheetScreen
@@ -54,6 +55,7 @@ class RollHistoryUiTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         context = ApplicationProvider.getApplicationContext()
+        LocalizationCatalog.ensureBuiltinRuAvailable(context)
         SwadeCatalog.init(context)
         AppSettingsRepository.getInstance(context).apply {
             resetToDefaults()

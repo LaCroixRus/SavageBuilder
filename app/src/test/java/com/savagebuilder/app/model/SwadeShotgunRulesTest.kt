@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.CharacterJsonSerializer
 import com.savagebuilder.app.data.CharacterRepository
+import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.viewmodel.CharacterSheetViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +38,9 @@ class SwadeShotgunRulesTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        SwadeCatalog.init(ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        LocalizationCatalog.ensureBuiltinRuAvailable(context)
+        SwadeCatalog.init(context)
         tempRoot = Files.createTempDirectory("shotgun_rules_test").toFile()
         repository = CharacterRepository(
             storageDir = File(tempRoot, "characters"),

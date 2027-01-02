@@ -2,6 +2,7 @@ package com.savagebuilder.app.model
 
 import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.data.AppLanguage
+import com.savagebuilder.app.data.LocalizationCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,7 +19,9 @@ class SwadeGearRequirementsTest {
 
     @Before
     fun setUp() {
-        SwadeCatalog.init(ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        LocalizationCatalog.ensureBuiltinRuAvailable(context)
+        SwadeCatalog.init(context)
     }
 
     @Test

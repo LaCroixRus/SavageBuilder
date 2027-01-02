@@ -2,6 +2,7 @@ package com.savagebuilder.app.model
 
 import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.CharacterRepository
+import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.ui.components.initialCircularVirtualPage
 import com.savagebuilder.app.ui.components.realCircularPageIndex
 import com.savagebuilder.app.ui.components.shortestCircularPageDelta
@@ -38,6 +39,7 @@ class AllyQuickStatusAndPagerTest {
 
     @Before
     fun setUp() {
+        LocalizationCatalog.ensureBuiltinRuAvailable()
         Dispatchers.setMain(testDispatcher)
         tempRoot = Files.createTempDirectory("ally_status_pager_test").toFile()
         repository = CharacterRepository(

@@ -1,6 +1,7 @@
 package com.savagebuilder.app.model
 
 import com.savagebuilder.app.data.AppLanguage
+import com.savagebuilder.app.data.LocalizationCatalog
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +14,7 @@ class CustomTraitModuleBuilderTest {
 
     @Before
     fun setUp() {
+        LocalizationCatalog.ensureBuiltinRuAvailable()
         SwadeCatalog.reloadWithCustomPackages(emptyList(), emptySet())
     }
 

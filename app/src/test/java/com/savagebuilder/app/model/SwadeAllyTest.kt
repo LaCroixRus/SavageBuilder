@@ -1,11 +1,14 @@
 package com.savagebuilder.app.model
 
+import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.CharacterJsonSerializer
+import com.savagebuilder.app.data.LocalizationCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,6 +27,11 @@ private class FixedSequenceRandom(private val values: List<Int>) : Random() {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class SwadeAllyTest {
+
+    @Before
+    fun setUp() {
+        LocalizationCatalog.ensureBuiltinRuAvailable(ApplicationProvider.getApplicationContext())
+    }
 
     @Test
     fun soldierTemplateMatchesExactSpec() {

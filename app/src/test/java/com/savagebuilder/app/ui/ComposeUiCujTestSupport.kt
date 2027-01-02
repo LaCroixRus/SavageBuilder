@@ -44,6 +44,7 @@ abstract class ComposeUiCujTestSupport {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         context = ApplicationProvider.getApplicationContext()
+        LocalizationCatalog.ensureBuiltinRuAvailable(context)
         SwadeCatalog.init(context)
         AppSettingsRepository.getInstance(context).apply {
             resetToDefaults()

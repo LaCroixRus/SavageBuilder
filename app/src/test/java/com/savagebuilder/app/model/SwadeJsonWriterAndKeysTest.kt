@@ -1,12 +1,19 @@
 package com.savagebuilder.app.model
 
 import com.savagebuilder.app.data.AppLanguage
+import com.savagebuilder.app.data.LocalizationCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class SwadeJsonWriterAndKeysTest {
+
+    @Before
+    fun setUp() {
+        LocalizationCatalog.ensureBuiltinRuAvailable()
+    }
 
     @Test
     fun `SwadeJsonWriter escapes strings, formats numbers and empties, and round-trips nested JSON`() {

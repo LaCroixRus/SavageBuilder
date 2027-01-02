@@ -390,8 +390,9 @@ class CombatAndShopsUiCujTest : ComposeUiCujTestSupport() {
         assertEquals(6, sheetVm.uiState.value.character.inventoryItems.first { it.uid == "rev_1" }.loadedAmmo)
         assertEquals(6, sheetVm.uiState.value.character.inventoryItems.first { it.uid == "ammo_1" }.quantity)
         composeRule.onNodeWithTag("weapon_mag_rev_1", useUnmergedTree = true)
+            .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals(String.format(ruStr(R.string.combat_weapon_mag_full), 6, 6))
+            .assertTextEquals(String.format(ruStr(R.string.combat_inline_mag_count), 6, 6))
         composeRule.mainClock.advanceTimeBy(4500L)
         composeRule.waitForIdle()
 

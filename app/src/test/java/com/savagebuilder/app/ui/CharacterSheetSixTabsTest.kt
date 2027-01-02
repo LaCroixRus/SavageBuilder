@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.AppSettingsRepository
 import com.savagebuilder.app.data.CharacterRepository
+import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.model.GearCategory
 import com.savagebuilder.app.model.InventoryContainer
 import com.savagebuilder.app.model.InventoryContainers
@@ -70,6 +71,7 @@ class CharacterSheetSixTabsTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         context = ApplicationProvider.getApplicationContext()
+        LocalizationCatalog.ensureBuiltinRuAvailable(context)
         SwadeCatalog.init(context)
         AppSettingsRepository.getInstance(context).apply {
             resetToDefaults()

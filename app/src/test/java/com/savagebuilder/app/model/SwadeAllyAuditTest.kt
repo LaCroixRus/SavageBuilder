@@ -3,6 +3,7 @@ package com.savagebuilder.app.model
 import com.savagebuilder.app.data.AppLanguage
 import com.savagebuilder.app.data.CharacterJsonSerializer
 import com.savagebuilder.app.data.CharacterRepository
+import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.viewmodel.CharacterSheetViewModel
 import com.savagebuilder.app.viewmodel.GearShopChange
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,7 @@ class SwadeAllyAuditTest {
 
     @Before
     fun setUp() {
+        LocalizationCatalog.ensureBuiltinRuAvailable()
         Dispatchers.setMain(testDispatcher)
         tempRoot = Files.createTempDirectory("ally_audit_test").toFile()
         repository = CharacterRepository(

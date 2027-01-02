@@ -187,7 +187,8 @@ object LocalizationCatalog {
         targetCode = effectiveTargetCode(lang),
         fromPack = { it.catalog[itemId]?.let(selector)?.takeIf(String::isNotBlank) },
         defaultEn = defaultEn.ifBlank { legacyRu },
-        legacyRu = legacyRu.ifBlank { defaultEn }
+        legacyRu = legacyRu.ifBlank { defaultEn },
+        allowLegacyRuFallback = !itemId.startsWith("swade_core:")
     )
 
     fun resolveCatalogFieldOrNull(
@@ -200,7 +201,8 @@ object LocalizationCatalog {
         targetCode = effectiveTargetCode(lang),
         fromPack = { it.catalog[itemId]?.let(selector)?.takeIf(String::isNotBlank) },
         defaultEn = defaultEn,
-        legacyRu = legacyRu
+        legacyRu = legacyRu,
+        allowLegacyRuFallback = !itemId.startsWith("swade_core:")
     )
 
     fun resolveCatalogList(
@@ -211,11 +213,15 @@ object LocalizationCatalog {
         lang: AppLanguage = AppLanguageHolder.current
     ): List<String> {
         val targetCode = effectiveTargetCode(lang)
+        val allowLegacyRu = !itemId.startsWith("swade_core:") &&
+            targetCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE
         return when (targetCode) {
             LocalizationCatalogState.DEFAULT_LANGUAGE_CODE -> defaultEn.ifEmpty { legacyRu }
-            else ->
-                packForCode(targetCode)?.catalog?.get(itemId)?.let(selector)?.takeIf { it.isNotEmpty() }
-                    ?: defaultEn.ifEmpty { legacyRu }
+            else -> {
+                val pack = packForCode(targetCode) ?: return defaultEn.ifEmpty { legacyRu }
+                pack.catalog[itemId]?.let(selector)?.takeIf { it.isNotEmpty() }
+                    ?: if (allowLegacyRu) legacyRu.ifEmpty { defaultEn } else defaultEn.ifEmpty { legacyRu }
+            }
         }
     }
 
@@ -235,7 +241,8 @@ object LocalizationCatalog {
             abilityEntry?.let(selector)?.takeIf(String::isNotBlank)
         },
         defaultEn = defaultEn.ifBlank { legacyRu },
-        legacyRu = legacyRu.ifBlank { defaultEn }
+        legacyRu = legacyRu.ifBlank { defaultEn },
+        allowLegacyRuFallback = !ancestryId.startsWith("swade_core:")
     )
 
     fun resolveAncestryAbilityFieldOrNull(
@@ -254,7 +261,8 @@ object LocalizationCatalog {
             abilityEntry?.let(selector)?.takeIf(String::isNotBlank)
         },
         defaultEn = defaultEn,
-        legacyRu = legacyRu
+        legacyRu = legacyRu,
+        allowLegacyRuFallback = !ancestryId.startsWith("swade_core:")
     )
 
     fun resolvePowerCastOptionField(
@@ -270,7 +278,8 @@ object LocalizationCatalog {
             pkg.catalog[powerId]?.castOptions?.getOrNull(optionIndex)?.let(selector)?.takeIf(String::isNotBlank)
         },
         defaultEn = defaultEn.ifBlank { legacyRu },
-        legacyRu = legacyRu.ifBlank { defaultEn }
+        legacyRu = legacyRu.ifBlank { defaultEn },
+        allowLegacyRuFallback = !powerId.startsWith("swade_core:")
     )
 
     fun resolvePowerCastOptionFieldOrNull(
@@ -286,27 +295,46 @@ object LocalizationCatalog {
             pkg.catalog[powerId]?.castOptions?.getOrNull(optionIndex)?.let(selector)?.takeIf(String::isNotBlank)
         },
         defaultEn = defaultEn,
-        legacyRu = legacyRu
+        legacyRu = legacyRu,
+        allowLegacyRuFallback = !powerId.startsWith("swade_core:")
     )
 
     private inline fun resolveByLanguage(
         targetCode: String,
         fromPack: (LocalizationPackage) -> String?,
         defaultEn: String,
-        @Suppress("UNUSED_PARAMETER") legacyRu: String
+        legacyRu: String,
+        allowLegacyRuFallback: Boolean = false
     ): String = when (targetCode) {
         LocalizationCatalogState.DEFAULT_LANGUAGE_CODE -> defaultEn
-        else -> packForCode(targetCode)?.let(fromPack) ?: defaultEn
+        else -> {
+            val pack = packForCode(targetCode) ?: return defaultEn
+            fromPack(pack)
+                ?: if (allowLegacyRuFallback && targetCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE) {
+                    legacyRu.takeIf(String::isNotBlank) ?: defaultEn
+                } else {
+                    defaultEn
+                }
+        }
     }
 
     private inline fun resolveByLanguageNullable(
         targetCode: String,
         fromPack: (LocalizationPackage) -> String?,
         defaultEn: String?,
-        @Suppress("UNUSED_PARAMETER") legacyRu: String?
+        legacyRu: String?,
+        allowLegacyRuFallback: Boolean = false
     ): String? = when (targetCode) {
         LocalizationCatalogState.DEFAULT_LANGUAGE_CODE -> defaultEn?.takeIf(String::isNotBlank)
-        else -> packForCode(targetCode)?.let(fromPack) ?: defaultEn?.takeIf(String::isNotBlank)
+        else -> {
+            val pack = packForCode(targetCode) ?: return defaultEn?.takeIf(String::isNotBlank)
+            fromPack(pack)
+                ?: if (allowLegacyRuFallback && targetCode == LocalizationCatalogState.BUILTIN_RU_LANGUAGE_CODE) {
+                    legacyRu?.takeIf(String::isNotBlank) ?: defaultEn?.takeIf(String::isNotBlank)
+                } else {
+                    defaultEn?.takeIf(String::isNotBlank)
+                }
+        }
     }
 
     fun resolveUiString(

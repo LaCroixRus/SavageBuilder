@@ -1,13 +1,20 @@
 package com.savagebuilder.app.model
 
 import com.savagebuilder.app.data.AppLanguage
+import com.savagebuilder.app.data.LocalizationCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import kotlin.random.Random
 
 class SwadeCalculatorTest {
+
+    @Before
+    fun setUp() {
+        LocalizationCatalog.ensureBuiltinRuAvailable()
+    }
 
     @Test
     fun catalog_containsAllItemsFromJsonSources() {

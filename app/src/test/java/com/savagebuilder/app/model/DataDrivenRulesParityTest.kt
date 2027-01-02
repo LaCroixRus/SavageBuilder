@@ -3,6 +3,7 @@ package com.savagebuilder.app.model
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.data.AppLanguage
+import com.savagebuilder.app.data.LocalizationCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -20,6 +21,7 @@ class DataDrivenRulesParityTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Application>()
+        LocalizationCatalog.ensureBuiltinRuAvailable(context)
         SwadeCatalog.init(context)
     }
 

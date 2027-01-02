@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.savagebuilder.app.R
 import com.savagebuilder.app.data.AppLanguage
+import com.savagebuilder.app.data.LocalizationCatalog
 import com.savagebuilder.app.model.DerivedStats
 import com.savagebuilder.app.model.EquippedHandState
 import com.savagebuilder.app.model.GearCategory
@@ -124,6 +125,7 @@ class DiceAndWeaponVisualsTest {
         )
         val derived = testDerivedStats()
 
+        LocalizationCatalog.ensureBuiltinRuAvailable(context)
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalAppLanguage provides AppLanguage.RU,
@@ -153,25 +155,21 @@ class DiceAndWeaponVisualsTest {
             }
         }
 
-        val ruCtx = context.createConfigurationContext(
-            Configuration(context.resources.configuration).apply {
-                setLocale(Locale.forLanguageTag("ru"))
-            }
-        )
         composeRule.onNodeWithTag("weapon_range_chip_w_partial").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("weapon_ap_chip_w_partial").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("weapon_reload_w_partial").performScrollTo().assertIsEnabled()
         composeRule.onNodeWithTag("weapon_mag_w_partial", useUnmergedTree = true)
             .assertIsDisplayed()
-            .assertTextEquals(ruCtx.getString(R.string.combat_weapon_reload_btn_mag, 3, 6))
+            .assertTextEquals(LocalizationCatalog.getString(context, "ru", R.string.combat_weapon_reload_btn_mag, 3, 6))
         composeRule.onNodeWithTag("weapon_reload_w_empty").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("weapon_mag_w_empty", useUnmergedTree = true)
             .assertIsDisplayed()
-            .assertTextEquals(ruCtx.getString(R.string.weapon_reload_empty_btn, 0, 6))
-        composeRule.onNodeWithTag("weapon_reload_w_full").performScrollTo().assertIsNotEnabled()
+            .assertTextEquals(LocalizationCatalog.getString(context, "ru", R.string.weapon_reload_empty_btn, 0, 6))
+        composeRule.onNodeWithTag("weapon_reload_w_full").assertDoesNotExist()
         composeRule.onNodeWithTag("weapon_mag_w_full", useUnmergedTree = true)
+            .performScrollTo()
             .assertIsDisplayed()
-            .assertTextEquals(ruCtx.getString(R.string.combat_weapon_mag_full, 6, 6))
+            .assertTextEquals(LocalizationCatalog.getString(context, "ru", R.string.combat_inline_mag_count, 6, 6))
     }
 
     @Test
@@ -221,6 +219,6 @@ class DiceAndWeaponVisualsTest {
         composeRule.onNodeWithTag("weapon_ap_chip_w_en").assertIsDisplayed()
         composeRule.onNodeWithTag("weapon_mag_w_en", useUnmergedTree = true)
             .assertIsDisplayed()
-            .assertTextEquals("Reload • Magazine: 2/6")
+            .assertTextEquals("Reload 2/6")
     }
 }
